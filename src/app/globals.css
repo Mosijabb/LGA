@@ -1,0 +1,154 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ---------- tokens: light ---------- */
+:root {
+  --background: oklch(1 0 0);
+  --surface: oklch(1 0 0);
+  --surface-secondary: oklch(0.975 0.002 240);
+  --surface-elevated: oklch(1 0 0);
+  --foreground: oklch(0.16 0 0);
+  --muted-foreground: oklch(0.478 0 0);
+  --border: oklch(0.922 0 0);
+  --border-strong: oklch(0.831 0 0);
+  --primary: oklch(0.535 0.174 262);
+  --primary-foreground: oklch(0.99 0 0);
+  --primary-hover: oklch(0.46 0.174 262);
+  --success: oklch(0.5 0.15 150);
+  --success-foreground: oklch(0.99 0 0);
+  --warning: oklch(0.7 0.16 80);
+  --warning-foreground: oklch(0.16 0 0);
+  --danger: oklch(0.58 0.2 25);
+  --danger-foreground: oklch(0.99 0 0);
+  --focus-ring: oklch(0.535 0.174 262);
+  --ring: color-mix(in oklab, var(--primary) 25%, transparent);
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
+  --radius-full: 9999px;
+  --shadow-subtle: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.05), 0 1px 2px 0 rgb(0 0 0 / 0.03);
+  --shadow-elevated: 0 4px 6px -1px rgb(0 0 0 / 0.06), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+  --shadow-modal: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.05);
+  --z-header: 40;
+  --z-overlay: 30;
+  --z-sidebar: 35;
+  --z-modal: 50;
+  --z-toast: 60;
+  --transition-fast: 150ms ease;
+  --transition-base: 200ms ease;
+  --transition-slow: 300ms ease;
+  --container-content: 48rem;
+  --container-prose: 65ch;
+}
+
+/* ---------- tokens: dark ---------- */
+[data-theme="dark"] {
+  --background: oklch(0.16 0 0);
+  --surface: oklch(0.18 0 0);
+  --surface-secondary: oklch(0.22 0 0);
+  --surface-elevated: oklch(0.24 0 0);
+  --foreground: oklch(0.96 0 0);
+  --muted-foreground: oklch(0.72 0 0);
+  --border: oklch(0.28 0 0);
+  --border-strong: oklch(0.36 0 0);
+  --primary: oklch(0.71 0.15 262);
+  --primary-foreground: oklch(0.14 0 0);
+  --primary-hover: oklch(0.78 0.15 262);
+  --success: oklch(0.72 0.16 150);
+  --success-foreground: oklch(0.12 0 0);
+  --warning: oklch(0.8 0.17 80);
+  --warning-foreground: oklch(0.12 0 0);
+  --danger: oklch(0.74 0.19 25);
+  --danger-foreground: oklch(0.12 0 0);
+  --focus-ring: oklch(0.71 0.15 262);
+  --ring: color-mix(in oklab, var(--primary) 25%, transparent);
+}
+/* ---------- tokens as Tailwind utilities ---------- */
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-secondary: var(--surface-secondary);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-focus-ring: var(--focus-ring);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --radius-2xl: var(--radius-2xl);
+  --radius-full: var(--radius-full);
+  --shadow-subtle: var(--shadow-subtle);
+  --shadow-card: var(--shadow-card);
+  --shadow-elevated: var(--shadow-elevated);
+  --shadow-modal: var(--shadow-modal);
+  --z-header: var(--z-header);
+  --z-overlay: var(--z-overlay);
+  --z-sidebar: var(--z-sidebar);
+  --z-modal: var(--z-modal);
+  --z-toast: var(--z-toast);
+  --container-content: var(--container-content);
+  --container-prose: var(--container-prose);
+  --font-sans: var(--font-inter);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ---------- base ---------- */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    tab-size: 4;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+  ::selection {
+    background-color: color-mix(in oklab, var(--primary) 20%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

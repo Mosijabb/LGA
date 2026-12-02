@@ -1,0 +1,140 @@
+"use client";
+
+import { Menu, X } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Sidebar } from "@/components/layout/sidebar";
+import { cn } from "@/lib/utils";
+import type { AppShellProps } from "@/types/layout";
+
+/**
+ * The responsive application shell.
+ *
+ * Desktop: a fixed sidebar beside a scrolling main column that carries the
+ * header and page content. Mobile: the same sidebar becomes a slide-in drawer
+ * behind an overlay, so navigation never leaves the app frame.
+ *
+ * The component owns only drawer open/closed state. Navigation items come from
+ * `groups`; the active item is derived from `usePathname()`.
+ *
+ * @example
+ * ```tsx
+ * <AppShell
+ *   groups={[{ label: "Workspace", items: [{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard }] }]}
+ * >
+ *   {children}
+ * </AppShell>
+ * ```
+ */
+export function AppShell({
+  children,
+  groups,
+  header,
+  className,
+}: AppShellProps) {
+  const pathname = usePathname();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  // Closing on navigation is driven by the link handler below (a user event),
+  // not an effect, so this is a single render rather than a cascade.
+  const closeDrawer = () => setDrawerOpen(false);
+
+  // Escape closes the mobile drawer.
+  useEffect(() => {
+    if (!drawerOpen) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setDrawerOpen(false);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [drawerOpen]);
+
+  // Lock body scroll while the drawer is open.
+  useEffect(() => {
+    if (!drawerOpen) {
+      return;
+    }
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [drawerOpen]);
+
+  const navContent = (
+    <Sidebar groups={groups} currentPath={pathname} onNavigate={closeDrawer} />
+  );
+
+  return (
+    <div className={cn("min-h-dvh bg-background", className)}>
+      <div className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-sidebar lg:flex lg:w-64 lg:flex-col">
+        {navContent}
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
+        <header className="sticky top-0 z-header flex h-14 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur sm:px-6">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Open navigation"
+            className="lg:hidden"
+            onClick={() => setDrawerOpen(true)}
+          >
+            <Menu className="size-5" />
+          </Button>
+          {header ?? <ShellHeader />}
+        </header>
+
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+      </div>
+
+      {drawerOpen ? (
+        <>
+          <div
+            aria-hidden
+            className="fixed inset-0 z-overlay bg-foreground/40 backdrop-blur-sm lg:hidden"
+            onClick={() => setDrawerOpen(false)}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation"
+            className="fixed inset-y-0 left-0 z-sidebar w-72 max-w-[85vw] border-r border-border bg-surface shadow-modal lg:hidden"
+          >
+            <div className="flex items-center justify-between border-b border-border px-4 py-3">
+              <span className="text-sm font-semibold text-foreground">Menu</span>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Close navigation"
+                onClick={() => setDrawerOpen(false)}
+              >
+                <X className="size-4" />
+              </Button>
+            </div>
+            <div className="h-[calc(100%-3.5rem)] overflow-y-auto">{navContent}</div>
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/** Fallback header content when no `header` slot is supplied. */
+function ShellHeader() {
+  return (
+    <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+      <Link href="/" className="hover:text-foreground">
+        AppTemplate
+      </Link>
+    </span>
+  );
+}
+

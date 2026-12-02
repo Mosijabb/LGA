@@ -1,0 +1,90 @@
+# Changelog
+
+## [Unreleased] — audit & fixes
+
+### Fixed
+- **Streaming dropped every delta.** `streamChat` yielded deltas but the terminal
+  `done` frame carried `text: ""`, so clients (and the playground) received an
+  empty final message. Deltas are now accumulated and the final text is returned;
+  partial text received before a mid-stream provider error is preserved too.
+- **The chat route built a malformed provider request** (`maxCompletionTokens` in
+  one branch, `maxTokens` in the other, via loose `Record` casting). It now passes
+  a typed `OpenRouterChatRequest` consistently and aborts the upstream stream when
+  the client disconnects.
+- **Form validation errors never rendered.** `FormInput`/`FormTextarea`/
+  `FormSelect`/`FormCheckbox`/`FormSwitch` read RHF's `invalid` but never the
+  error message, so submit failures were invisible (only `aria-invalid`). They
+  now render the RHF/Zod message; `error` still overrides it.
+- **`useZodForm` double-wrapped the submit handler**, producing
+  `e?.preventDefault is not a function` when the form was submitted. It now builds
+  `handleSubmit` once and exposes it directly.
+- **The workflow demo used uncontrolled inputs never registered with RHF**, so
+  validation could not run and the step never advanced. It now uses the form
+  components; the step schemas match the field names.
+- **`/settings` crashed with a 500** (`Cannot read properties of null
+  (_names)`) because its `useZodForm` forms did not provide RHF context to the
+  `Form*` components. Each form is now wrapped in RHF's `FormProvider`.
+- **`/dashboard` and `/settings` rendered outside the app shell** (no sidebar or
+  navigation). They now render inside `AppLayout`, which also adds the shared
+  navigation tree (`appNavGroups`).
+- **Theme toggle caused a hydration mismatch** (its label changed between the
+  server and first client render). It now renders a stable placeholder until
+  hydrated via `useHydrated` (`useSyncExternalStore`, no cascading render).
+- **The playground disabled/loading states had no `<main>` landmark**, breaking
+  the "works without a key" smoke assertion and main-landmark a11y.
+
+### Added
+- `AppLayout` and `appNavGroups` for the authenticated area.
+- `useHydrated` hook and `form-field-error` shared error resolver.
+- `form-field-error` + `useHydrated` exports; new unit tests for the streaming
+  contract, form validation/submit, and theme hydration.
+- The multi-step workflow now uses the real form components and reflects
+  validation errors inline.
+
+### Changed
+- E2E selectors are scoped (drawer, form submit) and the playground disabled
+  test reflects the current no-chat-UI UX; a jsdom `ResizeObserver` stub was
+  added so Radix Select/menu component tests run in jsdom.
+
+## [1.0.0] — 2026-12-02
+
+### Added
+- Next.js 16 App Router with TypeScript strict mode
+- Tailwind CSS v4 design system with semantic CSS tokens (light/dark/system themes)
+- Inter font via `next/font`, `next-themes` for theme persistence
+- Reusable UI component library: Button, Input, Textarea, Select, Checkbox, Switch, Label, Badge, Card, Avatar, Separator, Skeleton, Spinner, Progress, EmptyState, ErrorState
+- Interactive components: Dialog, ConfirmationDialog, DropdownMenu, Tabs, Popover, ThemeToggle
+- Layout system: AppShell, Sidebar (config-driven), Header, PageHeader, Section
+- Form components: FormInput, FormTextarea, FormSelect, FormCheckbox, FormSwitch with React Hook Form + Zod
+- Feedback: centralized Sonner toast wrapper, ToastProvider
+- Shared OpenRouter integration (`src/lib/openrouter/`): server-side client, config validation, model allowlist, service layer (chat, streaming, capabilities), error normalization
+- AI route handler: `POST /api/ai/chat` with streaming (SSE), body size limits, model allowlist validation, rate limiting
+- Rate-limit interface with in-memory implementation (dev/tests only); production requires persistent limiter
+- AI Playground: model selector, streaming response, token display, system prompt, export
+- Dashboard: summary cards, quick actions, recent activity (demo data)
+- Settings: profile, password, notifications, danger zone (client-side state only)
+- Hooks: useDebounce, useDisclosure, useClickOutside, useMediaQuery, useActiveStep
+- Error handling: AppError model, standardized error codes, API response utilities (`ok`, `fail`, `handleRouteError`)
+- Environment validation: server-side Zod schema for OpenRouter and AI config
+- Testing: Vitest (unit + component), React Testing Library, Playwright (E2E)
+- 135 passing tests across 16 test files
+
+### Removed
+- Prisma / @prisma/client (database — not in approved stack)
+- NextAuth / @auth/prisma-adapter (authentication — not in approved stack)
+- bcryptjs (password hashing — part of removed auth)
+- Auth middleware, auth routes, settings API routes, playground API routes (depended on removed auth/database)
+
+### Security
+- `OPENROUTER_API_KEY` is server-only; never exposed to browser
+- Model IDs validated against server-side allowlist
+- Generation limits enforced server-side (max tokens, message length, timeout)
+- Rate limiting runs before any OpenRouter call
+- Internal errors never leak stack traces or provider details to clients
+
+### Docs
+- README.md — installation, environment config, OpenRouter setup, Vercel deployment
+- ARCHITECTURE.md — stack, folder layout, rules, server/client boundaries, API conventions
+- DESIGN.md — visual direction, tokens, typography, spacing, radius, shadows, accessibility
+- COMPONENTS.md — component inventory, props, variants, naming conventions
+- CHANGELOG.md — this file

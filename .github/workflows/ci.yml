@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, typecheck, unit + build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit + component tests
+        run: npm run test -- --reporter=dot
+
+      - name: Production build
+        run: npm run build
+        env:
+          # Build-time only; no real key is needed because the AI routes are
+          # disabled by default and are never exercised during `next build`.
+          AI_API_ENABLED: "false"
+          OPENROUTER_API_KEY: ""
+          OPENROUTER_DEFAULT_MODEL: openrouter/auto
+          OPENROUTER_ALLOWED_MODELS: openrouter/auto
+
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-latest
+    needs: quality
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Build
+        run: npm run build
+        env:
+          AI_API_ENABLED: "false"
+          OPENROUTER_API_KEY: ""
+          OPENROUTER_DEFAULT_MODEL: openrouter/auto
+          OPENROUTER_ALLOWED_MODELS: openrouter/auto
+
+      - name: Run E2E against the production build
+        run: npx playwright test
+        env:
+          CI: "true"
+          AI_API_ENABLED: "false"
+          OPENROUTER_API_KEY: ""
+          OPENROUTER_DEFAULT_MODEL: openrouter/auto
+          OPENROUTER_ALLOWED_MODELS: openrouter/auto
+
+      - name: Upload Playwright traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: test-results/
+          retention-days: 7
