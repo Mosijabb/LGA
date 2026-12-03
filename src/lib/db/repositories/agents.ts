@@ -108,3 +108,30 @@ export async function listAgentTaskModels(agentId: string) {
     throw toDbError(error, { operation: "listAgentTaskModels" });
   }
 }
+
+export async function getAgent(workspaceId: string, id: string) {
+  try {
+    return await prisma.agent.findFirst({ where: { id, workspaceId } });
+  } catch (error) {
+    throw toDbError(error, { operation: "getAgent" });
+  }
+}
+
+export async function updateAgent(
+  workspaceId: string,
+  id: string,
+  patch: { name?: string; instructions?: string; status?: "ACTIVE" | "PAUSED" | "ARCHIVED" }
+) {
+  try {
+    return await prisma.agent.update({
+      where: { id, workspaceId },
+      data: {
+        ...(patch.name !== undefined ? { name: patch.name } : {}),
+        ...(patch.instructions !== undefined ? { instructions: patch.instructions } : {}),
+        ...(patch.status !== undefined ? { status: patch.status } : {}),
+      },
+    });
+  } catch (error) {
+    throw toDbError(error, { operation: "updateAgent" });
+  }
+}
