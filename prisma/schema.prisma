@@ -1,0 +1,934 @@
+// Lagomium Job Agent (LGA) — persistence schema.
+//
+// Design goals:
+//  - Users are isolated into Workspaces; every user-owned record carries a
+//    workspaceId and is queried through a workspace-scoped repository.
+//  - Model configuration has three layers that resolve
+//    runtime > agent > platform. This schema persists the platform and
+//    agent layers and records the runtime layer on each execution attempt.
+//  - Cost is stored as Decimal (NUMERIC) with an explicit basis
+//    (ACTUAL | ESTIMATED | UNKNOWN). No floating point is used for money.
+//  - Execution attempts are individual, ordered records so a run (including any
+//    fallback attempts) can be reconstructed. Historical records are never
+//    silently deleted when an agent is removed.
+//
+// Extensions beyond M1:
+//  - JobSearchProfile / SearchRun / SearchRunItem: named searches and the durable
+//    record of an asynchronous discovery+matching run (with per-item progress).
+//  - MatchAnalysis / CandidateProfile: deterministic, explainable match scores.
+//  - MasterCv / MasterCvRevision / CvVersion / Upload: editable master profile,
+//    version history, and derived (tailored) CVs that never mutate the master.
+//  - ApplicationEvent / FollowUp / ApplicationDocument: full CRM history,
+//    reminders and attached documents.
+//  - ProviderAccount / ProviderModel / WorkspaceTaskModelConfig /
+//    IntegrationConnection: server-side, encrypted provider and source config.
+//  - AgentRun / UsageRecord: orchestration runs and an append-only usage ledger.
+//
+// This schema intentionally does NOT contain auth credentials. Authentication is
+// provided by a minimal, validated session; a User record is a durable identity.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // Direct (non-pooled) connection is used for migrations, including Neon's
+  // pooled/serverless split. Prisma reads DIRECT_URL for `migrate` when present.
+  directUrl = env("DIRECT_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum AgentStatus {
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+/// How a cost value was derived. Never inferred as exact unless ACTUAL.
+enum CostBasis {
+  ACTUAL
+  ESTIMATED
+  UNKNOWN
+}
+
+/// Status of an agent execution (a run of an agent over some work).
+enum ExecutionStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+/// Status of a single model attempt within an execution (may be several when a
+/// fallback occurs).
+enum AttemptStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  SKIPPED
+}
+
+/// Job source types. Extensible registry; only the column contract is
+/// implemented in M1. Common cases are explicit.
+enum JobSourceType {
+  GREENHOUSE
+  LEVER
+  CUSTOM
+}
+
+/// Listing status as stored (independent of any upstream status semantics).
+enum JobListingStatus {
+  NEW
+  SEEN
+  INTERESTED
+  IGNORED
+  ARCHIVED
+}
+
+/// Application stage in the applicant tracking pipeline (full lifecycle).
+enum ApplicationStatus {
+  DISCOVERED
+  INTERESTED
+  PREPARING
+  READY_TO_APPLY
+  APPLIED
+  ASSESSMENT
+  INTERVIEW
+  OFFER
+  REJECTED
+  WITHDRAWN
+  ARCHIVED
+}
+
+/// Audit event types.
+enum AuditEventType {
+  CREATED
+  UPDATED
+  DELETED
+  EXECUTION_STARTED
+  EXECUTION_FINISHED
+  MODEL_CONFIG_CHANGED
+  PERMISSION_DENIED
+}
+
+/// Per-item status inside a `SearchRun`.
+enum SearchRunItemStatus {
+  PENDING
+  PROCESSING
+  PROCESSED
+  FAILED
+  SKIPPED
+}
+
+/// Overall job-run status. Runs execute asynchronously (they must not occupy a
+/// Vercel HTTP request), so the lifecycle is explicit.
+enum JobRunStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+/// Why a job run finished unsuccessfully.
+enum JobRunFailureKind {
+  NONE
+  CONFIGURATION
+  SOURCE_UNAVAILABLE
+  PROVIDER
+  INVALID_INPUT
+  UNKNOWN
+}
+
+/// Match band, derived deterministically from the score.
+enum MatchBand {
+  STRONG
+  GOOD
+  POSSIBLE
+  POOR
+}
+
+/// Employment type normalised from a source posting.
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+  APPRENTICESHIP
+  TEMPORARY
+  OTHER
+}
+
+/// Work arrangement.
+enum RemotePreference {
+  REMOTE
+  HYBRID
+  ON_SITE
+  ANY
+}
+
+/// Storage of an uploaded CV file. The binary lives on local disk (or object
+/// storage) under a generated key; the row holds metadata and a checksum.
+enum UploadStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+
+/// Lifecycle of a generated CV.
+enum CvStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  EXPORTED
+}
+
+// ---------------------------------------------------------------------------
+// Identity & workspace
+// ---------------------------------------------------------------------------
+
+/// A durable user identity. This is NOT an authentication credential. A minimal
+/// session is established server-side; a seeded development identity is clearly
+/// distinguished by its `isDev` flag.
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  /// True only for the local development seed identity. Never production.
+  isDev     Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships        Membership[]
+  auditEvents        AuditEvent[] @relation("AuditEventsActor")
+  applicationEvents  ApplicationEvent[] @relation("ApplicationEventsActor")
+}
+
+/// A tenant/workspace. All user-owned data is scoped by this id.
+model Workspace {
+  id        String   @id @default(cuid())
+  name      String
+  /// Marks rows created by the development seed so they are distinguishable.
+  isDev     Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships              Membership[]
+  agents                   Agent[]
+  jobSources               JobSource[]
+  jobListings              JobListing[]
+  applications             Application[]
+  executions               AgentExecution[]
+  auditEvents              AuditEvent[]
+  matchAnalyses            MatchAnalysis[]
+  candidateProfiles        CandidateProfile[]
+  jobSearchProfiles        JobSearchProfile[]
+  searchRuns               SearchRun[]
+  providerAccounts         ProviderAccount[]
+  workspaceTaskModelConfigs WorkspaceTaskModelConfig[]
+  integrationConnections   IntegrationConnection[]
+  agentRuns                AgentRun[]
+  usageRecords             UsageRecord[]
+  masterCv                 MasterCv?
+  cvVersions               CvVersion[]
+  uploads                  Upload[]
+}
+
+/// Membership links a user to a workspace with a role. This is where future
+/// authorization will read roles from.
+model Membership {
+  id          String         @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        MembershipRole @default(MEMBER)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
+// Agents
+// ---------------------------------------------------------------------------
+
+model Agent {
+  id           String   @id @default(cuid())
+  workspaceId  String
+  name         String
+  instructions String   @default("")
+  status       AgentStatus @default(ACTIVE)
+  metadata     Json     @default("{}")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  workspace   Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  taskConfigs AgentTaskModelConfig[]
+  executions  AgentExecution[]
+  agentRuns   AgentRun[]
+
+  @@index([workspaceId, status])
+}
+
+// ---------------------------------------------------------------------------
+// Model configuration (platform + agent layers; runtime is per-attempt)
+// ---------------------------------------------------------------------------
+
+/// One platform-level default model per task — the "platform" layer in the
+/// runtime > agent > platform precedence.
+model PlatformTaskModelConfig {
+  id               String   @id @default(cuid())
+  task             String
+  modelId          String
+  fallbackModelIds String[]
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([task])
+}
+
+/// Optional per-agent, per-task model override — the "agent" layer.
+model AgentTaskModelConfig {
+  id               String   @id @default(cuid())
+  agentId          String
+  task             String
+  modelId          String
+  fallbackModelIds String[]
+  enabled          Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  agent Agent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@unique([agentId, task])
+  @@index([agentId])
+}
+
+// ---------------------------------------------------------------------------
+// Executions & attempts (cost/usage/auditability)
+// ---------------------------------------------------------------------------
+
+model AgentExecution {
+  id               String          @id @default(cuid())
+  workspaceId      String
+  agentId          String?
+  task             String
+  status           ExecutionStatus @default(PENDING)
+  requestedModelId String?
+  actualModelId    String?
+  promptTokens     Int?
+  completionTokens Int?
+  totalTokens      Int?
+  cost             Decimal?   @db.Decimal(18, 10)
+  costBasis        CostBasis  @default(UNKNOWN)
+  usedFallback     Boolean    @default(false)
+  errorSummary     String?
+  traceId          String?
+  startedAt        DateTime   @default(now())
+  finishedAt       DateTime?
+
+  workspace   Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  agent       Agent?             @relation(fields: [agentId], references: [id], onDelete: SetNull)
+  attempts    ExecutionAttempt[]
+  agentRuns   AgentRun[] @relation("AgentRunExecutions")
+
+  @@index([workspaceId, status])
+  @@index([agentId, startedAt])
+}
+
+/// A single model call. One execution can have many attempts (initial + fallbacks).
+model ExecutionAttempt {
+  id                String        @id @default(cuid())
+  executionId       String
+  attemptNumber     Int
+  modelId           String
+  status            AttemptStatus @default(PENDING)
+  promptTokens      Int?
+  completionTokens  Int?
+  totalTokens       Int?
+  cost              Decimal?   @db.Decimal(18, 10)
+  costBasis         CostBasis  @default(UNKNOWN)
+  providerCostString String?
+  pricingSnapshot   Json?
+  latencyMs         Int?
+  errorSummary      String?
+  startedAt         DateTime  @default(now())
+  finishedAt        DateTime?
+
+  execution AgentExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+
+  @@unique([executionId, attemptNumber])
+  @@index([executionId])
+}
+
+// ---------------------------------------------------------------------------
+// Job sources & listings
+// ---------------------------------------------------------------------------
+
+/// A configured job source/connector for a workspace. Holds connector-level
+/// configuration (provider-specific) as opaque JSON plus fetch state.
+model JobSource {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  kind         String
+  name         String
+  config       Json
+  enabled      Boolean   @default(true)
+  cursor       String?
+  lastSyncedAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  listings  JobListing[]
+
+  @@unique([workspaceId, kind, name])
+  @@index([workspaceId, enabled])
+}
+
+/// Canonical normalized job listing. `externalId`/`sourceUrl` preserve
+/// provenance; `contentHash` supports idempotent ingestion (dedupe).
+model JobListing {
+  id             String            @id @default(cuid())
+  workspaceId    String
+  sourceId       String
+  externalId     String?
+  sourceUrl      String
+  title          String
+  company        String
+  location       String?
+  employmentType String?
+  salaryRaw      String?
+  salaryMin      Decimal? @db.Decimal(12, 2)
+  salaryMax      Decimal? @db.Decimal(12, 2)
+  currency       String?
+  isRemote       Boolean?
+  status         JobListingStatus @default(NEW)
+  contentHash    String
+  rawPayload     Json?
+  firstSeenAt    DateTime  @default(now())
+  lastSeenAt     DateTime  @default(now())
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  source       JobSource     @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  applications Application[]
+  matches      MatchAnalysis[]
+  cvVersions   CvVersion[]
+
+  @@unique([sourceId, externalId])
+  @@index([workspaceId, status])
+  @@index([workspaceId, contentHash])
+}
+
+// ---------------------------------------------------------------------------
+// Applications (applicant tracking CRM)
+// ---------------------------------------------------------------------------
+
+/// Application pipeline record. Status is the current stage; every transition
+/// is appended to `ApplicationEvent` so the CRM can show a full history.
+model Application {
+  id             String            @id @default(cuid())
+  workspaceId    String
+  jobId          String
+  status         ApplicationStatus @default(DISCOVERED)
+  note           String?
+  appliedAt      DateTime?
+  salaryMin      Decimal?          @db.Decimal(12, 2)
+  salaryMax      Decimal?          @db.Decimal(12, 2)
+  currency       String?
+  sourceUrl      String?
+  contactName    String?
+  contactEmail   String?
+  contactPhone   String?
+  location       String?
+  remote         Boolean?
+  priority       Boolean           @default(false)
+  nextFollowUpAt DateTime?
+  interviewDate  DateTime?
+  interviewFormat String?
+  tailoringNotes String?
+  lastActivityAt DateTime  @default(now())
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  workspace   Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  job         JobListing           @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  events      ApplicationEvent[]
+  documents   ApplicationDocument[]
+  followUps    FollowUp[]
+
+  @@unique([workspaceId, jobId])
+  @@index([workspaceId, status])
+  @@index([workspaceId, nextFollowUpAt])
+}
+
+/// Append-only log of application stage changes and other CRM activity.
+model ApplicationEvent {
+  id            String            @id @default(cuid())
+  workspaceId   String
+  applicationId String
+  fromStatus    ApplicationStatus?
+  toStatus      ApplicationStatus
+  note          String?
+  actorUserId   String?
+  createdAt     DateTime          @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  actor       User?       @relation("ApplicationEventsActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([applicationId, createdAt])
+}
+
+/// A scheduled follow-up or interview reminder attached to an application.
+model FollowUp {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  applicationId String
+  dueAt         DateTime
+  kind          String
+  note          String?
+  completedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, dueAt])
+}
+
+/// Documents (tailored CV, cover letter, export) attached to an application.
+/// The markdown body is the canonical source; binary exports are derived from it.
+model ApplicationDocument {
+  id            String   @id @default(cuid())
+  workspaceId   String
+  applicationId String
+  kind          String
+  title         String
+  format        String
+  content       String
+  filename      String?
+  sha256        String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  application Application  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  cvVersions  CvVersion[]  @relation("CvVersionDocuments")
+
+  @@index([applicationId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Profile & master CV
+// ---------------------------------------------------------------------------
+
+/// The user's single master profile. `contentJson` is a validated snapshot of
+/// experience/education/skills/publications/certifications/languages plus
+/// preferences. It is editable and versioned by `MasterCvRevision`.
+model MasterCv {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  isCurrent      Boolean   @default(true)
+  contentJson    Json
+  careerObjective String?
+  preferencesJson Json    @default("{}")
+  completeness   Int       @default(0)
+  uploadedAt     DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  uploadedByUserId String?
+
+  workspace   Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  revisions   MasterCvRevision[]
+  versions    CvVersion[]
+  matches     MatchAnalysis[]
+  candidates  CandidateProfile[]
+
+  @@unique([workspaceId])
+  @@index([workspaceId, isCurrent])
+}
+
+/// Version history of the master profile's editable content.
+model MasterCvRevision {
+  id          String   @id @default(cuid())
+  masterCvId  String
+  version     Int
+  contentJson Json
+  note        String?
+  createdAt   DateTime @default(now())
+
+  masterCv MasterCv @relation(fields: [masterCvId], references: [id], onDelete: Cascade)
+
+  @@unique([masterCvId, version])
+}
+
+/// A generated CV: tailored for a job or an export of the master. Content is
+/// derived and never overwrites the master.
+model CvVersion {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  masterCvId      String
+  jobId           String?
+  status          CvStatus  @default(DRAFT)
+  changesJson     Json      @default("[]")
+  content         String
+  editsJson       Json      @default("[]")
+  approved        Boolean   @default(false)
+  approvedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  createdByUserId String?
+
+  workspace Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  masterCv  MasterCv                  @relation(fields: [masterCvId], references: [id], onDelete: Cascade)
+  job       JobListing?                @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  documents ApplicationDocument[] @relation("CvVersionDocuments")
+
+  @@index([workspaceId, jobId])
+  @@index([workspaceId, createdAt])
+}
+
+/// A binary file upload (CV import or generated export). Metadata only; bytes
+/// live in the filesystem (or object storage) under a generated key.
+model Upload {
+  id             String       @id @default(cuid())
+  workspaceId    String
+  ownerType      String
+  ownerId        String?
+  filename       String
+  mimeType       String
+  sizeBytes      Int
+  sha256         String
+  storageKey     String
+  status         UploadStatus @default(PENDING)
+  variant        String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, ownerType])
+}
+
+// ---------------------------------------------------------------------------
+// Matching
+// ---------------------------------------------------------------------------
+
+/// Deterministic, explainable match score for a job against a profile.
+model MatchAnalysis {
+  id            String      @id @default(cuid())
+  workspaceId   String
+  jobId         String
+  profileId     String?
+  score         Int
+  band          MatchBand
+  breakdownJson Json
+  evidenceJson  Json
+  matchedJson   Json
+  missingJson   Json
+  concernsJson  Json
+  reasonsJson   Json
+  weightsJson   Json
+  semanticDelta Int?        @default(0)
+  semanticJson  Json?
+  computedAt    DateTime    @default(now())
+
+  workspace Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  job       JobListing @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  profile   MasterCv?  @relation(fields: [profileId], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, jobId])
+  @@index([workspaceId, score])
+}
+
+/// Candidate profile the matcher works against, kept separate from the master so
+/// matching can be recomputed against a different snapshot.
+model CandidateProfile {
+  id          String   @id @default(cuid())
+  workspaceId String
+  masterCvId  String
+  profileJson Json
+  skillsJson  Json     @default("[]")
+  seniority   String?
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  masterCv  MasterCv @relation(fields: [masterCvId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, masterCvId])
+}
+
+// ---------------------------------------------------------------------------
+// Search profiles & runs
+// ---------------------------------------------------------------------------
+
+/// A user's named search with its own filters and source selection. The
+/// discovery engine never mutates a profile during a run.
+model JobSearchProfile {
+  id                String            @id @default(cuid())
+  workspaceId       String
+  name              String
+  description       String?
+  enabled           Boolean           @default(true)
+  query             String?
+  keywords          String[]
+  skills            String[]
+  companies         String[]
+  locations         String[]
+  countries         String[]
+  remote            RemotePreference  @default(ANY)
+  employmentTypes   EmploymentType[]
+  seniority         String?
+  minSalary         Decimal?          @db.Decimal(12, 2)
+  maxSalary         Decimal?          @db.Decimal(12, 2)
+  salaryCurrency    String?
+  salaryPeriod      String?
+  industry          String?
+  publicationDays   Int               @default(30)
+  visaSponsorship   Boolean?
+  priority          Int               @default(2)
+  includeOnlyMatchesAbove Int         @default(0)
+  sortBy            String            @default("RELEVANCE")
+  sourceIds         String[]
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  runs      SearchRun[]
+
+  @@index([workspaceId, enabled])
+}
+
+/// One execution of a search profile (or an "all profiles" run). Created
+/// immediately with status QUEUED so the UI can show progress immediately.
+model SearchRun {
+  id             String             @id @default(cuid())
+  workspaceId    String
+  profileId      String?
+  trigger        String
+  status         JobRunStatus       @default(QUEUED)
+  sourceResults  Json               @default("{}")
+  failureKind    JobRunFailureKind  @default(NONE)
+  errorSummary   String?
+  discovered     Int                @default(0)
+  newListings    Int                @default(0)
+  matched        Int                @default(0)
+  saved          Int                @default(0)
+  totalItems     Int                @default(0)
+  processedItems Int                @default(0)
+  failedItems    Int                @default(0)
+  startedAt      DateTime?
+  finishedAt     DateTime?
+  durationMs     Int?
+  agentRunId     String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  workspace Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  profile   JobSearchProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  items     SearchRunItem[]
+
+  @@index([workspaceId, createdAt])
+}
+
+/// Per-source/per-item progress within a run.
+model SearchRunItem {
+  id        String              @id @default(cuid())
+  runId     String
+  sourceId  String?
+  jobId     String?
+  status    SearchRunItemStatus @default(PENDING)
+  error     String?
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  run SearchRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, status])
+}
+
+// ---------------------------------------------------------------------------
+// AI provider configuration (secrets encrypted server-side)
+// ---------------------------------------------------------------------------
+
+/// An AI model provider (OpenRouter, Upstage, or a configured OpenAI-compatible
+/// endpoint). The API key is encrypted with the app key before storage; only a
+/// masked hint is returned to the client.
+model ProviderAccount {
+  id               String    @id @default(cuid())
+  workspaceId      String
+  provider         String
+  name             String
+  baseUrl          String?
+  secretCiphertext String?
+  secretHint       String?
+  secretUpdatedAt  DateTime?
+  enabled          Boolean   @default(true)
+  defaultModel     String?
+  temperature      Float?
+  maxOutputTokens  Int?
+  timeoutMs        Int?
+  retryAttempts    Int       @default(2)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  workspace Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  models    ProviderModel[]
+  taskConfigs WorkspaceTaskModelConfig[]
+
+  @@unique([workspaceId, provider])
+  @@index([workspaceId])
+}
+
+/// A model known/allowed in the workspace's provider configuration.
+model ProviderModel {
+  id                String   @id @default(cuid())
+  providerAccountId String
+  modelId           String
+  name              String?
+  description       String?
+  inputPrice        String?
+  outputPrice       String?
+  contextLength     Int?
+  modalities        Json     @default("[]")
+  supportedTasks    Json     @default("[]")
+  discoveredAt      DateTime @default(now())
+  isSelected        Boolean  @default(false)
+
+  providerAccount ProviderAccount @relation(fields: [providerAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([providerAccountId, modelId])
+  @@index([providerAccountId, isSelected])
+}
+
+/// Per-task model assignment for this workspace (user-owned; falls back to
+/// operator defaults when unset).
+model WorkspaceTaskModelConfig {
+  id                String   @id @default(cuid())
+  workspaceId       String
+  task              String
+  providerAccountId String?
+  modelId           String
+  fallbacks         String[]
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  providerAccount ProviderAccount? @relation(fields: [providerAccountId], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, task])
+}
+
+/// A job-source (connector) connection for a workspace. Credentials are
+/// encrypted; everything else is provider-specific JSON.
+model IntegrationConnection {
+  id               String   @id @default(cuid())
+  workspaceId      String
+  providerType     String
+  name             String
+  endpoint         String?
+  config           Json     @default("{}")
+  secretCiphertext String?
+  secretHint       String?
+  enabled          Boolean  @default(true)
+  requestLimit     Int      @default(50)
+  lastSyncAt       DateTime?
+  lastSyncStatus   String?
+  lastError        String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, providerType, name])
+  @@index([workspaceId, enabled])
+}
+
+// ---------------------------------------------------------------------------
+// Agent runs (discovery/matching/tailoring orchestration)
+// ---------------------------------------------------------------------------
+
+model AgentRun {
+  id           String   @id @default(cuid())
+  workspaceId  String
+  agentId      String?
+  jobKind      String
+  status       JobRunStatus   @default(QUEUED)
+  inputJson    Json
+  outputJson   Json           @default("{}")
+  progressJson Json           @default("{}")
+  currentStep  String?
+  errorSummary String?
+  discovered   Int      @default(0)
+  matched      Int      @default(0)
+  saved        Int      @default(0)
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  workspace  Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  agent      Agent?             @relation(fields: [agentId], references: [id], onDelete: SetNull)
+  executions AgentExecution[] @relation("AgentRunExecutions")
+  usageRecords UsageRecord[]
+
+  @@index([workspaceId, status])
+}
+
+/// Audit of every AI model invocation that produced stored output.
+model UsageRecord {
+  id               String    @id @default(cuid())
+  workspaceId      String
+  agentRunId       String?
+  executionId      String?
+  provider         String
+  modelId          String
+  task             String
+  promptTokens     Int?
+  completionTokens Int?
+  cost             Decimal?  @db.Decimal(18, 10)
+  costBasis        CostBasis @default(UNKNOWN)
+  createdAt        DateTime  @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  agentRun  AgentRun? @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, modelId])
+}
+
+// ---------------------------------------------------------------------------
+// Audit (append-only; retained independently of related-row deletion where possible)
+// ---------------------------------------------------------------------------
+
+model AuditEvent {
+  id          String        @id @default(cuid())
+  workspaceId String?
+  actorUserId String?
+  action      AuditEventType
+  target      String?
+  metadata    Json?
+  createdAt   DateTime      @default(now())
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  actor     User?      @relation("AuditEventsActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@index([action, createdAt])
+}
