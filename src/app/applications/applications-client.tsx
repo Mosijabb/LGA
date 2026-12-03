@@ -13,14 +13,14 @@ const STATUS_COLUMNS = [
   { id: "DISCOVERED", label: "Discovered", color: "neutral" },
   { id: "INTERESTED", label: "Interested", color: "primary" },
   { id: "PREPARING", label: "Preparing", color: "warning" },
-  { id: "READY_TO_APPLY", label: "Ready to Apply", color: "blue" },
-  { id: "APPLIED", label: "Applied", color: "blue" },
+  { id: "READY_TO_APPLY", label: "Ready to Apply", color: "primary" },
+  { id: "APPLIED", label: "Applied", color: "primary" },
   { id: "ASSESSMENT", label: "Assessment", color: "primary" },
-  { id: "INTERVIEW", label: "Interview", color: "purple" },
+  { id: "INTERVIEW", label: "Interview", color: "primary" },
   { id: "OFFER", label: "Offer", color: "success" },
   { id: "REJECTED", label: "Rejected", color: "danger" },
   { id: "ARCHIVED", label: "Archived", color: "neutral" },
-];
+] as const;
 
 interface ApplicationRow {
   id: string;
@@ -191,5 +191,5 @@ function getNextStatus(current: string): string {
   const order = STATUS_COLUMNS.map((c) => c.id);
   const idx = order.indexOf(current);
   if (idx === -1 || idx === order.length - 1) return current;
-  return order[idx + 1];
+  return order[idx + 1] ?? current;
 }

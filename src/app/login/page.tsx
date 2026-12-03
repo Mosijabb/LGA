@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/lib/feedback/toast";
-import { Mail, Lock, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -80,7 +80,7 @@ export default function LoginPage() {
         </CardBody>
         <CardFooter className="flex flex-col gap-2">
           <p className="text-sm text-muted-foreground text-center">
-            Don't have an account?{" "}
+            Do not have an account?{" "}
             <Link href="/signup" className="text-primary underline hover:no-underline">
               Create an account
             </Link>

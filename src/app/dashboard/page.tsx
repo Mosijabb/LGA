@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { prisma } from "@/lib/db/prisma";
 import { getWorkspaceContext } from "@/lib/workspace/context";
 import { AppLayout } from "@/components/layout";
-import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardBody } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Section } from "@/components/layout/section";
 
@@ -32,7 +32,7 @@ async function getDashboardData() {
         where: { workspaceId },
         orderBy: { createdAt: "desc" },
         take: 5,
-        select: { id: true, status: true, totalItems: true, matchedItems: true, createdAt: true },
+        select: { id: true, status: true, totalItems: true, createdAt: true },
       }),
     ]);
 

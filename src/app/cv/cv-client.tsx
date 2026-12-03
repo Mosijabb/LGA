@@ -103,7 +103,9 @@ export function CvClient({ initialUploads, initialMasterCv }: CvClientProps) {
           </p>
           <input type="file" accept=".pdf,.docx,.txt,.md" onChange={handleUpload} className="sr-only" />
           <Button
-            onClick={() => document.querySelector("input[type='file']")?.click()}
+            onClick={() =>
+              (document.querySelector("input[type='file']") as HTMLInputElement)?.click()
+            }
             variant="outline"
           >
             Select file

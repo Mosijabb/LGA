@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 
 export default function AgentPage() {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [runs] = useState<any[]>([]);
   const [isRunning, setIsRunning] = useState(false);
   const [searchProfileId, setSearchProfileId] = useState<string | null>(null);

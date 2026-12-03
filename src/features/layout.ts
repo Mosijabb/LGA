@@ -2,7 +2,6 @@ import {
   Bot,
   LayoutDashboard,
   Settings,
-  Workflow,
   Search,
   Target,
   Briefcase,

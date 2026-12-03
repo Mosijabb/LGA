@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Header } from "@/components/layout/header";
 import { Section } from "@/components/layout/section";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
 interface MatchRow {
@@ -22,7 +21,7 @@ export function MatchesClient({
   initialMatches: any[];
   initialJobs: any[];
 }) {
-  const [matches, setMatches] = useState<MatchRow[]>(mapMatches(initialMatches, initialJobs));
+  const [matches] = useState<MatchRow[]>(mapMatches(initialMatches, initialJobs));
 
   return (
     <div className="space-y-6">
