@@ -207,6 +207,8 @@ model User {
   id        String   @id @default(cuid())
   email     String   @unique
   name      String?
+  /// scrypt hash (`salt:hash`) for password login. Null until a password is set.
+  passwordHash String?
   /// True only for the local development seed identity. Never production.
   isDev     Boolean  @default(false)
   createdAt DateTime @default(now())
