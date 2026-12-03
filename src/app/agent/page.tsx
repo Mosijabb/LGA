@@ -1,15 +1,14 @@
-import { headers } from "next/headers";
-import { prisma } from "@/lib/db/prisma";
-import { getWorkspaceContext } from "@/lib/workspace/context";
-import { AppLayout } from "@/components/layout";
+"use client";
+
+import { useState } from "react";
 import { Header } from "@/components/layout/header";
 import { Section } from "@/components/layout/section";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { useState } from "react";
+import { Input } from "@/components/ui/input";
 import { toast } from "@/lib/feedback/toast";
-import { Bot, Play, Stop, RefreshCw } from "lucide-react";
+import { Bot, Play, Square, RefreshCw } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -18,37 +17,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-export const metadata = { title: "AI Agent" };
-
-async function getAgentData() {
-  const ctx = await getWorkspaceContext(headers as unknown as Request);
-  const workspaceId = ctx.workspaceId;
-
-  const [runs, providers] = await Promise.all([
-    prisma.agentRun.findMany({
-      where: { workspaceId },
-      orderBy: { createdAt: "desc" },
-      take: 10,
-    }),
-    prisma.providerAccount.findMany({
-      where: { workspaceId },
-    }),
-  ]);
-
-  return { runs, providers };
-}
-
-export default async function AgentRoute() {
-  const data = await getAgentData();
-  return (
-    <AppLayout>
-      <AgentClient initialRuns={data.runs} initialProviders={data.providers} />
-    </AppLayout>
-  );
-}
-
-function AgentClient({ initialRuns, initialProviders }: { initialRuns: any[]; initialProviders: any[] }) {
-  const [runs, setRuns] = useState(initialRuns);
+export default function AgentPage() {
+  const [runs, setRuns] = useState<any[]>([]);
   const [isRunning, setIsRunning] = useState(false);
   const [searchProfileId, setSearchProfileId] = useState<string | null>(null);
   const [sourceIds, setSourceIds] = useState<string[]>([]);
@@ -102,7 +72,7 @@ function AgentClient({ initialRuns, initialProviders }: { initialRuns: any[]; in
           <div className="space-y-2">
             <label className="text-sm font-medium text-foreground">Job Sources</label>
             <div className="flex flex-wrap gap-2">
-              {initialProviders.map((p) => (
+              {[{ id: "1", name: "Greenhouse" }, { id: "2", name: "Lever" }, { id: "3", name: "Adzuna" }].map((p) => (
                 <button
                   key={p.id}
                   onClick={() => {
@@ -132,7 +102,7 @@ function AgentClient({ initialRuns, initialProviders }: { initialRuns: any[]; in
         >
           {isRunning ? (
             <>
-              <Stop className="size-4 mr-2" /> Stop
+              <Square className="size-4 mr-2" /> Stop
             </>
           ) : (
             <>
