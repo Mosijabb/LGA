@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Section } from "@/components/layout/section";
 
 export const metadata = { title: "Dashboard" };
+export const dynamic = "force-dynamic";
 
 async function getDashboardData() {
   const ctx = await getWorkspaceContext(headers as unknown as Request);

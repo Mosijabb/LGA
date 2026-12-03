@@ -49,7 +49,7 @@ export function SettingsClient({
 }) {
   const [activeTab, setActiveTab] = useState("providers");
   const [providers, setProviders] = useState(initialProviders);
-  const [connections, setConnections] = useState(initialConnections);
+  const [connections] = useState(initialConnections);
   const [newProviderName, setNewProviderName] = useState("");
   const [newProviderSecret, setNewProviderSecret] = useState("");
 
@@ -75,12 +75,41 @@ export function SettingsClient({
       if (res.ok) {
         const data = await res.json();
         setProviders([...providers, data.data.account]);
+        setNewProviderName("");
+        setNewProviderSecret("");
+        toast.success("Provider added");
+      } else {
+        toast.error("Failed to add provider");
+      }
+    } catch {
+      toast.error("Failed to add provider");
+    }
+  }
+
+  async function handleTestConnection(id: string) {
+    try {
+      const res = await fetch("/api/settings/connections/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (res.ok) {
+        toast.success("Connection successful");
+      } else {
+        toast.error("Connection failed");
+      }
+    } catch {
+      toast.error("Connection failed");
+    }
+  }
+
+  return (
     <div className="space-y-6">
       <Header title="Settings" description="Configure AI providers, job sources, and preferences." />
 
       <div className="flex gap-1">
         {tabs.map((tab) => {
-          const Icon = tab.icon as React.ComponentType;
+          const Icon = tab.icon as React.ComponentType<{ className?: string }>;
           return (
             <Button
               key={tab.id}
@@ -167,32 +196,6 @@ export function SettingsClient({
           </div>
         </Section>
       )}
-        setNewProviderName("");
-        setNewProviderSecret("");
-        toast.success("Provider added");
-      } else {
-        toast.error("Failed to add provider");
-      }
-    } catch {
-      toast.error("Failed to add provider");
-    }
-  }
-
-  async function handleTestConnection(id: string) {
-    try {
-      const res = await fetch("/api/settings/connections/test", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id }),
-      });
-      if (res.ok) {
-        toast.success("Connection successful");
-      } else {
-        toast.error("Connection failed");
-      }
-    } catch {
-      toast.error("Connection failed");
-    }
       {activeTab === "models" && (
         <Section title="Model Catalog" description="Configure task-specific model routing.">
           <p className="text-sm text-muted-foreground">
@@ -265,6 +268,3 @@ export function SettingsClient({
     </div>
   );
 }
-  }
-
-  return (

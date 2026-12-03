@@ -188,7 +188,7 @@ export function ApplicationsClient({ initialApplications }: { initialApplication
 }
 
 function getNextStatus(current: string): string {
-  const order = STATUS_COLUMNS.map((c) => c.id);
+  const order: string[] = STATUS_COLUMNS.map((c) => c.id);
   const idx = order.indexOf(current);
   if (idx === -1 || idx === order.length - 1) return current;
   return order[idx + 1] ?? current;
