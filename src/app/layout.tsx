@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import "./globals.css";
+import { SessionProvider } from "@/components/auth/session-provider";
 import { ToastProvider } from "@/lib/feedback/toast";
 
 /**
@@ -24,11 +25,10 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "AppTemplate",
-    template: "%s · AppTemplate",
+    default: "LGA",
+    template: "%s · LGA",
   },
-  description:
-    "A reusable Next.js App Router SaaS starter with a server-side OpenRouter integration.",
+  description: "Lagomium Job Agent — AI-powered job search and application platform",
 };
 
 export default function RootLayout({
@@ -45,7 +45,7 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          {children}
+          <SessionProvider>{children}</SessionProvider>
           <ToastProvider />
         </ThemeProvider>
       </body>

@@ -1,8 +1,20 @@
+import "server-only";
+
 import { createHash } from "crypto";
 import { promises as fs } from "fs";
 import path from "path";
 
+import mammoth from "mammoth";
+
 import { getAppEnv } from "@/lib/env/app";
+
+// pdf-parse (ESM build) does not expose a default export; load it dynamically
+// and resolve the callable export at runtime.
+async function loadPdfParse() {
+  const mod = await import("pdf-parse");
+  const fn = (mod as { default?: unknown }).default ?? mod;
+  return fn as (buf: Buffer) => Promise<{ text: string }>;
+}
 
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024; // 20 MB
 
@@ -45,10 +57,22 @@ export async function readBytes(storageKey: string): Promise<Buffer> {
   return fs.readFile(path.join(getAppEnv().LGA_UPLOAD_ROOT, storageKey));
 }
 
-/** Extract text content from uploaded bytes (text-based formats only). Returns null for binary formats that require an external parser. */
+/** Extract text content from uploaded bytes. Returns null when extraction fails or the format is unsupported. */
 export async function extractText(bytes: Buffer, mime: MimeKind): Promise<string | null> {
   if (isTextMime(mime)) return bytes.toString("utf8");
-  // PDF/DOCX parsing requires an optional dependency (e.g. pdf-parse / mammoth). Not wired
-  // into LGA yet to avoid pulling heavy parsing deps into the client/server bundle.
+  try {
+    if (mime === "application/pdf") {
+      const parsePdf = await loadPdfParse();
+      const data = await parsePdf(bytes);
+      return data.text ?? null;
+    }
+    if (mime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
+      const { value } = await mammoth.extractRawText({ buffer: bytes });
+      return value ?? null;
+    }
+  } catch {
+    // Extraction failures are non-fatal: the upload is still stored, just without text.
+    return null;
+  }
   return null;
 }

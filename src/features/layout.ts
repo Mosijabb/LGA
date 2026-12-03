@@ -1,24 +1,33 @@
-import { Bot, LayoutDashboard, Settings, Workflow } from "lucide-react";
+import {
+  Bot,
+  LayoutDashboard,
+  Settings,
+  Workflow,
+  Search,
+  Target,
+  Briefcase,
+  FileText,
+} from "lucide-react";
 
 import type { NavGroup } from "@/types/layout";
 
 /**
- * Navigation tree for the application area.
- *
- * Single source of truth for the sidebar: pages compose `AppShell` with these
- * groups and let `AppShell` derive the active item from `usePathname()`.
+ * Navigation tree for the LGA application area.
  */
 export const appNavGroups: NavGroup[] = [
   {
     label: "Workspace",
     items: [
       { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-      { label: "Workflow", href: "/workflow", icon: Workflow },
+      { label: "Discover Jobs", href: "/discover", icon: Search },
+      { label: "My Matches", href: "/matches", icon: Target },
+      { label: "Applications", href: "/applications", icon: Briefcase },
+      { label: "CV & Profile", href: "/cv", icon: FileText },
     ],
   },
   {
-    label: "AI",
-    items: [{ label: "Playground", href: "/playground", icon: Bot }],
+    label: "AI Agent",
+    items: [{ label: "Agent", href: "/agent", icon: Bot }],
   },
   {
     label: "Account",

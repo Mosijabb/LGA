@@ -51,6 +51,8 @@ export interface SidebarProps {
 export interface HeaderProps {
   /** Optional page title. */
   title?: string;
+  /** Optional description shown under the title. */
+  description?: string;
   /** Optional breadcrumb trail rendered above the title. */
   breadcrumbs?: NavItem[];
   /** Right-hand slot: user menu, search, actions. */

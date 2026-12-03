@@ -12,6 +12,7 @@ import type { HeaderProps } from "@/types/layout";
  */
 export function Header({
   title,
+  description,
   breadcrumbs,
   actions,
   className,
@@ -45,6 +46,9 @@ export function Header({
           <h1 className="truncate text-lg font-semibold tracking-tight text-foreground">
             {title}
           </h1>
+        ) : null}
+        {description ? (
+          <p className="text-sm text-muted-foreground">{description}</p>
         ) : null}
       </div>
       {actions ? (

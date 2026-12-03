@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { prisma, type Prisma } from "@/lib/db/prisma";
+import { prisma } from "@/lib/db/prisma";
+import type { Prisma } from "@prisma/client";
 import { ok, fail, route } from "@/lib/api/handlers";
 import { getWorkspaceContext } from "@/lib/workspace/context";
-import { storeBytes, extractText, mimeKind, MAX_UPLOAD_BYTES } from "@/lib/storage/upload";
+import { storeBytes, extractText, readBytes, mimeKind, MAX_UPLOAD_BYTES } from "@/lib/storage/upload";
 import { appErrors } from "@/lib/errors/app-error";
 
 export const dynamic = "force-dynamic";
@@ -38,26 +39,38 @@ export const PATCH = route(async ({ request, workspace }) => {
   });
   if (!upload) return fail(appErrors.notFound("Upload not found"), 404);
 
-  let contentJson: Record<string, unknown> | null = null;
-  if (upload.status === "READY" && upload.mimeType !== "application/octet-stream") {
-    // Try to load previously extracted text if stored; otherwise null (no binary parser).
-    contentJson = null;
+  // Read stored bytes and extract text so the Master CV is built from the
+  // actual document content (works for PDF/DOCX/txt/md/csv).
+  let extractedText: string | null = null;
+  try {
+    const bytes = await readBytes(upload.storageKey);
+    const mime = upload.mimeType as import("@/lib/storage/upload").MimeKind;
+    extractedText = await extractText(bytes, mime);
+  } catch {
+    // Extraction is non-fatal; the upload record remains.
   }
+
+  const contentJson: Record<string, unknown> = {
+    source: "upload",
+    sourceFile: upload.filename,
+    extractedText: extractedText ?? null,
+    extractedAt: extractedText ? new Date().toISOString() : null,
+  };
 
   const masterCv = await prisma.masterCv.upsert({
     where: { workspaceId: workspace.workspaceId },
     update: {
-      contentJson: (contentJson ?? {}) as Prisma.InputJsonValue,
+      contentJson: contentJson as Prisma.InputJsonValue,
       careerObjective: parsed.data.careerObjective ?? null,
       preferencesJson: (parsed.data.preferencesJson ?? {}) as Prisma.InputJsonValue,
-      completeness: contentJson ? 40 : 0,
+      completeness: extractedText ? 60 : 0,
     },
     create: {
       workspaceId: workspace.workspaceId,
-      contentJson: (contentJson ?? {}) as Prisma.InputJsonValue,
+      contentJson: contentJson as Prisma.InputJsonValue,
       careerObjective: parsed.data.careerObjective ?? null,
       preferencesJson: (parsed.data.preferencesJson ?? {}) as Prisma.InputJsonValue,
-      completeness: contentJson ? 40 : 0,
+      completeness: extractedText ? 60 : 0,
       uploadedByUserId: workspace.user.id,
     },
   });
@@ -67,7 +80,7 @@ export const PATCH = route(async ({ request, workspace }) => {
     data: { status: "READY", ownerType: "MASTER_CV", ownerId: masterCv.id },
   });
 
-  return ok({ masterCv });
+  return ok({ masterCv, extractedText });
 });
 
 export async function POST(request: NextRequest) {
