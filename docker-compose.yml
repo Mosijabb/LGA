@@ -1,0 +1,40 @@
+# Local development PostgreSQL 16 for Lagomium Job Agent (LGA).
+#
+# This file is for local development only. Production runs on managed Neon
+# PostgreSQL and does not use this file.
+#
+# Quick start:
+#   docker compose up -d          # start PostgreSQL (waits for healthy)
+#   docker compose ps             # confirm health status
+#   docker compose logs -f db     # follow logs if it fails to become healthy
+#   docker compose down           # stop (keeps the data volume)
+#   docker compose down -v        # stop and DELETE the data volume (destructive)
+#
+# Credentials are configurable via the environment (see .env / .env.example).
+# Defaults below are for local development only and are not secrets.
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: lga-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lga}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lga_local_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-lga}
+      # Keep the local DB small/simple; these are tunables, not secrets.
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      # Map to 5433 locally so a host Postgres on 5432 is not collided with.
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - lga_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lga} -d ${POSTGRES_DB:-lga}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  lga_pgdata:

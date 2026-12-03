@@ -43,6 +43,58 @@ jobs:
           OPENROUTER_DEFAULT_MODEL: openrouter/auto
           OPENROUTER_ALLOWED_MODELS: openrouter/auto
 
+  database:
+    name: Database (Prisma migrations + integration tests)
+    runs-on: ubuntu-latest
+    needs: quality
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lga
+          POSTGRES_PASSWORD: lga_ci_password
+          POSTGRES_DB: lga
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lga -d lga"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Local service container (not a real Neon account).
+      DATABASE_URL: postgresql://lga:lga_ci_password@localhost:5432/lga?schema=public
+      DIRECT_URL: postgresql://lga:lga_ci_password@localhost:5432/lga?schema=public
+      SEED_DEV: "true"
+      LGA_DEV_USER_EMAIL: ci@lagomium.local
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npm run db:generate
+
+      - name: Validate schema
+        run: npx prisma validate
+
+      - name: Apply migrations
+        run: npx prisma migrate deploy
+
+      - name: Seed (idempotent) and assert seed
+        run: |
+          npm run db:seed
+          npm run db:seed
+
+      - name: Integration tests (against PostgreSQL 16)
+        run: npx vitest run tests/integration
+
   e2e:
     name: E2E (Playwright)
     runs-on: ubuntu-latest

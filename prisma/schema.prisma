@@ -215,6 +215,7 @@ model User {
   memberships        Membership[]
   auditEvents        AuditEvent[] @relation("AuditEventsActor")
   applicationEvents  ApplicationEvent[] @relation("ApplicationEventsActor")
+  sessions           Session[]
 }
 
 /// A tenant/workspace. All user-owned data is scoped by this id.
@@ -245,6 +246,7 @@ model Workspace {
   masterCv                 MasterCv?
   cvVersions               CvVersion[]
   uploads                  Upload[]
+  sessions                 Session[]
 }
 
 /// Membership links a user to a workspace with a role. This is where future
@@ -911,6 +913,27 @@ model UsageRecord {
 
   @@index([workspaceId, createdAt])
   @@index([workspaceId, modelId])
+}
+
+/// A server-side session. The cookie holds an opaque token (hashed before
+/// storage), so a stolen database dump does not grant access. Sessions are
+/// revocable and carry expiry.
+model Session {
+  id           String   @id @default(cuid())
+  tokenHash    String   @unique
+  userId       String
+  workspaceId  String?
+  ip           String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+  expiresAt    DateTime
+  lastUsedAt   DateTime @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 // ---------------------------------------------------------------------------

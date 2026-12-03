@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Button } from "@/components/ui/button";
@@ -21,10 +22,10 @@ export default function NotFound() {
         description="The page you were looking for does not exist or has moved."
         action={
           <Button asChild>
-            <a href="/">
+            <Link href="/">
               <HomeIcon className="size-4" aria-hidden />
               Go home
-            </a>
+            </Link>
           </Button>
         }
       />

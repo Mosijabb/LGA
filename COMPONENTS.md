@@ -1,5 +1,11 @@
 # COMPONENTS.md
 
+> This document describes the **current** component library (M0). LGA will add
+> feature-specific components under `src/features/**` (job discovery, matching,
+> agent/model configuration, execution history) in later milestones; those are
+> **planned** and not part of this inventory. The generic primitives below are
+> reusable and unchanged by that work.
+
 ## `components/ui/` — generic primitives
 
 | Component | Props | Variants | Notes |
@@ -70,6 +76,11 @@ the application navigation tree, shared by every page wrapped in `AppLayout`.
 | `dashboard/` | DashboardClient — summary cards, quick actions, recent activity |
 | `settings/` | SettingsClient — profile, password, notifications, danger zone tabs |
 | `ai-playground/` | PlaygroundClient — model selector, streaming chat, token display |
+| `structured/` | `classify.ts` — a domain example (Zod schema + JSON-Schema descriptor) demonstrating how AI prompts/schemas belong in `features/**` and are wired to the shared OpenRouter service |
+
+> **Planned (not yet implemented):** feature surfaces for job discovery, candidate
+> profiles, matching, agent/model configuration, and execution history will be
+> added under `src/features/**` in later milestones, reusing the primitives above.
 
 ## Naming conventions
 
