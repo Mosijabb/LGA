@@ -41,6 +41,52 @@ export function DiscoverClient({ initialJobs }: { initialJobs: any[] }) {
   const [loading, setLoading] = useState(false);
 
   const filtered = jobs.filter(
+    (j) =>
+      j.score >= minScore &&
+      (query === "" ||
+        j.title.toLowerCase().includes(query.toLowerCase()) ||
+        j.company.toLowerCase().includes(query.toLowerCase()))
+  );
+
+  async function handleStartSearch() {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/search/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        toast.success(`Search started: ${data.data.runId}`);
+      } else {
+        toast.error("Failed to start search");
+      }
+    } catch {
+      toast.error("Failed to start search");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleRefresh() {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/jobs", {
+        headers: { "Content-Type": "application/json" },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setJobs(mapJobs(data.data.jobs));
+      }
+    } catch {
+      toast.error("Failed to refresh jobs");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
     <div className="space-y-6">
       <Header title="Discover Jobs" description="Find and evaluate new opportunities." />
 
@@ -196,49 +242,3 @@ function EmptyDetail() {
     </Card>
   );
 }
-    (j) =>
-      j.score >= minScore &&
-      (query === "" ||
-        j.title.toLowerCase().includes(query.toLowerCase()) ||
-        j.company.toLowerCase().includes(query.toLowerCase()))
-  );
-
-  async function handleStartSearch() {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/search/run", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        toast.success(`Search started: ${data.data.runId}`);
-      } else {
-        toast.error("Failed to start search");
-      }
-    } catch {
-      toast.error("Failed to start search");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleRefresh() {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/jobs", {
-        headers: { "Content-Type": "application/json" },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setJobs(mapJobs(data.data.jobs));
-      }
-    } catch {
-      toast.error("Failed to refresh jobs");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (

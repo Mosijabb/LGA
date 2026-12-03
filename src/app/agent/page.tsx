@@ -3,12 +3,10 @@
 import { useState } from "react";
 import { Header } from "@/components/layout/header";
 import { Section } from "@/components/layout/section";
-import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { toast } from "@/lib/feedback/toast";
-import { Bot, Play, Square, RefreshCw } from "lucide-react";
+import { Play, Square, RefreshCw } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -18,7 +16,7 @@ import {
 } from "@/components/ui/select";
 
 export default function AgentPage() {
-  const [runs, setRuns] = useState<any[]>([]);
+  const [runs] = useState<any[]>([]);
   const [isRunning, setIsRunning] = useState(false);
   const [searchProfileId, setSearchProfileId] = useState<string | null>(null);
   const [sourceIds, setSourceIds] = useState<string[]>([]);
@@ -45,11 +43,6 @@ export default function AgentPage() {
     } finally {
       setIsRunning(false);
     }
-  }
-
-  async function handleStopAgent() {
-    setIsRunning(false);
-    toast.info("Agent run stopped");
   }
 
   return (

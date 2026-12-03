@@ -6,7 +6,6 @@ import { Section } from "@/components/layout/section";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/lib/feedback/toast";
 import { Label } from "@/components/ui/label";
@@ -59,6 +58,40 @@ export function CvClient({ initialUploads, initialMasterCv }: CvClientProps) {
       });
       if (res.ok) {
         const data = await res.json();
+        setMasterCv(data.data.masterCv);
+        setEditing(false);
+        toast.success("Master CV updated");
+      } else {
+        toast.error("Failed to link CV");
+      }
+    } catch {
+      toast.error("Failed to link CV");
+    }
+  }
+
+  async function handleSaveProfile() {
+    try {
+      const res = await fetch("/api/cv", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          uploadId: masterCv?.id ?? "",
+          careerObjective,
+          preferencesJson: preferences ? { raw: preferences } : {},
+        }),
+      });
+      if (res.ok) {
+        setEditing(false);
+        toast.success("Profile saved");
+      } else {
+        toast.error("Failed to save profile");
+      }
+    } catch {
+      toast.error("Failed to save profile");
+    }
+  }
+
+  return (
     <div className="space-y-6">
       <Header title="CV & Profile" description="Manage your master CV and application documents." />
 
@@ -187,37 +220,3 @@ export function CvClient({ initialUploads, initialMasterCv }: CvClientProps) {
     </div>
   );
 }
-        setMasterCv(data.data.masterCv);
-        setEditing(false);
-        toast.success("Master CV updated");
-      } else {
-        toast.error("Failed to link CV");
-      }
-    } catch {
-      toast.error("Failed to link CV");
-    }
-  }
-
-  async function handleSaveProfile() {
-    try {
-      const res = await fetch("/api/cv", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          uploadId: masterCv?.id ?? "",
-          careerObjective,
-          preferencesJson: preferences ? { raw: preferences } : {},
-        }),
-      });
-      if (res.ok) {
-        setEditing(false);
-        toast.success("Profile saved");
-      } else {
-        toast.error("Failed to save profile");
-      }
-    } catch {
-      toast.error("Failed to save profile");
-    }
-  }
-
-  return (

@@ -49,7 +49,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    fetchContext();
+    let cancelled = false;
+    (async () => {
+      await fetchContext();
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [fetchContext]);
 
   return (

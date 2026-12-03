@@ -41,6 +41,37 @@ export function ApplicationsClient({ initialApplications }: { initialApplication
       jobCompany: a.job?.company ?? "Unknown",
       status: a.status,
       note: a.note,
+      updatedAt: a.updatedAt,
+    }))
+  );
+  const [view, setView] = useState<"kanban" | "table">("kanban");
+
+  const columns = STATUS_COLUMNS.reduce<Record<string, ApplicationRow[]>>((acc, col) => {
+    acc[col.id] = applications.filter((a) => a.status === col.id);
+    return acc;
+  }, {} as Record<string, ApplicationRow[]>);
+
+  async function handleStatusChange(applicationId: string, newStatus: string) {
+    try {
+      const res = await fetch("/api/applications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ applicationId, status: newStatus }),
+      });
+      if (res.ok) {
+        setApplications((prev) =>
+          prev.map((a) => (a.id === applicationId ? { ...a, status: newStatus } : a))
+        );
+        toast.success("Status updated");
+      } else {
+        toast.error("Failed to update status");
+      }
+    } catch {
+      toast.error("Failed to update status");
+    }
+  }
+
+  return (
     <div className="space-y-6">
       <Header title="Applications" description="Manage your job applications pipeline." />
 
@@ -162,34 +193,3 @@ function getNextStatus(current: string): string {
   if (idx === -1 || idx === order.length - 1) return current;
   return order[idx + 1];
 }
-      updatedAt: a.updatedAt,
-    }))
-  );
-  const [view, setView] = useState<"kanban" | "table">("kanban");
-
-  const columns = STATUS_COLUMNS.reduce<Record<string, ApplicationRow[]>>((acc, col) => {
-    acc[col.id] = applications.filter((a) => a.status === col.id);
-    return acc;
-  }, {} as Record<string, ApplicationRow[]>);
-
-  async function handleStatusChange(applicationId: string, newStatus: string) {
-    try {
-      const res = await fetch("/api/applications", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ applicationId, status: newStatus }),
-      });
-      if (res.ok) {
-        setApplications((prev) =>
-          prev.map((a) => (a.id === applicationId ? { ...a, status: newStatus } : a))
-        );
-        toast.success("Status updated");
-      } else {
-        toast.error("Failed to update status");
-      }
-    } catch {
-      toast.error("Failed to update status");
-    }
-  }
-
-  return (
