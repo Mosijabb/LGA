@@ -30,8 +30,9 @@ export const GET = route(async ({ request, workspace }) => {
   const jobs = await prisma.jobListing.findMany({
     where,
     include: {
-      matches: { orderBy: { score: "desc" }, take: 1 },
-      _count: { select: { applications: true } },
+      matches: { orderBy: { computedAt: "desc" }, take: 1, select: { score: true, band: true } },
+      applications: { select: { id: true, status: true }, take: 1 },
+      source: { select: { id: true, kind: true, name: true } },
     },
     orderBy: { firstSeenAt: "desc" },
     skip: query.offset,

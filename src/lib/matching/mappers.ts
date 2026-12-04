@@ -112,8 +112,13 @@ function extractSkillsFromText(text: string): string[] {
     "project management", "requirements", "testing", "ci/cd", "tensorflow", "pytorch", "scikit-learn",
     "research", "publications", "grant writing", "collaboration", "problem solving", "analytical",
   ];
+  // Whole-token matching: a substring test would treat "r" as a skill inside
+  // "Amer" and "go" inside "good". Multi-word skills are matched as phrases.
   const lower = text.toLowerCase();
-  return known.filter((k) => lower.includes(k));
+  return known.filter((skill) => {
+    const pattern = new RegExp(`(^|[^a-z0-9+#.])${escapeRegExp(skill)}($|[^a-z0-9+#])`);
+    return pattern.test(lower);
+  });
 }
 
 /** Build a `CandidateProfileInput` from a master CV and optional stored profile. */
@@ -145,12 +150,18 @@ export function masterCvToProfile(
   }
 
   // Fallback: derive from the master content JSON shape (validated loosely).
+  // Canonical keys (`employment`, `research` objects) are preferred; legacy keys
+  // (`experience`, `publications`) are still read so older rows keep working.
   const content = (master.contentJson ?? {}) as Record<string, unknown>;
   const skills = Array.isArray(content.skills) ? (content.skills as unknown[]).map(String) : [];
-  const experience = Array.isArray(content.experience) ? (content.experience as Record<string, unknown>[]) : [];
+  const experience = Array.isArray(content.employment)
+    ? (content.employment as Record<string, unknown>[])
+    : Array.isArray(content.experience)
+      ? (content.experience as Record<string, unknown>[])
+      : [];
   const education = Array.isArray(content.education) ? (content.education as Record<string, unknown>[]) : [];
-  const research = Array.isArray(content.research) ? (content.research as unknown[]).map(String) : [];
-  const publications = Array.isArray(content.publications) ? (content.publications as unknown[]).map(String) : [];
+  const research = Array.isArray(content.research) ? (content.research as unknown[]).map(researchLabel) : [];
+  const publications = Array.isArray(content.publications) ? (content.publications as unknown[]).map(researchLabel) : [];
 
   const years = computeYearsExperience(experience);
   const degree = education.length > 0 ? String(education[education.length - 1]?.degree ?? "") : null;
@@ -179,7 +190,7 @@ export function masterCvToProfile(
     yearsExperience: years,
     degreeLevel: degree,
     fieldsOfStudy: fields,
-    researchTopics: [...research, ...publications],
+    researchTopics: [...research, ...publications].filter((t) => t.length > 0),
     seniority: (seniority as SeniorityNorm) ?? "unknown",
     preferredLocations: locations,
     preferredCountries: countries,
@@ -207,6 +218,19 @@ function computeYearsExperience(experience: Record<string, unknown>[]): number |
   }
   if (totalMonths <= 0) return null;
   return Math.round((totalMonths / 12) * 10) / 10;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Research entries are objects `{ title }` in canonical content, or plain strings in legacy content. */
+function researchLabel(item: unknown): string {
+  if (typeof item === "string") return item;
+  if (item && typeof item === "object" && typeof (item as { title?: unknown }).title === "string") {
+    return (item as { title: string }).title;
+  }
+  return "";
 }
 
 function toDate(value: unknown): Date | null {

@@ -12,10 +12,16 @@
 import { prisma } from "@/lib/db/prisma";
 import { runDiscovery } from "@/lib/search/discover";
 import { decryptSecret } from "@/lib/security/crypto";
-import { masterCvToProfile, jobListingToInput } from "@/lib/matching/mappers";
-import { scoreMatch, DEFAULT_WEIGHTS } from "@/lib/matching/engine";
-import { saveMatchAnalysis, getMasterCv } from "@/lib/db/repositories/profile";
+import { getMasterCv } from "@/lib/db/repositories/profile";
 import { logger } from "@/lib/logger";
+import { ensureJobSourceForConnection } from "@/features/job-discovery/source-sync";
+import { assessJobFit } from "@/features/job-discovery/assess-job";
+import { prepareApplicationForJob } from "@/features/applications/prepare-application";
+import { meetsFitThreshold } from "@/features/applications/threshold";
+import {
+  DEFAULT_MIN_FIT_SCORE,
+  getOrCreateWorkspaceSettings,
+} from "@/lib/db/repositories/workspace-settings";
 
 export async function executeDiscoveryRun(input: {
   workspaceId: string;
@@ -41,16 +47,32 @@ export async function executeDiscoveryRun(input: {
       sources.map(async (s) => ({
         ...s,
         secret: s.secretCiphertext ? decryptSecret(s.secretCiphertext) : null,
+        // Listings reference a JobSource row, not the connection (FK).
+        jobSourceId: await ensureJobSourceForConnection({
+          workspaceId: input.workspaceId,
+          providerType: s.providerType,
+          connectionName: s.name,
+          config: (s.config ?? {}) as Record<string, unknown>,
+          enabled: s.enabled,
+        }),
       }))
     );
 
-    const masterCv = await getMasterCv(input.workspaceId);
+    const masterCvResult = await getMasterCv(input.workspaceId);
+    if (!masterCvResult.ok) {
+      logger.error("discovery.master_cv_error", {
+        runId: input.runId,
+        code: masterCvResult.error.code,
+      });
+    }
+    const masterCv = masterCvResult.ok ? masterCvResult.data : null;
 
     const { results, stats } = await runDiscovery({
       workspaceId: input.workspaceId,
       runId: input.runId,
       sources: withSecrets.map((s) => ({
         id: s.id,
+        jobSourceId: s.jobSourceId,
         providerType: s.providerType,
         endpoint: s.endpoint ?? undefined,
         config: (s.config ?? {}) as Record<string, unknown>,
@@ -75,37 +97,43 @@ export async function executeDiscoveryRun(input: {
       },
     });
 
-    // Match the newly ingested jobs.
+    // Assess every job that has no fit assessment yet, then prepare the ones that
+    // meet the workspace threshold. Assessment is deterministic and needs no AI key.
     let matched = 0;
     let saved = 0;
+    let prepared = 0;
+    const settingsResult = await getOrCreateWorkspaceSettings(input.workspaceId);
+    const minFitScore = settingsResult.ok ? settingsResult.data.minFitScore : DEFAULT_MIN_FIT_SCORE;
     if (masterCv) {
-      const profileInput = masterCvToProfile(masterCv, null);
       const newJobs = await prisma.jobListing.findMany({
         where: { workspaceId: input.workspaceId, matches: { none: {} } },
         take: 200,
         orderBy: { firstSeenAt: "desc" },
+        select: { id: true },
       });
       for (const job of newJobs) {
-        const jobInput = jobListingToInput(job);
-        const result = scoreMatch(profileInput, jobInput, DEFAULT_WEIGHTS);
-        await saveMatchAnalysis({
-          workspaceId: input.workspaceId,
-          jobId: job.id,
-          profileId: masterCv.id,
-          result: {
-            score: result.score,
-            band: result.band,
-            breakdown: result.breakdown,
-            reasons: result.reasons,
-            matched: result.matched,
-            missing: result.missing,
-            concerns: result.concerns,
-            dimensions: result.dimensions,
-            weights: result.weights,
-          },
-        });
+        const assessment = await assessJobFit({ workspaceId: input.workspaceId, jobId: job.id });
         matched += 1;
-        if (result.score >= 60) saved += 1;
+        if (meetsFitThreshold(assessment.score, minFitScore)) {
+          saved += 1;
+          // Preparation failures are recorded per job and never abort the run.
+          const outcome = await prepareApplicationForJob({
+            workspaceId: input.workspaceId,
+            jobId: job.id,
+            actorUserId: null,
+          }).then(
+            () => true,
+            (error: unknown) => {
+              logger.error("discovery.prepare_failed", {
+                runId: input.runId,
+                jobId: job.id,
+                errorName: error instanceof Error ? error.name : "unknown",
+              });
+              return false;
+            }
+          );
+          if (outcome) prepared += 1;
+        }
       }
     }
 
@@ -119,12 +147,12 @@ export async function executeDiscoveryRun(input: {
         saved,
         processedItems: results.length,
         failedItems: stats.failed,
-        sourceResults: results as object,
+        sourceResults: { sources: results, prepared } as object,
         finishedAt: new Date(),
       },
     });
 
-    logger.info("discovery.run_finished", { runId: input.runId, ...stats, matched, saved });
+    logger.info("discovery.run_finished", { runId: input.runId, ...stats, matched, saved, prepared });
   } catch (error) {
     logger.error("discovery.run_failed", { runId: input.runId, error: String(error) });
     await prisma.searchRun.update({

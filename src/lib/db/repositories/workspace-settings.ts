@@ -1,0 +1,64 @@
+/**
+ * WorkspaceSettings repository: per-workspace fit threshold and search
+ * preferences. One row per workspace, created lazily with safe defaults so a new
+ * workspace works without any setup step. Workspace-scoped by construction.
+ */
+
+import { prisma } from "@/lib/db/prisma";
+import { dbCall } from "./base";
+import type { DbResult } from "@/lib/db/errors";
+import type { WorkspaceSettings } from "@prisma/client";
+
+export const DEFAULT_MIN_FIT_SCORE = 60;
+export const MIN_FIT_SCORE_BOUNDS = { min: 0, max: 100 } as const;
+
+export interface WorkspaceSettingsPatch {
+  minFitScore?: number;
+  keywords?: string[];
+  locations?: string[];
+  remotePreference?: "REMOTE" | "HYBRID" | "ON_SITE" | "ANY";
+  employmentTypes?: string[];
+}
+
+/** Return the workspace's settings, creating the default row on first access. */
+export async function getOrCreateWorkspaceSettings(workspaceId: string): Promise<DbResult<WorkspaceSettings>> {
+  return dbCall(
+    () =>
+      prisma.workspaceSettings.upsert({
+        where: { workspaceId },
+        create: { workspaceId, minFitScore: DEFAULT_MIN_FIT_SCORE },
+        update: {},
+      }),
+    { operation: "getOrCreateWorkspaceSettings", workspaceId }
+  );
+}
+
+/** Update the workspace's settings. Only the provided fields change. */
+export async function updateWorkspaceSettings(
+  workspaceId: string,
+  patch: WorkspaceSettingsPatch
+): Promise<DbResult<WorkspaceSettings>> {
+  return dbCall(
+    () =>
+      prisma.workspaceSettings.upsert({
+        where: { workspaceId },
+        create: {
+          workspaceId,
+          minFitScore: patch.minFitScore ?? DEFAULT_MIN_FIT_SCORE,
+          keywords: patch.keywords ?? [],
+          locations: patch.locations ?? [],
+          remotePreference: patch.remotePreference ?? "ANY",
+          employmentTypes: patch.employmentTypes ?? [],
+        },
+        update: {
+          ...(patch.minFitScore !== undefined ? { minFitScore: patch.minFitScore } : {}),
+          ...(patch.keywords !== undefined ? { keywords: patch.keywords } : {}),
+          ...(patch.locations !== undefined ? { locations: patch.locations } : {}),
+          ...(patch.remotePreference !== undefined ? { remotePreference: patch.remotePreference } : {}),
+          ...(patch.employmentTypes !== undefined ? { employmentTypes: patch.employmentTypes } : {}),
+        },
+      }),
+    { operation: "updateWorkspaceSettings", workspaceId }
+  );
+}
+

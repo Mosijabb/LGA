@@ -72,20 +72,35 @@ const greenhouse: JobConnector = {
     const board = (config.config?.["board"] as string | undefined) ?? config.endpoint?.split("/").slice(-1)[0];
     if (!board) return { jobs: [], status: "error", message: "A Greenhouse board token is required." };
 
+    // `content=true` includes the full description needed for fit assessment.
     const url = new URL(`https://api.greenhouse.io/v1/boards/${encodeURIComponent(board)}/jobs`);
-    url.searchParams.set("limit", String(Math.min(query.limit ?? config.requestLimit ?? 50, 200)));
-    if (query.query) url.searchParams.set("q", query.query);
+    url.searchParams.set("content", "true");
 
     try {
       const data = (await getJson(url.toString())) as unknown;
-      const list = asArray<Record<string, unknown>>(data);
-      const jobs = list.slice(0, query.limit ?? config.requestLimit ?? 50).map((item) => greenhouseToNormalized(item, board));
+      // The API wraps postings as `{ jobs: [...], meta }`. An unexpected shape is
+      // reported as an error rather than silently treated as "no jobs".
+      const list = greenhouseJobList(data);
+      if (list === null) {
+        return { jobs: [], status: "error", message: "Greenhouse returned an unexpected response format." };
+      }
+      const limit = query.limit ?? config.requestLimit ?? 50;
+      const jobs = list.slice(0, limit).map((item) => greenhouseToNormalized(item, board));
       return { jobs, status: "ok", requested: list.length };
     } catch (error) {
       return { jobs: [], status: "error", message: safeMessage(error) };
     }
   },
 };
+
+/** Extract the postings array from a Greenhouse board response, or null if unrecognized. */
+function greenhouseJobList(data: unknown): Array<Record<string, unknown>> | null {
+  const record = asRecord(data);
+  if (record && Array.isArray(record.jobs)) {
+    return record.jobs as Array<Record<string, unknown>>;
+  }
+  return null;
+}
 
 function greenhouseToNormalized(item: Record<string, unknown>, board: string): NormalizedJob {
   const id = text(item.id);
@@ -400,16 +415,19 @@ function extractList(html: string): string[] {
 }
 
 export function stripHtml(html: string): string {
+  // Decode entities FIRST: Greenhouse returns markup entity-encoded (`&lt;h2&gt;`),
+  // so tags only become removable after decoding. `&amp;` is decoded last so an
+  // encoded entity such as `&amp;lt;` is not double-decoded into a tag.
   return html
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }

@@ -100,6 +100,7 @@ enum JobListingStatus {
 /// Application stage in the applicant tracking pipeline (full lifecycle).
 enum ApplicationStatus {
   DISCOVERED
+  ASSESSED
   INTERESTED
   PREPARING
   READY_TO_APPLY
@@ -257,6 +258,7 @@ model Workspace {
   cvVersions               CvVersion[]
   uploads                  Upload[]
   sessions                 Session[]
+  workspaceSettings        WorkspaceSettings?
 }
 
 /// Membership links a user to a workspace with a role. This is where future
@@ -533,6 +535,8 @@ model ApplicationDocument {
   workspaceId   String
   applicationId String
   kind          String
+  /// Monotonic per (application, kind). Each generation is a new immutable version.
+  version       Int      @default(1)
   title         String
   format        String
   content       String
@@ -544,7 +548,25 @@ model ApplicationDocument {
   application Application  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   cvVersions  CvVersion[]  @relation("CvVersionDocuments")
 
+  @@unique([applicationId, kind, version])
   @@index([applicationId, createdAt])
+}
+
+/// Per-workspace preferences used by discovery, fit assessment and preparation.
+/// One row per workspace (created lazily with defaults).
+model WorkspaceSettings {
+  id             String   @id @default(cuid())
+  workspaceId    String   @unique
+  /// Jobs with a fit score at or above this value qualify for document preparation.
+  minFitScore    Int      @default(60)
+  keywords       String[]
+  locations      String[]
+  remotePreference String @default("ANY")
+  employmentTypes String[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 }
 
 // ---------------------------------------------------------------------------

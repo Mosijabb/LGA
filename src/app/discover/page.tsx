@@ -2,35 +2,56 @@ import { headers } from "next/headers";
 import { prisma } from "@/lib/db/prisma";
 import { getWorkspaceContext } from "@/lib/workspace/context";
 import { AppLayout } from "@/components/layout";
-import { DiscoverClient } from "./discover-client";
+import { DiscoverClient, type DiscoverJobView } from "./discover-client";
 
 export const metadata = { title: "Discover Jobs" };
 export const dynamic = "force-dynamic";
 
-async function getDiscoverData() {
-  const ctx = await getWorkspaceContext(headers as unknown as Request);
+async function getDiscoverData(): Promise<{ jobs: DiscoverJobView[]; total: number }> {
+  const ctx = await getWorkspaceContext(new Request("http://localhost", { headers: await headers() }));
   const workspaceId = ctx.workspaceId;
 
-  const [jobs] = await Promise.all([
+  const [rows, total] = await Promise.all([
     prisma.jobListing.findMany({
       where: { workspaceId },
       orderBy: { firstSeenAt: "desc" },
-      take: 50,
+      take: 20,
       include: {
-        matches: { orderBy: { score: "desc" }, take: 1 },
+        matches: { orderBy: { computedAt: "desc" }, take: 1, select: { score: true, band: true } },
         source: { select: { id: true, kind: true, name: true } },
+        applications: { select: { id: true, status: true }, take: 1 },
       },
     }),
+    prisma.jobListing.count({ where: { workspaceId } }),
   ]);
 
-  return { jobs };
+  const jobs: DiscoverJobView[] = rows.map((j) => ({
+    id: j.id,
+    title: j.title,
+    company: j.company,
+    location: j.location,
+    employmentType: j.employmentType,
+    salaryMin: j.salaryMin ? j.salaryMin.toString() : null,
+    salaryMax: j.salaryMax ? j.salaryMax.toString() : null,
+    currency: j.currency,
+    sourceUrl: j.sourceUrl,
+    firstSeenAt: j.firstSeenAt.toISOString(),
+    status: j.status,
+    sourceName: j.source?.name ?? null,
+    sourceKind: j.source?.kind ?? null,
+    score: j.matches[0]?.score ?? null,
+    band: j.matches[0]?.band ?? null,
+    applicationId: j.applications[0]?.id ?? null,
+    applicationStatus: j.applications[0]?.status ?? null,
+  }));
+  return { jobs, total };
 }
 
 export default async function DiscoverRoute() {
   const data = await getDiscoverData();
   return (
     <AppLayout>
-      <DiscoverClient initialJobs={data.jobs} />
+      <DiscoverClient initialJobs={data.jobs} initialTotal={data.total} />
     </AppLayout>
   );
 }

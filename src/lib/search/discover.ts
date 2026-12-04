@@ -43,7 +43,20 @@ export interface IngestStats {
 export async function runDiscovery(input: {
   workspaceId: string;
   runId: string;
-  sources: Array<{ id: string; providerType: string; endpoint?: string | null; config?: unknown; secret?: string | null; requestLimit?: number }>;
+  /**
+   * `id` is the connection id (reported back in results). `jobSourceId` is the
+   * `JobSource` row that listings reference (FK). It must be resolved by the
+   * caller, e.g. via `ensureJobSourceForConnection`.
+   */
+  sources: Array<{
+    id: string;
+    jobSourceId: string;
+    providerType: string;
+    endpoint?: string | null;
+    config?: unknown;
+    secret?: string | null;
+    requestLimit?: number;
+  }>;
   query: SearchQueryContext;
   onItem?: (update: { total: number; processed: number; failed: number }) => void;
 }): Promise<{ results: Array<{ sourceId: string; providerType: string; status: string; message?: string; count: number }>; stats: IngestStats }> {
@@ -87,7 +100,7 @@ export async function runDiscovery(input: {
         const key = canonicalJobKey(job);
         const contentHash = createHash("sha256").update(`${key}|${job.title}|${job.company}`).digest("hex");
         const isDuplicate =
-          (job.externalId && knownExternal.has(`${source.id}:${job.externalId}`)) ||
+          (job.externalId && knownExternal.has(`${source.jobSourceId}:${job.externalId}`)) ||
           knownUrl.has(normalizeUrl(job.sourceUrl)) ||
           knownContent.has(contentHash);
 
@@ -101,7 +114,7 @@ export async function runDiscovery(input: {
         await prisma.jobListing.create({
           data: {
             workspaceId: input.workspaceId,
-            sourceId: source.id,
+            sourceId: source.jobSourceId,
             externalId: job.externalId,
             sourceUrl,
             title: job.title,
@@ -120,7 +133,7 @@ export async function runDiscovery(input: {
         });
         knownUrl.add(normalizeUrl(sourceUrl));
         knownContent.add(contentHash);
-        if (job.externalId) knownExternal.add(`${source.id}:${job.externalId}`);
+        if (job.externalId) knownExternal.add(`${source.jobSourceId}:${job.externalId}`);
         sourceResults.push(job);
         newListings += 1;
       }
