@@ -34,8 +34,9 @@ test.describe("Mobile sidebar", () => {
     // Scope to the drawer: the page itself also renders quick-action links with
     // the same names, so an unscoped query matches two elements.
     const drawer = page.getByRole("dialog", { name: /navigation/i });
-    await expect(drawer.getByRole("link", { name: /^dashboard$/i })).toBeVisible();
+    // Navigation labels match the current app tree in src/features/layout.ts.
+    await expect(drawer.getByRole("link", { name: /^overview$/i })).toBeVisible();
+    await expect(drawer.getByRole("link", { name: /discover jobs/i })).toBeVisible();
     await expect(drawer.getByRole("link", { name: /settings/i })).toBeVisible();
-    await expect(drawer.getByRole("link", { name: /playground/i })).toBeVisible();
   });
 });

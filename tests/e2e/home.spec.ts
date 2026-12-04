@@ -14,7 +14,8 @@ test("landing page renders with the design system applied", async ({ page }) => 
   await expect(page.getByRole("main")).toBeVisible();
 
   // Inter must be the active font family once next/font + Tailwind load.
-  await expect(page).toHaveTitle(/AppTemplate/);
+  // The root route redirects to the app, so the title is the product name.
+  await expect(page).toHaveTitle(/LGA/);
 
   const bodyBackground = await page.evaluate(() =>
     getComputedStyle(document.body).backgroundColor
