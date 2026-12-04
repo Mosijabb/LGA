@@ -29,9 +29,12 @@ function Brand({ compact = false }: { compact?: boolean }) {
 export function AppLayout({
   children,
   className,
+  currentLabel,
 }: {
   children: React.ReactNode;
   className?: string;
+  /** Page name shown in the header breadcrumb (desktop). */
+  currentLabel?: string;
 }) {
   return (
     <AppShell
@@ -42,9 +45,13 @@ export function AppLayout({
           <div className="lg:hidden">
             <Brand compact />
           </div>
+          <div className="hidden min-w-0 items-center gap-2 text-sm text-muted-foreground lg:flex">
+            <span>LGA</span>
+            <span aria-hidden>/</span>
+            <span className="truncate font-medium text-foreground">{currentLabel}</span>
+          </div>
           <div className="ml-auto flex items-center gap-1">
             <ThemeToggle />
-
           </div>
         </div>
       }
