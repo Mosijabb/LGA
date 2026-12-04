@@ -50,16 +50,17 @@ export function AppLayout({
             <ThemeToggle />
             {context?.user && (
               <Button
+                asChild
                 variant="ghost"
                 size="sm"
-                aria-label="Sign out"
-                onClick={() => {
-                  window.location.assign("/api/auth/logout");
-                }}
                 className="gap-1.5 text-muted-foreground hover:text-foreground"
               >
-                <LogOut className="size-4" aria-hidden />
-                <span className="hidden sm:inline">Sign out</span>
+                {/* Sign-out is a GET to a route handler, not an App Router page, so a
+                    plain link is the correct element. It needs no client-side handler. */}
+                <a href="/api/auth/logout" aria-label="Sign out">
+                  <LogOut className="size-4" aria-hidden />
+                  <span className="hidden sm:inline">Sign out</span>
+                </a>
               </Button>
             )}
           </div>

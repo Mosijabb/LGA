@@ -146,7 +146,7 @@ export async function runDiscovery(input: {
         count: outcome.jobs.length,
       });
       if (outcome.status === "error") failed += 1;
-    } catch (error) {
+    } catch {
       failed += 1;
       results.push({
         sourceId: source.id,

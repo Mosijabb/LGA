@@ -22,7 +22,7 @@ export async function listProviderAccounts(workspaceId: string): Promise<Provide
       where: { workspaceId },
       orderBy: { createdAt: "asc" },
     });
-    return rows.map(({ secretCiphertext, secretHint, secretUpdatedAt, ...rest }) => ({
+    return rows.map(({ secretCiphertext, secretHint, ...rest }) => ({
       ...rest,
       hasSecret: Boolean(secretCiphertext),
       maskedHint: secretHint ?? null,

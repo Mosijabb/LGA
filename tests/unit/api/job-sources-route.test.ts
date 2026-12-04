@@ -10,16 +10,19 @@ vi.mock("@/lib/db/repositories/job-source", () => ({
 }));
 
 vi.mock("@/lib/api/handlers", () => ({
-  route: (handler: any) => handler,
-  ok: (data: any, init?: any) => ({
+  route: (handler: RouteHandler) => handler,
+  ok: (data: unknown, init?: { status?: number }) => ({
     status: init?.status ?? 200,
     json: async () => data,
   }),
-  fail: (error: any, status?: number) => ({
+  fail: (error: unknown, status?: number) => ({
     status: status ?? 500,
     json: async () => error,
   }),
 }));
+
+/** The shape `route()` passes to a handler; mocked here so tests stay self-contained. */
+type RouteHandler = (ctx: { request: Request; workspace: { workspaceId: string }; params: Promise<Record<string, string>> }) => Promise<Response>;
 
 import { GET, POST } from "@/app/api/jobs/sources/route";
 import { listJobSources, createJobSource } from "@/lib/db/repositories/job-source";
@@ -27,7 +30,7 @@ import { listJobSources, createJobSource } from "@/lib/db/repositories/job-sourc
 const mockListJobSources = vi.mocked(listJobSources);
 const mockCreateJobSource = vi.mocked(createJobSource);
 
-function makeRequest(url: string, method = "GET", body?: any) {
+function makeRequest(url: string, method = "GET", body?: unknown) {
   return new Request(`http://localhost${url}`, {
     method,
     headers: body ? { "content-type": "application/json" } : {},
@@ -35,7 +38,7 @@ function makeRequest(url: string, method = "GET", body?: any) {
   });
 }
 
-function callHandler(handler: any, request: any, workspace: any = { workspaceId: "ws_123" }) {
+function callHandler(handler: RouteHandler, request: Request, workspace = { workspaceId: "ws_123" }) {
   return handler({ request, workspace, params: Promise.resolve({}) });
 }
 

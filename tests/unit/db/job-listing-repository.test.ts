@@ -14,6 +14,7 @@ vi.mock("@/lib/db/prisma", () => ({
 }));
 
 import { prisma } from "@/lib/db/prisma";
+import type { CreateJobListingInput } from "@/lib/db/repositories/job-listing";
 import {
   createJobListing,
   getJobListing,
@@ -78,7 +79,7 @@ describe("JobListing repository", () => {
     const created = { id: listingId, ...input };
     jl.create.mockResolvedValue(created);
 
-    const result = await createJobListing(input as any);
+    const result = await createJobListing(input satisfies CreateJobListingInput);
 
     expect(result.ok).toBe(true);
     expect(jl.create).toHaveBeenCalledWith(
@@ -101,12 +102,13 @@ describe("JobListing repository", () => {
     jl.create.mockResolvedValue(created);
 
     const result = await upsertJobListing(workspaceId, sourceId, {
+      sourceId,
       sourceUrl: "https://example.com/jobs/1",
       title: "Engineer",
       company: "Acme",
       externalId: "ext_1",
       contentHash: "hash123",
-    } as any);
+    });
 
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -123,12 +125,13 @@ describe("JobListing repository", () => {
     jl.update.mockResolvedValue(updated);
 
     const result = await upsertJobListing(workspaceId, sourceId, {
+      sourceId,
       sourceUrl: "https://example.com/jobs/1",
       title: "New Title",
       company: "Acme",
       externalId: "ext_1",
       contentHash: "hash123",
-    } as any);
+    });
 
     expect(result.ok).toBe(true);
     if (result.ok) {

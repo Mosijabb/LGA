@@ -7,6 +7,7 @@ import {
 } from "@/lib/db/repositories/job-listing";
 import { upsertMatchAnalysis } from "@/lib/db/repositories/match-analysis";
 import { scoreMatch } from "@/lib/matching/engine";
+import { normalizeEmploymentType } from "@/lib/matching/mappers";
 import type { CandidateProfileInput, JobInput } from "@/lib/matching/types";
 
 const matchSchema = z.object({
@@ -19,23 +20,37 @@ export const runtime = "nodejs";
 /**
  * Convert a JobListing from the DB into a JobInput for the matching engine.
  */
-function listingToJobInput(listing: any): JobInput {
+interface ListingForMatch {
+  title: string;
+  company: string;
+  location: string | null;
+  isRemote: boolean | null;
+  employmentType: string | null;
+  salaryMin: { toString(): string } | null;
+  salaryMax: { toString(): string } | null;
+  currency: string | null;
+  rawPayload: unknown;
+}
+
+function listingToJobInput(listing: ListingForMatch): JobInput {
+  const payload = (listing.rawPayload ?? {}) as Record<string, unknown>;
+  const list = (value: unknown): string[] => (Array.isArray(value) ? (value as string[]) : []);
   return {
     title: listing.title,
     company: listing.company,
-    description: listing.rawPayload?.description ?? "",
-    requirements: Array.isArray(listing.rawPayload?.requirements) ? listing.rawPayload.requirements : [],
-    responsibilities: Array.isArray(listing.rawPayload?.responsibilities) ? listing.rawPayload.responsibilities : [],
-    skills: Array.isArray(listing.rawPayload?.skills) ? listing.rawPayload.skills : [],
+    description: typeof payload.description === "string" ? payload.description : "",
+    requirements: list(payload.requirements),
+    responsibilities: list(payload.responsibilities),
+    skills: list(payload.skills),
     location: listing.location ?? null,
     country: null,
     isRemote: listing.isRemote ?? null,
     remoteType: listing.isRemote ? "remote" : "unknown",
-    employmentType: listing.employmentType ?? null,
+    employmentType: normalizeEmploymentType(listing.employmentType),
     seniority: null,
     industry: null,
-    salaryMin: listing.salaryMin ? Number(listing.salaryMin) : null,
-    salaryMax: listing.salaryMax ? Number(listing.salaryMax) : null,
+    salaryMin: listing.salaryMin ? Number(listing.salaryMin.toString()) : null,
+    salaryMax: listing.salaryMax ? Number(listing.salaryMax.toString()) : null,
     currency: listing.currency ?? null,
     salaryPeriod: null,
     visaSponsorship: null,
