@@ -27,20 +27,7 @@ export const STATUS_TONE: Record<string, BadgeTone> = {
 };
 
 /** The stages shown as columns on the pipeline board, in funnel order. */
-export const PIPELINE_STAGES = [
-  "DISCOVERED",
-  "AWAITING_ASSESSMENT",
-  "ASSESSED",
-  "SHORTLISTED",
-  "PREPARING_APPLICATION",
-  "AWAITING_APPROVAL",
-  "READY_TO_APPLY",
-  "APPLIED",
-  "INTERVIEW",
-  "OFFER",
-  "REJECTED",
-  "WITHDRAWN",
-] as const;
+export const PIPELINE_STAGES = APPLICATION_STATUSES.map((s) => s.id);
 
 export interface PipelineRow {
   id: string;
