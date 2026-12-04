@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Section } from "@/components/layout/section";
 import { Header } from "@/components/layout/header";
-import { APPLICATION_STATUSES, statusLabel } from "@/app/applications/applications-client";
+import { APPLICATION_STATUSES, statusLabel } from "@/app/applications/status";
 
 export const metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";

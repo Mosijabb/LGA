@@ -18,11 +18,66 @@ export interface WorkspaceContext extends Omit<SessionContext, "workspaceId"> {
   workspaceName: string | null;
 }
 
+const SHARED_WORKSPACE_EMAIL = "shared@lagomium.local";
+const SHARED_WORKSPACE_NAME = "Shared Workspace";
+
+/**
+ * Open-access mode (login removed). Requests without a valid session resolve to
+ * one shared dev workspace instead of failing. Every visitor shares this data.
+ * Disable with LGA_SHARED_WORKSPACE=false.
+ */
+function sharedWorkspaceEnabled(): boolean {
+  return process.env.LGA_SHARED_WORKSPACE !== "false";
+}
+
+async function getOrCreateSharedWorkspace(): Promise<WorkspaceContext> {
+  const user = await prisma.user.upsert({
+    where: { email: SHARED_WORKSPACE_EMAIL },
+    update: {},
+    create: { email: SHARED_WORKSPACE_EMAIL, name: "Shared User", isDev: true },
+    select: { id: true, email: true, name: true },
+  });
+
+  const existing = await prisma.membership.findFirst({
+    where: { userId: user.id, role: "OWNER", workspace: { isDev: true } },
+    include: { workspace: { select: { id: true, name: true } } },
+  });
+  if (existing) {
+    return {
+      user,
+      workspaceId: existing.workspace.id,
+      sessionId: "shared-workspace",
+      membershipRole: existing.role,
+      workspaceName: existing.workspace.name,
+    };
+  }
+
+  const workspace = await prisma.workspace.create({
+    data: { name: SHARED_WORKSPACE_NAME, isDev: true },
+    select: { id: true, name: true },
+  });
+  const created = await prisma.membership.create({
+    data: { workspaceId: workspace.id, userId: user.id, role: "OWNER" },
+    select: { role: true },
+  });
+
+  return {
+    user,
+    workspaceId: workspace.id,
+    sessionId: "shared-workspace",
+    membershipRole: created.role,
+    workspaceName: workspace.name,
+  };
+}
+
 /** Resolve the session + its role/workspace name, or throw unauthenticated. */
 export async function getWorkspaceContext(request: Request): Promise<WorkspaceContext> {
   const token = (await import("@/lib/auth/session")).tokenFromCookieHeader(request.headers.get("cookie"));
   const session = await resolveSession(token);
-  if (!session) {
+  if (!session || !session.workspaceId) {
+    if (sharedWorkspaceEnabled()) {
+      return getOrCreateSharedWorkspace();
+    }
     throw appErrors.unauthenticated("Please sign in to continue.");
   }
   const membership = session.workspaceId

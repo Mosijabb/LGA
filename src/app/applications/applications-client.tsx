@@ -17,19 +17,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { toast } from "@/lib/feedback/toast";
 import { Briefcase } from "lucide-react";
+import { APPLICATION_STATUSES, statusLabel } from "./status";
 
-export const APPLICATION_STATUSES = [
-  { id: "DISCOVERED", label: "Discovered" },
-  { id: "ASSESSED", label: "Assessed" },
-  { id: "READY_TO_APPLY", label: "Ready to Apply" },
-  { id: "APPLIED", label: "Applied" },
-  { id: "ASSESSMENT", label: "Assessment" },
-  { id: "INTERVIEW", label: "Interview" },
-  { id: "OFFER", label: "Offer" },
-  { id: "REJECTED", label: "Rejected" },
-  { id: "WITHDRAWN", label: "Withdrawn" },
-  { id: "ARCHIVED", label: "Archived" },
-] as const;
+export { APPLICATION_STATUSES, statusLabel };
 
 const STATUS_VARIANT: Record<string, "neutral" | "primary" | "success" | "warning" | "danger"> = {
   DISCOVERED: "neutral",
@@ -54,10 +44,6 @@ export interface ApplicationRowView {
   fitScore: number | null;
   documentKinds: string[];
   updatedAt: string;
-}
-
-export function statusLabel(status: string): string {
-  return APPLICATION_STATUSES.find((s) => s.id === status)?.label ?? status;
 }
 
 export function ApplicationsClient({ initialApplications }: { initialApplications: ApplicationRowView[] }) {
