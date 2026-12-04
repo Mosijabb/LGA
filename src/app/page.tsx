@@ -1,40 +1,21 @@
-"use client";
-
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { useSession } from "@/components/auth/session-provider";
-import { Spinner } from "@/components/ui/spinner";
-
 /**
  * LGA entry point at `/`.
  *
- * Replaces the AppTemplate landing page. The root route is an auth guard:
- *  - while the session is resolving, a neutral loading shell is shown
- *    (no landing page, demo content, or branding);
- *  - every visitor is sent to `/dashboard` (login/signup is removed for now).
- *
- * Redirects run in an effect after hydration so the session cookie
- * (httpOnly) can be resolved via `/api/auth/me` without a build-time
- * server request that would fail at prerender.
+ * Login and signup have been removed for now, so there is no session and no
+ * workspace. Workspace pages (e.g. `/dashboard`) require a session and would
+ * fail without one, so the root route does not redirect to them. It shows a
+ * static notice instead.
  */
 export default function Home() {
-  const router = useRouter();
-  const { loading } = useSession();
-
-  // Wait for the session check to finish before navigating; keeps the
-  // server-rendered output stable.
-  useEffect(() => {
-    if (loading) return;
-    void router.replace("/dashboard");
-  }, [router, loading]);
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Spinner label="Loading" />
+  return (
+    <main className="min-h-screen flex items-center justify-center px-4">
+      <div className="max-w-md space-y-3 text-center">
+        <h1 className="text-2xl font-bold text-foreground">LGA</h1>
+        <p className="text-sm text-muted-foreground">
+          Sign-in is currently disabled. Workspace pages need an active session, so they are unavailable until
+          authentication is restored.
+        </p>
       </div>
-    );
-  }
-
-  return null;
+    </main>
+  );
 }
