@@ -697,7 +697,7 @@ const himalayas: JobConnector = {
 function himalayasToNormalized(item: Record<string, unknown>): NormalizedJob {
   const id = text(item.id);
   const title = text(item.title);
-  const company = text(item.companyName) || text(item.company?.name);
+  const company = text(item.companyName) || text(asRecord(item.company)?.name);
   const location = text(item.location);
   const url = text(item.url) || `https://himalayas.app/jobs/${id}`;
   const description = stripHtml(text(item.description));
@@ -1046,17 +1046,20 @@ const eures: JobConnector = {
 function euresToNormalized(item: Record<string, unknown>): NormalizedJob {
   const id = text(item.id) || text(item.jvId);
   const title = text(item.title);
-  const company = text(item.employer?.name) || text(item.employerName);
+  const employer = asRecord(item.employer);
+  const company = text(employer?.name) || text(item.employerName);
+  const locObj = asRecord(item.location);
   const location = firstNonEmpty(
-    text(item.location?.city),
-    text(item.location?.region),
-    text(item.location?.country)
+    text(locObj?.city),
+    text(locObj?.region),
+    text(locObj?.country)
   );
   const url = text(item.url) || text(item.applicationUrl) || `https://ec.europa.eu/eures/eures-apps/searchengine/page/main?jvId=${id}`;
   const description = stripHtml(text(item.description));
+  const salaryObj = asRecord(item.salary);
   const salaryRaw = firstNonEmpty(
-    text(item.salary?.min),
-    text(item.salary?.max),
+    text(salaryObj?.min),
+    text(salaryObj?.max),
     text(item.salaryText)
   );
   const { min, max, currency, raw } = parseSalary(salaryRaw ?? "");
@@ -1132,10 +1135,12 @@ function bundesagenturToNormalized(item: Record<string, unknown>): NormalizedJob
   const id = text(item.id) || text(item.refnr);
   const title = text(item.titel);
   const company = text(item.arbeitgeber);
-  const location = firstNonEmpty(text(item.arbeitsort?.ort), text(item.arbeitsort?.region), text(item.arbeitsort?.land));
+  const ort = asRecord(item.arbeitsort);
+  const location = firstNonEmpty(text(ort?.ort), text(ort?.region), text(ort?.land));
   const url = text(item.externeUrl) || text(item.link) || `https://jobboerse.arbeitsagentur.de/jobsuche/detail/${id}`;
   const description = stripHtml(text(item.beschreibung));
-  const salaryRaw = firstNonEmpty(text(item.entgelt?.text), text(item.gehalt));
+  const entgelt = asRecord(item.entgelt);
+  const salaryRaw = firstNonEmpty(text(entgelt?.text), text(item.gehalt));
   const { min, max, currency, raw } = parseSalary(salaryRaw ?? "");
   const isRemote = item.homeoffice === true || /homeoffice|remote|telearbeit/i.test(`${location} ${description}`);
   const employmentType = detectEmploymentType(`${text(item.arbeitszeit)} ${text(item.befristung)}`);
@@ -1190,10 +1195,11 @@ const usajobs: JobConnector = {
     try {
       const data = await getJson(url.toString(), headers);
       const record = asRecord(data);
-      if (!record || !Array.isArray(record.SearchResult?.SearchResultItems)) {
+      const searchResult = asRecord(record?.SearchResult);
+      if (!record || !Array.isArray(searchResult?.SearchResultItems)) {
         return { jobs: [], status: "error", message: "USAJOBS returned unexpected format." };
       }
-      const items = record.SearchResult.SearchResultItems as Array<Record<string, unknown>>;
+      const items = searchResult.SearchResultItems as Array<Record<string, unknown>>;
       const jobs = items
         .slice(0, query.limit ?? config.requestLimit ?? 50)
         .map((wrapper) => {
@@ -1212,21 +1218,29 @@ function usajobsToNormalized(item: Record<string, unknown>): NormalizedJob {
   const id = text(item.PositionID) || text(item.PositionUri);
   const title = text(item.PositionTitle);
   const company = text(item.OrganizationName);
-  const location = firstNonEmpty(
-    text(item.PositionLocationDisplay),
-    text(item.PositionLocation?.first()?.LocationName)
+  const locDisplay = text(item.PositionLocationDisplay);
+  const posLocation = asRecord(item.PositionLocation);
+  const locName = Array.isArray(posLocation) ? text(posLocation[0]?.LocationName) : null;
+  const location = firstNonEmpty(locDisplay, locName);
+  const applyURI = Array.isArray(item.ApplyURI) ? item.ApplyURI : [];
+  const url = text(item.PositionURI) || text(applyURI[0]) || `https://www.usajobs.gov/job/${id}`;
+  const userArea = asRecord(item.UserArea);
+  const details = asRecord(userArea?.Details);
+  const description = stripHtml(
+    text(details?.JobSummary) || text(details?.QualificationSummary) || text(item.QualificationSummary)
   );
-  const url = text(item.PositionURI) || text(item.ApplyURI[0]) || `https://www.usajobs.gov/job/${id}`;
-  const description = stripHtml(text(item.UserArea?.Details?.JobSummary) || text(item.QualificationSummary));
+  const remuneration = Array.isArray(item.PositionRemuneration) ? item.PositionRemuneration : [];
   const salaryRaw = firstNonEmpty(
-    text(item.PositionRemuneration?.[0]?.MinimumRange),
-    text(item.PositionRemuneration?.[0]?.MaximumRange),
+    text(remuneration[0]?.MinimumRange),
+    text(remuneration[0]?.MaximumRange),
     text(item.SalaryRange)
   );
   const { min, max, currency, raw } = parseSalary(salaryRaw ?? "");
   const isRemote = item.TeleworkEligible === "Yes" || /remote|telework/i.test(`${location} ${description}`);
+  const schedule = Array.isArray(item.PositionSchedule) ? item.PositionSchedule : [];
+  const offeringType = Array.isArray(item.PositionOfferingType) ? item.PositionOfferingType : [];
   const employmentType = detectEmploymentType(
-    `${text(item.PositionSchedule?.[0]?.Name)} ${text(item.PositionOfferingType?.[0]?.Name)}`
+    `${text(schedule[0]?.Name)} ${text(offeringType[0]?.Name)}`
   );
 
   return {
@@ -1327,7 +1341,7 @@ const jobtechLinks: JobConnector = {
 function jobtechLinksToNormalized(item: Record<string, unknown>): NormalizedJob | null {
   const normalized = arbetsformedlingenToNormalized(item);
   if (normalized) {
-    normalized.raw = { ...normalized.raw, source: "jobtech-links" };
+    normalized.raw = { ...normalized.raw as Record<string, unknown>, source: "jobtech-links" };
   }
   return normalized;
 }

@@ -1,10 +1,9 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { route, ok, fail } from "@/lib/api/handlers";
 import { upsertIntegrationConnection } from "@/lib/db/repositories/providers";
 import { DEFAULT_ENABLED_PROVIDERS } from "@/features/job-discovery/source-registry";
-import { CURATED_COMPANIES, getCuratedByProvider } from "@/features/job-discovery/curated-companies";
+import { getCuratedByProvider } from "@/features/job-discovery/curated-companies";
 
 export const dynamic = "force-dynamic";
 
