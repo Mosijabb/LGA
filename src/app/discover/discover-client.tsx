@@ -6,21 +6,27 @@
 // Starts a real discovery run across every enabled, working job source, polls its
 // progress and reports the outcome per source. Each job can be assessed against
 // the Master CV, and jobs at or above the threshold can be prepared.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { Header } from "@/components/layout/header";
 import { Section } from "@/components/layout/section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Input } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
 import { FitMeter } from "@/components/ui/fit-meter";
 import { toast } from "@/lib/feedback/toast";
 import { cn } from "@/lib/utils";
 import { assessJob, prepareJob } from "@/features/job-discovery/job-actions";
-import { JobDetailPanel } from "@/features/job-discovery/JobDetailPanel";
 import { Search, RefreshCw } from "lucide-react";
+
+// The side panel is only needed once a row is selected, so it is split out of the
+// route's first-load bundle and loaded on demand.
+const JobDetailPanel = dynamic(
+  () => import("@/features/job-discovery/JobDetailPanel").then((m) => m.JobDetailPanel),
+  { ssr: false, loading: () => null }
+);
 
 export interface DiscoverJobView {
   id: string;
@@ -42,24 +48,40 @@ export interface DiscoverJobView {
   applicationStatus: string | null;
 }
 
-interface RunProgress {
-  processed: number;
-  total: number;
-  failed: number;
+interface SourceStatus {
+  sourceId: string;
+  providerType: string;
+  status: string;
+  message?: string;
+  fetched: number;
+  new: number;
+  duplicates: number;
+}
+
+/** The subset of a discovery run the live status panel reads. */
+interface RunRecord {
+  status: string;
+  discovered?: number;
+  matched?: number;
+  sourceResults?: unknown;
 }
 
 export interface DiscoverClientProps {
   initialJobs: DiscoverJobView[];
   initialTotal: number;
   minFitScore: number;
+  /** A QUEUED/RUNNING run to resume polling (so leaving the page keeps tracking). */
+  activeRunId?: string | null;
 }
 
-export function DiscoverClient({ initialJobs, initialTotal, minFitScore }: DiscoverClientProps) {
+export function DiscoverClient({ initialJobs, initialTotal, minFitScore, activeRunId = null }: DiscoverClientProps) {
   const [jobs, setJobs] = useState<DiscoverJobView[]>(initialJobs);
   const [total, setTotal] = useState(initialTotal);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [running, setRunning] = useState(false);
-  const [progress, setProgress] = useState<RunProgress | null>(null);
+  const [runStatus, setRunStatus] = useState<string | null>(null);
+  const [sources, setSources] = useState<SourceStatus[]>([]);
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -68,6 +90,8 @@ export function DiscoverClient({ initialJobs, initialTotal, minFitScore }: Disco
   // Search terms for the next discovery run (ad-hoc; not a saved profile).
   const [searchTerm, setSearchTerm] = useState("");
   const [locationTerm, setLocationTerm] = useState("");
+  const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const polling = useRef(false);
 
   // Filter the loaded page in place. Pure client-side filtering keeps the list fast.
   const visible = useMemo(() => {
@@ -87,9 +111,10 @@ export function DiscoverClient({ initialJobs, initialTotal, minFitScore }: Disco
   const selected = jobs.find((job) => job.id === selectedId) ?? null;
 
   async function startDiscovery() {
-    setRunning(true);
-    setProgress(null);
+    setStarting(true);
     setSummary(null);
+    setSources([]);
+    setRunStatus(null);
     try {
       const keywords = searchTerm
         .split(",")
@@ -110,39 +135,70 @@ export function DiscoverClient({ initialJobs, initialTotal, minFitScore }: Disco
       });
       const body = await res.json().catch(() => null);
       if (!res.ok) throw new Error(body?.error?.message ?? "Failed to start discovery.");
-      const runId: string = body.data.runId;
+      const id: string = body.data.runId;
       const sourceCount: number = body.data.sourceCount ?? 0;
       if (sourceCount === 0) {
         toast.warning("No enabled job sources. Add and test one in Settings first.");
         setSummary("No enabled job sources are configured. Add and test a job source in Settings.");
         return;
       }
-
-      const finished = await pollRun(runId, setProgress);
-      if (!finished) {
-        setSummary("Discovery is still running. Refresh this page in a moment to see new results.");
-        toast.warning("Discovery is still running in the background.");
-        return;
-      }
-      const failedSources = (finished.sourceResults?.sources ?? []).filter(
-        (s: { status: string }) => s.status !== "ok"
-      );
-      const prepared = finished.sourceResults?.prepared ?? 0;
-      const text = `Found ${finished.discovered}, ${finished.newListings} new, ${finished.matched} assessed, ${prepared} prepared as Ready to Apply.`;
-      setSummary(
-        failedSources.length > 0
-          ? `${text} ${failedSources.length} source(s) did not respond successfully; see Settings.`
-          : text
-      );
-      if (finished.status === "FAILED") toast.error("Discovery failed. Check your job sources in Settings.");
-      else toast.success("Discovery complete.");
-      await refresh();
+      // Return control immediately: the run executes in the background and is
+      // polled live. The user can leave the page; the run keeps going.
+      setSummary(`Discovery started for ${sourceCount} source(s). You can leave this page — it keeps running.`);
+      void pollLoop(id);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to start discovery.");
     } finally {
+      setStarting(false);
+    }
+  }
+
+  /** Poll a run every 2s, updating per-source live status until it finishes. */
+  async function pollLoop(id: string) {
+    if (polling.current) return;
+    polling.current = true;
+    setRunning(true);
+    try {
+      for (;;) {
+        if (!polling.current) break;
+        const res = await fetch(`/api/search/runs/${id}`);
+        const body = res.ok ? await res.json().catch(() => null) : null;
+        const run = body?.data?.run as RunRecord | undefined;
+        if (run) {
+          setRunStatus(run.status);
+          setSources(asSources(run.sourceResults));
+          if (run.status === "SUCCEEDED" || run.status === "FAILED" || run.status === "CANCELLED") {
+            setSummary(summarizeRun(run));
+            if (run.status === "FAILED") toast.error("Discovery failed. Check your job sources in Settings.");
+            else toast.success("Discovery complete.");
+            await refresh();
+            break;
+          }
+        }
+        await new Promise<void>((resolve) => {
+          pollTimer.current = setTimeout(resolve, 2000);
+        });
+      }
+    } finally {
+      polling.current = false;
       setRunning(false);
     }
   }
+
+  function stopPolling() {
+    polling.current = false;
+    if (pollTimer.current) {
+      clearTimeout(pollTimer.current);
+      pollTimer.current = null;
+    }
+  }
+
+  // Resume tracking an in-progress run when the page is (re)opened.
+  useEffect(() => {
+    if (activeRunId) void pollLoop(activeRunId);
+    return () => stopPolling();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeRunId]);
 
   async function refresh() {
     const res = await fetch("/api/jobs?limit=100", { headers: { "Content-Type": "application/json" } });
@@ -231,24 +287,38 @@ export function DiscoverClient({ initialJobs, initialTotal, minFitScore }: Disco
               className="h-9"
             />
           </div>
-          <Button onClick={startDiscovery} loading={running} loadingText="Searching…">
+          <Button onClick={startDiscovery} loading={starting} loadingText="Starting…">
             <Search className="size-4 mr-2" aria-hidden /> Start discovery
           </Button>
-          <Button variant="outline" onClick={refresh} disabled={running}>
+          <Button variant="outline" onClick={refresh} disabled={starting}>
             <RefreshCw className="size-4 mr-2" aria-hidden /> Refresh
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
           Comma-separate multiple values. Terms apply to this run only; your saved sources run in parallel.
         </p>
-        {progress && progress.total > 0 ? (
-          <div className="flex items-center gap-4 py-2">
-            <div className="flex-1">
-              <Progress value={Math.round((progress.processed / progress.total) * 100)} aria-label="Discovery progress" />
+        {sources.length > 0 ? (
+          <div className="space-y-1.5 rounded-md border border-border bg-surface-secondary p-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-foreground">
+                Discovery{runStatus ? ` · ${runStatus.toLowerCase()}` : ""}
+              </span>
+              {running ? <span className="text-xs text-muted-foreground">live…</span> : null}
             </div>
-            <span className="text-xs text-muted-foreground">
-              {progress.processed}/{progress.total} sources{progress.failed > 0 ? `, ${progress.failed} failed` : ""}
-            </span>
+            <ul className="space-y-1">
+              {sources.map((s) => (
+                <li key={s.sourceId} className="flex items-center gap-2 text-xs">
+                  <Badge variant={s.status === "ok" ? "success" : s.status === "error" ? "danger" : "neutral"}>
+                    {s.status}
+                  </Badge>
+                  <span className="min-w-0 flex-1 truncate text-muted-foreground">{s.providerType}</span>
+                  <span className="tabular-nums text-muted-foreground">
+                    {s.fetched} fetched · {s.new} new · {s.duplicates} dup
+                    {s.status === "error" ? " · error" : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
         ) : null}
         {summary ? <p className="text-sm text-muted-foreground">{summary}</p> : null}
@@ -417,22 +487,31 @@ export function DiscoverClient({ initialJobs, initialTotal, minFitScore }: Disco
   );
 }
 
-/** Poll a discovery run until it finishes. Returns the final run or null if still running. */
-async function pollRun(
-  runId: string,
-  onProgress: (p: RunProgress) => void
-): Promise<{ status: string; discovered: number; newListings: number; matched: number; sourceResults: { sources?: Array<{ status: string }>; prepared?: number } | null } | null> {
-  for (let attempt = 0; attempt < 60; attempt += 1) {
-    await new Promise((r) => setTimeout(r, 2000));
-    const res = await fetch(`/api/search/runs/${runId}`);
-    if (!res.ok) continue;
-    const body = await res.json().catch(() => null);
-    const run = body?.data?.run;
-    if (!run) continue;
-    onProgress({ processed: run.processedItems ?? 0, total: run.totalItems ?? 0, failed: run.failedItems ?? 0 });
-    if (run.status === "SUCCEEDED" || run.status === "FAILED") return run;
-  }
-  return null;
+/** Map the run's stored per-source results into the live status rows. */
+function asSources(sourceResults: unknown): SourceStatus[] {
+  const list = (sourceResults as { sources?: unknown } | null | undefined)?.sources;
+  if (!Array.isArray(list)) return [];
+  return list.map((item) => {
+    const r = (item ?? {}) as Record<string, unknown>;
+    return {
+      sourceId: String(r.sourceId ?? ""),
+      providerType: String(r.providerType ?? "source"),
+      status: String(r.status ?? "unknown"),
+      message: typeof r.message === "string" ? r.message : undefined,
+      fetched: Number(r.fetched ?? r.count ?? 0),
+      new: Number(r.new ?? 0),
+      duplicates: Number(r.duplicates ?? 0),
+    };
+  });
+}
+
+/** One-line summary shown when a run finishes. */
+function summarizeRun(run: RunRecord): string {
+  const sources = asSources(run.sourceResults);
+  const failed = sources.filter((s) => s.status !== "ok").length;
+  const fresh = sources.reduce((n, s) => n + s.new, 0);
+  const text = `Found ${run.discovered ?? 0} jobs, ${fresh} new, ${run.matched ?? 0} assessed.`;
+  return failed > 0 ? `${text} ${failed} source(s) did not respond successfully; see Settings.` : text;
 }
 
 function toView(j: Record<string, unknown>): DiscoverJobView {

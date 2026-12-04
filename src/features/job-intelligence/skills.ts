@@ -30,7 +30,7 @@
  */
 import { z } from "zod";
 
-import type { AiTask } from "@/lib/ai/execute";
+import type { AiTask } from "@/lib/ai/ai-execute";
 
 // ---------------------------------------------------------------------------
 // Shared prompt plumbing

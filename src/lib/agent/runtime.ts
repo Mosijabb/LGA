@@ -2,7 +2,7 @@ import "server-only";
 
 import { Decimal } from "@prisma/client/runtime/library";
 import { prisma } from "@/lib/db/prisma";
-import { executeStructured, type ExecuteOptions, type ExecutionOutcome } from "@/lib/ai/execute";
+import { executeStructured, type ExecuteOptions, type ExecutionOutcome } from "@/lib/ai/ai-execute";
 import {
   createExecution,
   createAttempt,

@@ -1,92 +1,96 @@
+// ---------------------------------------------------------------------------
+// POST /api/jobs/match
+// ---------------------------------------------------------------------------
+// Scores jobs against the workspace's active Master CV.
+//
+// The request does only cheap, bounded work: it loads the Master CV through the
+// ONE shared loader (`loadMatchProfile`), queries ONLY the jobs that will be
+// matched, records a durable `SearchRun`, and hands the scoring + (batched)
+// writes to the existing background job pattern. The client follows progress
+// via GET /api/search/runs/[id]. This keeps matching off the request path and
+// avoids the previous N+1 write loop.
+//
+// A missing Master CV is a clear 400 here — the route never returns an
+// empty-profile match.
 import { z } from "zod";
 
 import { route, ok, fail } from "@/lib/api/handlers";
+import { appErrors } from "@/lib/errors/app-error";
 import { toDbError } from "@/lib/db/errors";
-import { listJobListings } from "@/lib/db/repositories/job-listing";
-import { getMasterCvContent } from "@/lib/db/repositories/profile";
-import { upsertMatchAnalysis } from "@/lib/db/repositories/match-analysis";
-import { scoreMatch } from "@/lib/matching/engine";
-import { masterCvToProfile, jobListingToInput } from "@/lib/matching/mappers";
-
-
-const matchSchema = z.object({
-  jobId: z.string().optional(),
-  profileId: z.string().optional(),
-});
+import { logger } from "@/lib/logger";
+import { prisma } from "@/lib/db/prisma";
+import { getJobListing, listJobListings } from "@/lib/db/repositories/job-listing";
+import { loadMatchProfile } from "@/lib/matching/profile";
+import { executeMatchRun, MATCH_BATCH_LIMIT } from "@/server/matcher";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const matchSchema = z.object({
+  jobId: z.string().min(1).max(64).optional(),
+  profileId: z.string().min(1).max(64).optional(),
+});
 
 export const POST = route(async ({ request, workspace }) => {
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return fail({ message: "Invalid JSON body." } as never, 400);
+    return fail(appErrors.validation("Invalid JSON body."), 400);
   }
 
-  const parsed = matchSchema.safeParse(body);
+  const parsed = matchSchema.safeParse(body ?? {});
   if (!parsed.success) {
-    return fail({ message: "Invalid match request." } as never, 400);
+    return fail(appErrors.validation("Invalid match request."), 400);
   }
 
-  // Retrieve the Master CV and use the existing mapper to build the profile.
-  const masterResult = await getMasterCvContent(workspace.workspaceId);
-  if (!masterResult.ok) return fail({ message: masterResult.error.message }, 400);
-  if (!masterResult.data) return fail({ message: "No master CV found for this workspace." }, 400);
+  // 1. Load the active Master CV through the ONE shared loader. A missing CV is
+  //    a clear, synchronous error, never an empty-profile match.
+  const profileResult = await loadMatchProfile(workspace.workspaceId);
+  if (!profileResult.ok) {
+    if (profileResult.missing) {
+      return fail(appErrors.validation(profileResult.message), 400);
+    }
+    return fail(profileResult.error, profileResult.error.status);
+  }
 
-  // Use the existing masterCvToProfile mapper which handles all the type
-  // conversions and fallbacks correctly.
-  const profile = masterCvToProfile(masterResult.data.masterCv, undefined);
-
-  let listings;
+  // 2. Query ONLY the jobs that will be matched (no fetch-all then filter).
+  const jobIds: string[] = [];
   if (parsed.data.jobId) {
-    const result = await listJobListings({
-      workspaceId: workspace.workspaceId,
-      limit: 1,
-      offset: 0,
-    });
-    if (!result.ok) return fail(toDbError(result.error), result.error.status);
-    listings = result.data.listings.filter((l) => l.id === parsed.data!.jobId);
+    const job = await getJobListing(workspace.workspaceId, parsed.data.jobId);
+    if (!job.ok) return fail(toDbError(job.error), job.error.status);
+    if (!job.data) return fail(appErrors.notFound("Job not found."), 404);
+    jobIds.push(job.data.id);
   } else {
-    const result = await listJobListings({
+    const list = await listJobListings({
       workspaceId: workspace.workspaceId,
-      limit: 50,
-      offset: 0,
+      limit: MATCH_BATCH_LIMIT,
     });
-    if (!result.ok) return fail(toDbError(result.error), result.error.status);
-    listings = result.data.listings;
+    if (!list.ok) return fail(toDbError(list.error), list.error.status);
+    jobIds.push(...list.data.listings.map((listing) => listing.id));
   }
 
-  const matches = [];
-  for (const listing of listings) {
-    const jobInput = jobListingToInput(listing);
-    const result = scoreMatch(profile, jobInput);
-
-    await upsertMatchAnalysis({
+  // 3. Persist a durable run (QUEUED) and start the work in the background. The
+  //    response returns immediately; the runner scores and writes in batches.
+  const run = await prisma.searchRun.create({
+    data: {
       workspaceId: workspace.workspaceId,
-      jobId: listing.id,
       profileId: parsed.data.profileId ?? null,
-      score: result.score,
-      band: result.band,
-      breakdownJson: result.breakdown,
-      evidenceJson: {},
-      matchedJson: { matched: result.matched },
-      missingJson: { missing: result.missing },
-      concernsJson: { concerns: result.concerns },
-      reasonsJson: { reasons: result.reasons },
-      weightsJson: result.weights,
-      semanticDelta: result.semanticDelta ?? null,
-    });
+      trigger: "match",
+      status: "QUEUED",
+      totalItems: jobIds.length,
+    },
+    select: { id: true },
+  });
 
-    matches.push({
-      jobId: listing.id,
-      score: result.score,
-      band: result.band,
-      reasons: result.reasons,
-      matched: result.matched,
-      missing: result.missing,
-    });
-  }
+  void executeMatchRun({
+    workspaceId: workspace.workspaceId,
+    runId: run.id,
+    profileId: parsed.data.profileId ?? null,
+    jobIds,
+  }).catch((error) => {
+    logger.error("match.run_background_failed", { runId: run.id, error: String(error) });
+  });
 
-  return ok({ matches });
+  return ok({ runId: run.id, status: "QUEUED", jobCount: jobIds.length }, { status: 202 });
 });

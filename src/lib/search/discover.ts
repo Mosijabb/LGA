@@ -22,7 +22,7 @@
 import { createHash } from "node:crypto";
 
 import { prisma } from "@/lib/db/prisma";
-import { getConnector, type NormalizedJob } from "./connectors";
+import { getConnector } from "./connectors";
 import type { SearchQueryContext } from "./types";
 import { estimateCost } from "@/lib/db/money";
 
@@ -39,6 +39,26 @@ export interface IngestStats {
  * Fetch, dedupe and ingest jobs from the given connectors.
  * Returns per-source results and aggregate stats. Never throws for a single
  * source failure; records the failure in the result.
+ */
+export interface SourceRunResult {
+  sourceId: string;
+  providerType: string;
+  /** "ok" | "partial" | "error" (as reported by the connector). */
+  status: string;
+  message?: string;
+  /** Postings the connector returned for this source. */
+  fetched: number;
+  /** New canonical listings created. */
+  new: number;
+  /** Postings the workspace already had (skipped). */
+  duplicates: number;
+}
+
+/**
+ * Fetch, dedupe and ingest jobs from the given connectors.
+ * Returns per-source results and aggregate stats. Never throws for a single
+ * source failure; records the failure in the result. Calls `onItem` after every
+ * source so callers can persist live per-source progress.
  */
 export async function runDiscovery(input: {
   workspaceId: string;
@@ -58,9 +78,14 @@ export async function runDiscovery(input: {
     requestLimit?: number;
   }>;
   query: SearchQueryContext;
-  onItem?: (update: { total: number; processed: number; failed: number }) => void;
-}): Promise<{ results: Array<{ sourceId: string; providerType: string; status: string; message?: string; count: number }>; stats: IngestStats }> {
-  const results: Array<{ sourceId: string; providerType: string; status: string; message?: string; count: number }> = [];
+  onItem?: (update: {
+    total: number;
+    processed: number;
+    failed: number;
+    results: SourceRunResult[];
+  }) => void | Promise<void>;
+}): Promise<{ results: SourceRunResult[]; stats: IngestStats }> {
+  const results: SourceRunResult[] = [];
   let discovered = 0;
   let newListings = 0;
   let duplicates = 0;
@@ -79,10 +104,16 @@ export async function runDiscovery(input: {
   for (const source of input.sources) {
     const connector = getConnector(source.providerType);
     if (!connector) {
-      results.push({ sourceId: source.id, providerType: source.providerType, status: "error", message: `Unknown connector "${source.providerType}".`, count: 0 });
+      results.push({ sourceId: source.id, providerType: source.providerType, status: "error", message: `Unknown connector "${source.providerType}".`, fetched: 0, new: 0, duplicates: 0 });
       failed += 1;
+      processed += 1;
+      await input.onItem?.({ total: input.sources.length, processed, failed, results: [...results] });
       continue;
     }
+
+    let fetched = 0;
+    let sourceNew = 0;
+    let sourceDuplicates = 0;
     try {
       const outcome = await connector.fetch(
         {
@@ -95,18 +126,19 @@ export async function runDiscovery(input: {
         input.query
       );
 
-      const sourceResults: NormalizedJob[] = [];
       for (const job of outcome.jobs) {
         const key = canonicalJobKey(job);
         const contentHash = createHash("sha256").update(`${key}|${job.title}|${job.company}`).digest("hex");
+        fetched += 1;
+        discovered += 1;
         const isDuplicate =
           (job.externalId && knownExternal.has(`${source.jobSourceId}:${job.externalId}`)) ||
           knownUrl.has(normalizeUrl(job.sourceUrl)) ||
           knownContent.has(contentHash);
 
-        discovered += 1;
         if (isDuplicate) {
           duplicates += 1;
+          sourceDuplicates += 1;
           continue;
         }
 
@@ -134,8 +166,8 @@ export async function runDiscovery(input: {
         knownUrl.add(normalizeUrl(sourceUrl));
         knownContent.add(contentHash);
         if (job.externalId) knownExternal.add(`${source.jobSourceId}:${job.externalId}`);
-        sourceResults.push(job);
         newListings += 1;
+        sourceNew += 1;
       }
 
       results.push({
@@ -143,7 +175,9 @@ export async function runDiscovery(input: {
         providerType: source.providerType,
         status: outcome.status,
         message: outcome.message,
-        count: outcome.jobs.length,
+        fetched,
+        new: sourceNew,
+        duplicates: sourceDuplicates,
       });
       if (outcome.status === "error") failed += 1;
     } catch {
@@ -153,11 +187,13 @@ export async function runDiscovery(input: {
         providerType: source.providerType,
         status: "error",
         message: "Discovery failed for this source.",
-        count: 0,
+        fetched,
+        new: sourceNew,
+        duplicates: sourceDuplicates,
       });
     } finally {
       processed += 1;
-      input.onItem?.({ total: input.sources.length, processed, failed });
+      await input.onItem?.({ total: input.sources.length, processed, failed, results: [...results] });
     }
   }
 

@@ -1,3 +1,5 @@
+import "server-only";
+
 import type { OpenRouter } from "@openrouter/sdk";
 
 import { fromCaughtError } from "@/lib/openrouter/errors";

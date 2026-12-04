@@ -256,10 +256,12 @@ model Workspace {
   executions               AgentExecution[]
   auditEvents              AuditEvent[]
   matchAnalyses            MatchAnalysis[]
+  matchAssessments         MatchAssessment[]
   candidateProfiles        CandidateProfile[]
   jobSearchProfiles        JobSearchProfile[]
   searchRuns               SearchRun[]
   providerAccounts         ProviderAccount[]
+  jobSourceRefs            JobSourceRef[]
   workspaceTaskModelConfigs WorkspaceTaskModelConfig[]
   integrationConnections   IntegrationConnection[]
   agentRuns                AgentRun[]
@@ -421,6 +423,7 @@ model JobSource {
 
   workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   listings  JobListing[]
+  sourceRefs JobSourceRef[]
 
   @@unique([workspaceId, kind, name])
   @@index([workspaceId, enabled])
@@ -455,13 +458,42 @@ model JobListing {
   source       JobSource     @relation(fields: [sourceId], references: [id], onDelete: Cascade)
   applications Application[]
   matches      MatchAnalysis[]
+  assessments  MatchAssessment[]
   cvVersions   CvVersion[]
+  sourceRefs   JobSourceRef[]
 
   @@unique([sourceId, externalId])
   @@index([workspaceId, status])
   @@index([workspaceId, contentHash])
   // Supports the Discover list (newest first within a workspace).
   @@index([workspaceId, firstSeenAt])
+  // Supports filtering by status and ordering by recency.
+  @@index([workspaceId, status, createdAt])
+  @@index([workspaceId, lastSeenAt])
+}
+
+/// Provenance of one canonical listing: every configured source that has seen
+/// this job, with that source's own external id, URL and raw payload. A job can
+/// therefore be linked to several sources instead of overwriting a single
+/// `JobListing.sourceId`.
+model JobSourceRef {
+  id          String   @id @default(cuid())
+  workspaceId String
+  jobId       String
+  sourceId    String
+  externalId  String?
+  url         String
+  rawPayload  Json?
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  workspace Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  job       JobListing @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  source    JobSource  @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceId, externalId])
+  @@index([workspaceId, jobId])
+  @@index([jobId])
 }
 
 // ---------------------------------------------------------------------------
@@ -716,6 +748,13 @@ model MatchAnalysis {
   semanticDelta Int?        @default(0)
   semanticJson  Json?
   computedAt    DateTime    @default(now())
+  /// Scoring configuration version the score was computed against. Bumping this
+  /// (when the engine's weights change) invalidates stored assessments.
+  scoringConfigVersion Int  @default(1)
+  /// The job content hash and Master CV revision version the score was computed
+  /// from, so an unchanged job/profile can be skipped instead of re-scored.
+  jobContentHash   String?
+  masterCvVersion  Int?
 
   workspace Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   job       JobListing @relation(fields: [jobId], references: [id], onDelete: Cascade)
@@ -723,6 +762,38 @@ model MatchAnalysis {
 
   @@unique([workspaceId, jobId])
   @@index([workspaceId, score])
+  @@index([workspaceId, computedAt])
+}
+
+/// Append-only assessment history. Every time a job is (re-)assessed a row is
+/// appended here, so re-scoring never overwrites the previous result. The
+/// current result lives on `MatchAnalysis`; this table is the audit trail (with
+/// the exact inputs each score was computed from).
+model MatchAssessment {
+  id                   String      @id @default(cuid())
+  workspaceId          String
+  jobId                String
+  profileId            String?
+  score                Int
+  band                 MatchBand
+  breakdownJson        Json
+  evidenceJson         Json
+  matchedJson          Json
+  missingJson          Json
+  concernsJson         Json
+  reasonsJson          Json
+  weightsJson          Json
+  semanticDelta        Int?        @default(0)
+  semanticJson         Json?
+  scoringConfigVersion Int         @default(1)
+  jobContentHash       String?
+  masterCvVersion      Int?
+  computedAt           DateTime    @default(now())
+
+  workspace Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  job       JobListing @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, jobId, computedAt])
 }
 
 /// Candidate profile the matcher works against, kept separate from the master so

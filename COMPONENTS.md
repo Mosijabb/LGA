@@ -1,10 +1,9 @@
 # COMPONENTS.md
 
-> This document describes the **current** component library (M0). LGA will add
-> feature-specific components under `src/features/**` (job discovery, matching,
-> agent/model configuration, execution history) in later milestones; those are
-> **planned** and not part of this inventory. The generic primitives below are
-> reusable and unchanged by that work.
+> This document describes the **current** component library. Feature-specific
+> components live under `src/features/**` (CV management, job discovery,
+> matching, applications, reports) and reuse the generic primitives below. The
+> primitives are reusable and independent of that domain work.
 
 ## `components/ui/` — generic primitives
 
@@ -71,16 +70,31 @@ the application navigation tree, shared by every page wrapped in `AppLayout`.
 
 ## `features/`
 
+Feature modules hold domain logic, prompts and schemas (never generic UI
+primitives). Interactive UI lives here as `"use client"` components and is
+composed by pages in `app/`.
+
 | Feature | Description |
 | --- | --- |
-| `dashboard/` | DashboardClient — summary cards, quick actions, recent activity |
-| `settings/` | SettingsClient — profile, password, notifications, danger zone tabs |
-| `ai-playground/` | PlaygroundClient — model selector, streaming chat, token display |
-| `structured/` | `classify.ts` — a domain example (Zod schema + JSON-Schema descriptor) demonstrating how AI prompts/schemas belong in `features/**` and are wired to the shared OpenRouter service |
+| `dashboard/` | `DashboardClient` — summary cards, quick actions, recent activity |
+| `cv-management/` | Master CV schemas (`schemas.ts`), completeness + structure (`structure.ts`), `master-from-import.ts`, and the `import/` pipeline (upload → extract → OCR-aware parse) |
+| `job-discovery/` | Deterministic fit assessment (`assess-job.ts`), source registry/sync (`source-registry.ts`, `source-sync.ts`, `curated-companies.ts`), `JobDetailPanel`, and client helpers (`job-actions.ts`) for assess/prepare |
+| `job-intelligence/` | AI match skill: prompts/schemas (`skills.ts`, `schemas.ts`), the server-only execution `runner.ts`, and the combined deterministic + semantic assessment (`assess-job-semantic.ts`) |
+| `applications/` | Preparation (`prepare-application.ts`), grounded CV/cover-letter generation (`generate-documents.ts`), `threshold.ts` gate, `pipeline.ts`, `document-filename.ts`, `ApplicationSidePanel` |
+| `reports/` | Activity report generation (`activity-report.ts`) |
+| `structured/` | `classify.ts` — a small Zod + JSON-Schema example wired to the shared OpenRouter service |
+| `layout.ts` | `appNavGroups` — the single source of truth for the navigation tree |
+| `settings/`, `ai-playground/` | Reserved (currently empty); their former clients now live under `app/` |
 
-> **Planned (not yet implemented):** feature surfaces for job discovery, candidate
-> profiles, matching, agent/model configuration, and execution history will be
-> added under `src/features/**` in later milestones, reusing the primitives above.
+Prompts and schemas stay in `features/**` and are pure (unit-testable). The
+module that actually calls the model (`job-intelligence/runner.ts`) is
+`server-only` and is never imported by a client component.
+
+## Other component directories
+
+`components/auth/` holds `SessionProvider` (client session context).
+`components/common/` and `components/data-display/` are reserved and currently
+empty.
 
 ## Naming conventions
 

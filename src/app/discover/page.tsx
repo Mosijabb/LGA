@@ -8,12 +8,17 @@ import { DiscoverClient, type DiscoverJobView } from "./discover-client";
 export const metadata = { title: "Discover Jobs" };
 export const dynamic = "force-dynamic";
 
-async function getDiscoverData(): Promise<{ jobs: DiscoverJobView[]; total: number; minFitScore: number }> {
+async function getDiscoverData(): Promise<{
+  jobs: DiscoverJobView[];
+  total: number;
+  minFitScore: number;
+  activeRunId: string | null;
+}> {
   const ctx = await getWorkspaceContext(new Request("http://localhost", { headers: await headers() }));
   const workspaceId = ctx.workspaceId;
 
-  // Rows, the total and the threshold are independent, so they load together.
-  const [settings, rows, total] = await Promise.all([
+  // Rows, the total, the threshold and any in-progress run load together.
+  const [settings, rows, total, activeRun] = await Promise.all([
     getOrCreateWorkspaceSettings(workspaceId),
     prisma.jobListing.findMany({
       where: { workspaceId },
@@ -26,6 +31,13 @@ async function getDiscoverData(): Promise<{ jobs: DiscoverJobView[]; total: numb
       },
     }),
     prisma.jobListing.count({ where: { workspaceId } }),
+    // A run that is still QUEUED/RUNNING is resumed by the client on load, so
+    // leaving the page does not lose sight of it.
+    prisma.searchRun.findFirst({
+      where: { workspaceId, status: { in: ["QUEUED", "RUNNING"] } },
+      orderBy: { createdAt: "desc" },
+      select: { id: true },
+    }),
   ]);
   const minFitScore = settings.ok ? settings.data.minFitScore : DEFAULT_MIN_FIT_SCORE;
 
@@ -48,14 +60,19 @@ async function getDiscoverData(): Promise<{ jobs: DiscoverJobView[]; total: numb
     applicationId: j.applications[0]?.id ?? null,
     applicationStatus: j.applications[0]?.status ?? null,
   }));
-  return { jobs, total, minFitScore };
+  return { jobs, total, minFitScore, activeRunId: activeRun?.id ?? null };
 }
 
 export default async function DiscoverRoute() {
   const data = await getDiscoverData();
   return (
     <AppLayout>
-      <DiscoverClient initialJobs={data.jobs} initialTotal={data.total} minFitScore={data.minFitScore} />
+      <DiscoverClient
+        initialJobs={data.jobs}
+        initialTotal={data.total}
+        minFitScore={data.minFitScore}
+        activeRunId={data.activeRunId}
+      />
     </AppLayout>
   );
 }

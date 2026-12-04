@@ -62,6 +62,29 @@ export async function listJobListings(
   );
 }
 
+/**
+ * List job listings by an explicit set of ids (workspace-scoped).
+ *
+ * Use this instead of listing a page and filtering in memory: the database
+ * returns exactly the requested rows, so callers never fetch jobs they do not
+ * need. Empty input short-circuits without a query.
+ */
+export async function listJobListingsByIds(
+  workspaceId: string,
+  ids: string[]
+): Promise<DbResult<JobListing[]>> {
+  return dbCall(
+    async () => {
+      if (ids.length === 0) return [];
+      return prisma.jobListing.findMany({
+        where: { ...workspaceFilter(workspaceId), id: { in: ids } },
+        orderBy: { lastSeenAt: "desc" },
+      });
+    },
+    { operation: "listJobListingsByIds", workspaceId, count: ids.length }
+  );
+}
+
 /** Get a single job listing by id (workspace-scoped). */
 export async function getJobListing(
   workspaceId: string,

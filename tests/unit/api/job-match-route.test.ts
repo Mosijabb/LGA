@@ -5,71 +5,80 @@ vi.mock("@/lib/workspace/context", () => ({
 }));
 
 vi.mock("@/lib/db/repositories/job-listing", () => ({
+  getJobListing: vi.fn(),
   listJobListings: vi.fn(),
 }));
-vi.mock("@/lib/db/repositories/match-analysis", () => ({
-  upsertMatchAnalysis: vi.fn(),
+
+// The route must load the workspace's Master CV through the shared loader. Mock
+// it so the test never touches a database or the real Master CV repository.
+vi.mock("@/lib/matching/profile", () => ({
+  loadMatchProfile: vi.fn(),
+  NO_MASTER_CV_MESSAGE: "Create your Master CV before matching jobs.",
 }));
-// The route must load the workspace's Master CV before scoring. Mock the
-// repository so the test does not touch a database.
-vi.mock("@/lib/db/repositories/profile", () => ({
-  getMasterCvContent: vi.fn(),
+
+// The durable run row is the only direct Prisma call the route makes.
+vi.mock("@/lib/db/prisma", () => ({
+  prisma: { searchRun: { create: vi.fn() } },
 }));
+
+// Matching runs in the background; assert the route enqueues it.
+vi.mock("@/server/matcher", () => ({
+  executeMatchRun: vi.fn(() => Promise.resolve({ matched: 0, jobCount: 0 })),
+  MATCH_BATCH_LIMIT: 50,
+}));
+
 vi.mock("@/lib/api/handlers", () => ({
   route: (handler: RouteHandler) => handler,
   ok: (data: unknown, init?: { status?: number }) => ({
     status: init?.status ?? 200,
-    json: async () => data,
+    json: async () => ({ success: true, data }),
   }),
-  fail: (error: unknown, status?: number) => ({
+  fail: (error: { message?: string; code?: string } | unknown, status?: number) => ({
     status: status ?? 500,
-    json: async () => error,
+    json: async () => ({
+      success: false,
+      error: {
+        code: (error as { code?: string })?.code,
+        message: (error as { message?: string })?.message,
+      },
+    }),
   }),
 }));
 
 /** The shape `route()` passes to a handler; mocked here so tests stay self-contained. */
-type RouteHandler = (ctx: { request: Request; workspace: { workspaceId: string }; params: Promise<Record<string, string>> }) => Promise<Response>;
+type RouteHandler = (ctx: {
+  request: Request;
+  workspace: { workspaceId: string };
+  params: Promise<Record<string, string>>;
+}) => Promise<Response>;
 
 import { POST } from "@/app/api/jobs/match/route";
-import { listJobListings } from "@/lib/db/repositories/job-listing";
-import { upsertMatchAnalysis } from "@/lib/db/repositories/match-analysis";
-import { getMasterCvContent } from "@/lib/db/repositories/profile";
+import { prisma } from "@/lib/db/prisma";
+import { getJobListing, listJobListings } from "@/lib/db/repositories/job-listing";
+import { loadMatchProfile } from "@/lib/matching/profile";
+import { executeMatchRun } from "@/server/matcher";
 
+const mockLoadMatchProfile = vi.mocked(loadMatchProfile);
+const mockGetJobListing = vi.mocked(getJobListing);
 const mockListJobListings = vi.mocked(listJobListings);
-const mockUpsertMatchAnalysis = vi.mocked(upsertMatchAnalysis);
-const mockGetMasterCvContent = vi.mocked(getMasterCvContent);
+const mockExecuteMatchRun = vi.mocked(executeMatchRun);
+const mockCreateRun = vi.mocked(prisma.searchRun.create);
 
-/** A minimal Master CV row + content the matcher can derive a profile from. */
-const masterCvFixture = {
-  masterCv: {
-    id: "cv_1",
-    workspaceId: "ws_123",
-    contentJson: { skills: ["typescript"], employment: [], education: [] },
-    preferencesJson: {},
-  },
-  content: { skills: ["typescript"], employment: [], education: [] },
-} as unknown as Awaited<ReturnType<typeof getMasterCvContent>> extends { ok: true; data: infer D } ? D : never;
-
-const listingFixture = {
-  id: "job_1",
-  workspaceId: "ws_123",
-  title: "Engineer",
-  company: "Acme",
-  sourceUrl: "https://example.com/jobs/1",
-  rawPayload: { description: "", requirements: [], skills: [] },
-  location: null,
-  isRemote: null,
-  employmentType: null,
-  currency: null,
-  salaryMin: null,
-  salaryMax: null,
+const profileResult = {
+  ok: true as const,
+  masterCv: { id: "cv_1", workspaceId: "ws_123", contentJson: {}, preferencesJson: {} },
+  content: {},
+  profile: { skills: ["typescript"] },
 };
 
-function makeRequest(body: unknown) {
+const listingFixture = { id: "job_1", workspaceId: "ws_123", title: "Engineer", company: "Acme" };
+const listingFixture2 = { id: "job_2", workspaceId: "ws_123", title: "Designer", company: "Acme" };
+
+function makeRequest(body: unknown, raw = false) {
   return new Request("http://localhost/api/jobs/match", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
+    body: raw ? String(body) : JSON.stringify(body),
   });
 }
 
@@ -80,86 +89,100 @@ function callHandler(handler: RouteHandler, request: Request, workspace = { work
 describe("POST /api/jobs/match", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    mockGetMasterCvContent.mockResolvedValue({ ok: true, data: masterCvFixture } as never);
+    mockLoadMatchProfile.mockResolvedValue(profileResult as never);
+    mockCreateRun.mockResolvedValue({ id: "run_1" } as never);
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("matches jobs against the workspace Master CV", async () => {
-    mockListJobListings.mockResolvedValue({
-      ok: true,
-      data: { listings: [listingFixture], total: 1 },
+  it("returns a clear error (not an empty-profile match) when there is no Master CV", async () => {
+    mockLoadMatchProfile.mockResolvedValue({
+      ok: false,
+      missing: true,
+      message: "Create your Master CV before matching jobs.",
     } as never);
-    mockUpsertMatchAnalysis.mockResolvedValue({ ok: true, data: { id: "ma_1" } } as never);
 
-    const req = makeRequest({});
-    const res = await callHandler(POST, req);
+    const res = await callHandler(POST, makeRequest({}));
     const json = await res.json();
 
-    expect(res.status).toBe(200);
-    expect(json.matches).toHaveLength(1);
-    expect(json.matches[0].jobId).toBe("job_1");
-    expect(mockUpsertMatchAnalysis).toHaveBeenCalledWith({
-      workspaceId: "ws_123",
-      jobId: "job_1",
-      profileId: null,
-      score: expect.any(Number),
-      band: expect.any(String),
-      breakdownJson: expect.any(Object),
-      evidenceJson: {},
-      matchedJson: expect.any(Object),
-      missingJson: expect.any(Object),
-      concernsJson: expect.any(Object),
-      reasonsJson: expect.any(Object),
-      weightsJson: expect.any(Object),
-      semanticDelta: null,
-    });
-  });
-
-  it("returns 400 when there is no Master CV", async () => {
-    mockGetMasterCvContent.mockResolvedValue({ ok: true, data: null } as never);
-
-    const req = makeRequest({});
-    const res = await callHandler(POST, req);
-
     expect(res.status).toBe(400);
+    expect(json.error.message).toMatch(/Master CV/i);
+    // The buggy behaviour returned `{ matches: [] }` with a 200 after scoring an
+    // empty profile. Assert that never happens.
+    expect(json.data?.matches).toBeUndefined();
+    expect(mockCreateRun).not.toHaveBeenCalled();
+    expect(mockExecuteMatchRun).not.toHaveBeenCalled();
     expect(mockListJobListings).not.toHaveBeenCalled();
+    expect(mockGetJobListing).not.toHaveBeenCalled();
   });
 
-  it("matches a specific job when jobId is provided", async () => {
+  it("propagates a Master CV load failure", async () => {
+    mockLoadMatchProfile.mockResolvedValue({
+      ok: false,
+      missing: false,
+      error: { code: "INTERNAL_ERROR", status: 500, message: "db error" },
+    } as never);
+
+    const res = await callHandler(POST, makeRequest({}));
+    expect(res.status).toBe(500);
+    expect(mockCreateRun).not.toHaveBeenCalled();
+  });
+
+  it("enqueues a background run and matches only the requested job", async () => {
+    mockGetJobListing.mockResolvedValue({ ok: true, data: listingFixture } as never);
+
+    const res = await callHandler(POST, makeRequest({ jobId: "job_1" }));
+    const json = await res.json();
+
+    expect(res.status).toBe(202);
+    expect(json.data.runId).toBe("run_1");
+    expect(json.data.status).toBe("QUEUED");
+    expect(json.data.jobCount).toBe(1);
+    // Only the requested job is queried — never a page filtered in memory.
+    expect(mockGetJobListing).toHaveBeenCalledWith("ws_123", "job_1");
+    expect(mockListJobListings).not.toHaveBeenCalled();
+    expect(mockExecuteMatchRun).toHaveBeenCalledWith(
+      expect.objectContaining({ workspaceId: "ws_123", runId: "run_1", jobIds: ["job_1"] })
+    );
+  });
+
+  it("queries only the batch jobs and enqueues them", async () => {
     mockListJobListings.mockResolvedValue({
       ok: true,
-      data: { listings: [listingFixture], total: 1 },
+      data: { listings: [listingFixture, listingFixture2], total: 2 },
     } as never);
-    mockUpsertMatchAnalysis.mockResolvedValue({ ok: true, data: { id: "ma_1" } } as never);
 
-    const req = makeRequest({ jobId: "job_1" });
-    const res = await callHandler(POST, req);
-
-    expect(res.status).toBe(200);
+    const res = await callHandler(POST, makeRequest({}));
     const json = await res.json();
-    expect(json.matches).toHaveLength(1);
+
+    expect(res.status).toBe(202);
+    expect(json.data.jobCount).toBe(2);
+    expect(mockListJobListings).toHaveBeenCalledWith({ workspaceId: "ws_123", limit: 50 });
+    expect(mockExecuteMatchRun).toHaveBeenCalledWith(
+      expect.objectContaining({ jobIds: ["job_1", "job_2"] })
+    );
   });
 
-  it("returns 400 for invalid body", async () => {
-    const req = new Request("http://localhost/api/jobs/match", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: "{not json",
-    });
-    const res = await callHandler(POST, req);
+  it("returns 404 when the requested job does not exist", async () => {
+    mockGetJobListing.mockResolvedValue({ ok: true, data: null } as never);
 
+    const res = await callHandler(POST, makeRequest({ jobId: "missing" }));
+    expect(res.status).toBe(404);
+    expect(mockCreateRun).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 for an invalid body", async () => {
+    const res = await callHandler(POST, makeRequest("{not json", true));
     expect(res.status).toBe(400);
   });
 
-  it("handles database errors", async () => {
+  it("handles a database error while listing jobs", async () => {
     mockListJobListings.mockResolvedValue({
       ok: false,
       error: { code: "INTERNAL_ERROR", status: 500, message: "db error" },
     } as never);
 
-    const req = makeRequest({});
-    const res = await callHandler(POST, req);
-
+    const res = await callHandler(POST, makeRequest({}));
     expect(res.status).toBe(500);
+    expect(mockCreateRun).not.toHaveBeenCalled();
   });
 });

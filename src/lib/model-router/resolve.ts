@@ -7,6 +7,8 @@
  * allowlist and the provider's actual catalog. There are no hardcoded fallback
  * models — a missing selection surfaces a clear error.
  */
+import "server-only";
+
 import { prisma } from "@/lib/db/prisma";
 import { AppError, appErrors } from "@/lib/errors/app-error";
 import { ERROR_CODES } from "@/lib/errors/error-codes";

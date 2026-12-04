@@ -103,6 +103,19 @@ export async function executeDiscoveryRun(input: {
         visaSponsorship: profile?.visaSponsorship ?? null,
         limit: 50,
       },
+      // Persist live per-source progress so the client can poll it (and so a run
+      // that outlives the request stays observable / resumable).
+      onItem: async (update) => {
+        await prisma.searchRun.update({
+          where: { id: input.runId },
+          data: {
+            totalItems: update.total,
+            processedItems: update.processed,
+            failedItems: update.failed,
+            sourceResults: { sources: update.results } as object,
+          },
+        });
+      },
     });
 
     // Assess every job that has no fit assessment yet, then prepare the ones that

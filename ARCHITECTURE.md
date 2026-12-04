@@ -26,19 +26,36 @@ future milestones and is not implemented in M0.
 | Theme | `next-themes` (light / dark / system) |
 | Toasts | Sonner |
 | AI | `@openrouter/sdk` (server-side only) |
+| Persistence | Prisma ORM + PostgreSQL (Neon managed in production, Docker PostgreSQL 16 locally) |
+| Auth | Server-side sessions (hashed opaque tokens in an httpOnly cookie), scrypt password hashing |
+| Object storage | `@vercel/blob` in production, filesystem in development (CV uploads, document exports) |
+| Background jobs | Persisted job runs (`SearchRun` + `SearchRunItem`) driven by a fire-and-forget runner |
+| Audit | Append-only `AuditEvent` log |
 | Testing | Vitest + React Testing Library, Playwright |
 | Deployment | Vercel |
 | Package manager | npm |
 
-There is **no database and no authentication** in the current code. AI endpoints
-are disabled by default.
+Persistence is **Prisma + PostgreSQL**: Neon managed in production (pooled
+`DATABASE_URL` for the app, direct `DIRECT_URL` for migrations) and Docker
+Compose PostgreSQL 16 locally. Migrations run via Prisma Migrate (`migrate dev`
+locally, `migrate deploy` in the build) with `prisma generate` in the build.
+
+Authentication is **session-based** (server-side `Session` rows; a hashed opaque
+token in an httpOnly cookie) and every user-owned row is scoped by
+`workspaceId`. The job-search core is implemented: discovery and source
+connectors, the deterministic matching engine, applications and generated
+documents, persisted background runs, and an append-only audit log. See the
+sections below. AI features stay disabled until a provider is configured.
 
 ## Folder layout
 
 ```
 src/
   app/              routing and composition (Server Components by default)
-    api/            route handlers (AI chat, classify, status, example)
+    api/            route handlers (auth, cv, jobs, applications, search, agent-runs,
+                    settings, reports)
+    <pages>/        dashboard, discover, matches, pipeline, applications, cv,
+                    job-sources, settings, reports, workflow, playground
     layout.tsx      root layout (Inter font, next-themes, toast provider)
     globals.css     design tokens + base styles
     error.tsx       error boundary
@@ -48,21 +65,39 @@ src/
     layout/         AppShell, Sidebar, Header, PageHeader, Section
     forms/          RHF + Zod field components
     feedback/       toast, empty state, error state
-  features/         dashboard, settings, ai-playground, structured (classify)
+    data-display/   (reserved)
+    common/         (reserved)
+    auth/           SessionProvider (client session context)
+  features/         dashboard, settings, ai-playground, structured,
+                    cv-management, job-discovery, job-intelligence,
+                    applications, reports, layout.ts
   hooks/            reusable client hooks
   lib/
-    utils/          cn() class-merging helper
-    validation/     Zod parsing helpers
+    db/             Prisma client + workspace-scoped repositories
+    matching/       deterministic matching engine + mappers + shared Master CV loader
+    ai/             ai-execute.ts (structured AI execution) + rate-limit/
+    openrouter/     shared AI service layer (client, config, models, errors, service)
+    model-router/   model selection/resolution for a task
+    agent/          agent runtime (queue, attempts, recovery)
+    search/         discovery connectors + run helpers
+    auth/           sessions + password hashing
+    workspace/      session-derived workspace resolution
+    security/       secret encryption/decryption
+    storage/        CV upload + document storage drivers
+    api/            route-handler helpers (auth, JSON, error normalization)
     errors/         AppError model, error codes
     env/            validated server-side environment
-    openrouter/     shared AI service layer (client, config, models, errors, service)
-    ai/
-      rate-limit/   rate-limit interface + in-memory implementation
+    validation/     Zod parsing helpers
+    utils/          cn() class-merging helper
+    logger.ts       structured, redacting logger
+  server/           runner.ts (discovery) + matcher.ts (matching) background runners
   config/           centralized application configuration
   types/            shared TypeScript definitions
+scripts/            one-off dev/ops scripts (e.g. bench-match.ts)
 tests/
-  unit/             utility, validation, hook, OpenRouter, rate-limit tests
-  components/       component tests (button, dialog, sidebar)
+  unit/             utility, repository, route, matching, OpenRouter, hook tests
+  integration/      PostgreSQL-backed tests (skipped when no DB is reachable)
+  components/       component tests
   e2e/              Playwright E2E tests
 ```
 
@@ -71,13 +106,79 @@ tests/
 1. `app/` handles routing and composition only — no business logic.
 2. `components/ui/` is generic; it must never contain application-specific logic.
 3. `lib/openrouter/` is the **only** module allowed to import `@openrouter/sdk`.
-4. `OPENROUTER_API_KEY` must never appear in a file reachable from the client bundle.
+4. `OPENROUTER_API_KEY` must never appear in a file reachable from the client
+   bundle. Server-only modules import `server-only`, so a client import is a
+   build error rather than a silent leak.
 5. Server components by default; client components only for interactivity.
 6. Every AI request is model-validated and rate limited. (The initial access
    policy is `OPENROUTER_ALLOWED_MODELS` when configured; otherwise the provider
    catalog is the source of truth for what is selectable — see Part 2.)
-7. There is no database, authentication, payments, CMS, state management, or
-   analytics in the current build. These are planned extensions (Part 2).
+7. Data access goes through the workspace-scoped repositories in
+   `lib/db/repositories`. Every user-owned table is scoped by `workspaceId`; the
+   workspace is derived from the session, never from a request parameter.
+8. Long-running work (discovery, matching, AI generation) runs as a persisted,
+   chunked, resumable background run (`SearchRun` + `SearchRunItem`). The request
+   enqueues the run and returns; no LLM call runs in a page render path.
+9. Domain prompts and schemas live in `features/**`; shared infrastructure lives
+   in `lib/**`.
+
+## Persistence, workspaces and data model
+
+PostgreSQL via Prisma. The schema (`prisma/schema.prisma`) models the full
+job-search domain and is only ever migrated additively:
+
+- **Identity & tenancy**: `User`, `Workspace`, `Membership` (role),
+  `Session` (hashed opaque token, revocable). Every user-owned row carries a
+  `workspaceId`, and the workspace is resolved from the session.
+- **Profile / Master CV**: `MasterCv` + `MasterCvRevision` (append-only,
+  versioned), `CvVersion`, `CandidateProfile`, `Upload`, `CvStatus`.
+- **Sources & discovery**: `IntegrationConnection`, `JobSource`,
+  `JobListing` (canonical job), `SearchRun` + `SearchRunItem`, `JobSearchProfile`.
+- **Matching**: `MatchAnalysis` (unique per `workspaceId + jobId`, stores the
+  score, band, breakdown and matched/missing/concern/reason lists).
+- **Applications**: `Application`, `ApplicationEvent`, `ApplicationDocument`
+  (versioned), `FollowUp`, `WorkspaceSettings`.
+- **AI execution & cost**: `ProviderAccount`, `ProviderModel`,
+  `Agent` + `AgentRun` + `AgentExecution` + `ExecutionAttempt`,
+  `UsageRecord` (cost as `NUMERIC` with an actual/estimated/unknown basis),
+  and the per-task model configs (`PlatformTaskModelConfig`,
+  `WorkspaceTaskModelConfig`, `AgentTaskModelConfig`).
+- **Audit**: `AuditEvent` (append-only).
+
+## Background jobs
+
+Long-running work uses the persisted-run pattern rather than an in-process
+worker. A route creates a `SearchRun` (`QUEUED`) and starts a runner with a
+fire-and-forget call; the runner moves the run through `RUNNING` →
+`SUCCEEDED`/`FAILED` and records per-step counts. The client polls
+`GET /api/search/runs/[id]` for progress. Two runners exist today:
+
+- `src/server/runner.ts` — `executeDiscoveryRun`: fetch → ingest → assess →
+  prepare.
+- `src/server/matcher.ts` — `executeMatchRun`: load the Master CV → score →
+  batched persist.
+
+This is intentionally driver-agnostic so it can be moved to a queue worker
+without changing the domain code.
+
+## Matching
+
+`lib/matching/engine.ts` is a pure, deterministic, weighted scoring engine
+(skills, experience, education, research, seniority, location, employment,
+salary) that returns an inspectable breakdown. `POST /api/jobs/match` loads the
+active Master CV through the shared `loadMatchProfile` loader (a missing CV is a
+clear 400, never an empty-profile match), queries only the jobs being matched,
+records a `SearchRun` and hands scoring + batched writes to `executeMatchRun`.
+An optional AI semantic pass can add a small, clamped delta
+(`lib/matching/engine.ts` `applySemanticDelta`) while the deterministic score
+stays authoritative and reproducible.
+
+## Applications and documents
+
+`features/applications/prepare-application.ts` generates a tailored CV and cover
+letter **grounded in the Master CV** and writes them, with the application, in
+one transaction (an application is only `READY_TO_APPLY` when both documents
+exist). Nothing is submitted automatically.
 
 ## Server/client boundaries
 
@@ -148,12 +249,15 @@ All errors are normalized to `AppError` with:
 
 ## Version
 
+Version `0.1.0`. See `CHANGELOG.md` for history.
+
 ---
 
-## Part 2 — Planned LGA direction (NOT implemented in M0)
+## Part 2 — Planned LGA direction (not yet built)
 
-The following is the intended direction for LGA. It is documentation only at this
-stage; none of it exists in the current codebase.
+The following is the intended direction that is **not** yet built. Pieces that
+have shipped are documented in Part 1; what remains here is genuinely
+outstanding.
 
 ### Backend-first principle
 
@@ -164,54 +268,46 @@ analysis, explanations, CV/cover-letter tailoring, application questions,
 employer research, and adaptive browser interaction. Deterministic filtering
 runs before AI reasoning to avoid unnecessary calls.
 
-### Model routing (replaces reliance on a hardcoded model list)
+### Model routing
 
-A reusable model router will provide, per task:
-- Dynamic model discovery from the provider catalog (`client.models.list/get`).
-- Manual selection per task, plus platform defaults and agent-level overrides.
-- Precedence: **runtime override > agent override > platform default**.
-- Explicit, opt-in fallback policies; explicit selections are never silently
-  replaced. A selected model failing the access policy produces a clear error
-  unless a configured fallback permits another model.
-- Capability validation only where reliable metadata is available.
-- Actual model, token usage, and cost logging with three cost states: actual
-  (provider-reported), estimated (catalog pricing × usage), and unknown.
-- Persistent per-task configuration in the database (see data model).
+Selection is implemented in `lib/model-router/resolve.ts` with precedence
+**runtime override > agent override > workspace > platform default**. Persistent
+per-task configuration exists (`PlatformTaskModelConfig`,
+`WorkspaceTaskModelConfig`, `AgentTaskModelConfig`), usage and cost are recorded
+per `ExecutionAttempt`/`UsageRecord` (actual / estimated / unknown basis), and
+there are no hardcoded fallback models — a missing selection is a clear error.
 
 Access control stays separate from selection: `OPENROUTER_ALLOWED_MODELS` is the
-initial **operator allowlist**; if unset, catalog models are selectable subject
-to other provider restrictions. The policy interface will be extensible for
-future administrative configuration. There are no hardcoded fallback models.
+**operator allowlist**; if unset, catalog models are selectable subject to other
+provider restrictions.
 
-### Data model (planned)
+Still planned for the router:
+- Dynamic model discovery from the provider catalog (`client.models.list/get`).
+- Capability validation where reliable metadata is available.
+- Extensible administrative policy configuration.
 
-- `User`, `Workspace`, `Membership` (role) — all user-owned data scoped by
-  `workspaceId`. A seeded local dev user/workspace is a bootstrap, **not**
-  authentication or authorization.
-- `Agent` — reusable agent configuration (instructions, status).
-- `PlatformTaskModelConfig` — one platform default per task.
-- `AgentTaskModelConfig` — optional per-agent, per-task override.
-- `RuntimeTaskOverride` — per-execution override supplied at run time, not stored
-  as permanent configuration.
-- `AgentExecution` (and per-attempt records) — status, requested model, actual
-  model, token counts, `NUMERIC` cost with an actual/estimated/unknown basis,
-  fallback flags, and enough detail to reconstruct every attempt (including
-  fallbacks). Cost is stored with `NUMERIC`/Prisma `Decimal` to avoid
-  floating-point accumulation; provider pricing is preserved as strings.
-- Job-related tables (canonical `JobListing`, sources, matching, documents,
-  applications) belong to the job-connector milestone and are **not** created now.
+### Data model
 
-Persistence uses Prisma with PostgreSQL: Neon managed in production (pooled
-`DATABASE_URL` for the app, direct `DIRECT_URL` for migrations), Docker Compose
-with PostgreSQL 16 locally. Migrations via Prisma Migrate (`migrate dev` local,
-`migrate deploy` in build/prod) with `prisma generate` in the build.
+The data model is implemented (see Part 1 → "Persistence, workspaces and data
+model"), including `User`, `Workspace`, `Membership`, `Agent`, the per-task model
+configs, `AgentExecution` + `ExecutionAttempt`, and the full job domain.
+
+Still planned:
+- `RuntimeTaskOverride` — a per-execution override supplied at run time and not
+  stored as permanent configuration.
+- Versioned scoring configuration for match assessments (`scoringConfigVersion`
+  on `MatchAnalysis`; weights are stored per row but not versioned today).
+- A `JobSourceRef` join table so one canonical job can link every source it was
+  seen on (today a job carries a single `sourceId`).
 
 ### Agent architecture (conceptual, phased)
 
-Agent Manager, Agent Runtime, Model Router, Instruction Manager, Tool Registry,
-Tool Executor, Workflow Engine, Context Builder, Memory Manager, Permission
-Manager, and Execution History are the intended components. Only what the current
-stage needs will be built: a small, well-defined runtime wired to the existing
-OpenRouter service. No heavyweight agent framework (LangGraph, Pydantic AI, etc.)
-is intended; the existing shared service plus a thin router is preferred.
-This template baseline is version `0.1.0`. See `CHANGELOG.md` for history.
+A thin agent runtime exists today (`lib/agent/runtime.ts`: queue, attempts,
+cancellation, recovery) wired to the shared OpenRouter service, together with
+execution history (`AgentRun`, `AgentExecution`, `ExecutionAttempt`). The broader
+component set — Instruction Manager, Tool Registry, Tool Executor, Workflow
+Engine, Context Builder, Memory Manager, Permission Manager — is still planned,
+built only as the current stage needs it. No heavyweight agent framework
+(LangGraph, Pydantic AI, etc.) is intended; the existing shared service plus a
+thin router is preferred.
+This baseline is version `0.1.0`. See `CHANGELOG.md` for history.

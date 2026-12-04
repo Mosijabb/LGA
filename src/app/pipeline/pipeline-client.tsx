@@ -14,7 +14,14 @@ import { toast } from "@/lib/feedback/toast";
 import { cn } from "@/lib/utils";
 
 import { APPLICATION_STATUSES, statusLabel } from "@/app/applications/status";
-import { ApplicationSidePanel } from "@/features/applications/ApplicationSidePanel";
+import dynamic from "next/dynamic";
+
+// The side panel is only rendered once a row is selected, so it is code-split
+// out of the route's first-load bundle.
+const ApplicationSidePanel = dynamic(
+  () => import("@/features/applications/ApplicationSidePanel").then((m) => m.ApplicationSidePanel),
+  { ssr: false, loading: () => null }
+);
 import {
   DEFAULT_FILTERS,
   PIPELINE_STAGES,

@@ -5,7 +5,9 @@
 // can be unit-tested) because this module imports the server-only execution
 // service. It is imported exclusively by server-side code (route handlers and
 // the assessment feature).
-import { runStructured, type AiOutcome } from "@/lib/ai/execute";
+import "server-only";
+
+import { runStructured, type AiOutcome } from "@/lib/ai/ai-execute";
 import { bandForScore } from "@/lib/matching/engine";
 import { logger } from "@/lib/logger";
 import {
