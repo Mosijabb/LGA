@@ -158,9 +158,13 @@ export const STORAGE_NOT_CONFIGURED_MESSAGE =
 
 export function getDocumentStorage(): DocumentStorage {
   const env = getAppEnv();
-  const requested = env.LGA_STORAGE_DRIVER ?? (env.BLOB_READ_WRITE_TOKEN ? "blob" : undefined);
   // Vercel is always treated as production: its local filesystem is ephemeral.
   const onVercel = Boolean(process.env.VERCEL);
+  // On Vercel, a configured Blob token always wins over a leftover `fs` setting.
+  const requested =
+    onVercel && env.BLOB_READ_WRITE_TOKEN
+      ? "blob"
+      : (env.LGA_STORAGE_DRIVER ?? (env.BLOB_READ_WRITE_TOKEN ? "blob" : undefined));
 
   if (requested === "blob") {
     if (!env.BLOB_READ_WRITE_TOKEN) {

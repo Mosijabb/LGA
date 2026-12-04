@@ -49,6 +49,8 @@ const appEnvSchema = z.object({
   LGA_STORAGE_DRIVER: z.enum(["blob", "fs"]).optional(),
   /// Vercel Blob read/write token (server-only). Required for the `blob` driver.
   BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),
+  /// Same token under the `LGA_` prefix, as Vercel names it when the store was connected with that prefix.
+  LGA_READ_WRITE_TOKEN: z.string().min(1).optional(),
   /// Maximum accepted CV upload size in bytes (default 10 MB).
   LGA_CV_MAX_UPLOAD_BYTES: z.coerce
     .number()
@@ -67,7 +69,11 @@ const parseAppEnv = (input: NodeJS.ProcessEnv): AppEnv => {
     LGA_UPLOAD_ROOT: input.LGA_UPLOAD_ROOT?.trim(),
     LGA_DATA_DIR: input.LGA_DATA_DIR?.trim(),
     LGA_STORAGE_DRIVER: input.LGA_STORAGE_DRIVER?.trim() || undefined,
-    BLOB_READ_WRITE_TOKEN: input.BLOB_READ_WRITE_TOKEN?.trim() || undefined,
+    // Vercel's Blob integration can name the token `<PREFIX>_READ_WRITE_TOKEN`;
+    // accept the `LGA_` prefixed name as a fallback.
+    BLOB_READ_WRITE_TOKEN:
+      input.BLOB_READ_WRITE_TOKEN?.trim() || input.LGA_READ_WRITE_TOKEN?.trim() || undefined,
+    LGA_READ_WRITE_TOKEN: input.LGA_READ_WRITE_TOKEN?.trim() || undefined,
     LGA_CV_MAX_UPLOAD_BYTES: input.LGA_CV_MAX_UPLOAD_BYTES?.trim() || undefined,
     LGA_ADMIN_EMAIL: input.LGA_ADMIN_EMAIL?.trim(),
     LGA_ADMIN_PASSWORD: input.LGA_ADMIN_PASSWORD?.trim(),
