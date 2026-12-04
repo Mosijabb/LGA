@@ -11,8 +11,7 @@ import { Spinner } from "@/components/ui/spinner";
  * Replaces the AppTemplate landing page. The root route is an auth guard:
  *  - while the session is resolving, a neutral loading shell is shown
  *    (no landing page, demo content, or branding);
- *  - logged-out visitors are sent to `/login` (LGA login/signup);
- *  - authenticated visitors are sent to `/dashboard` (the LGA dashboard).
+ *  - every visitor is sent to `/dashboard` (login/signup is removed for now).
  *
  * Redirects run in an effect after hydration so the session cookie
  * (httpOnly) can be resolved via `/api/auth/me` without a build-time
@@ -20,14 +19,14 @@ import { Spinner } from "@/components/ui/spinner";
  */
 export default function Home() {
   const router = useRouter();
-  const { context, loading } = useSession();
+  const { loading } = useSession();
 
-  // Wait for the session to resolve before navigating; avoids flashing
-  // the wrong destination and keeps server-rendered output stable.
+  // Wait for the session check to finish before navigating; keeps the
+  // server-rendered output stable.
   useEffect(() => {
     if (loading) return;
-    void (context ? router.replace("/dashboard") : router.replace("/login"));
-  }, [router, context, loading]);
+    void router.replace("/dashboard");
+  }, [router, loading]);
 
   if (loading) {
     return (
