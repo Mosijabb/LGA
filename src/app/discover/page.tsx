@@ -18,7 +18,7 @@ async function getDiscoverData(): Promise<{ jobs: DiscoverJobView[]; total: numb
     prisma.jobListing.findMany({
       where: { workspaceId },
       orderBy: { firstSeenAt: "desc" },
-      take: 20,
+      take: 100,
       include: {
         matches: { orderBy: { computedAt: "desc" }, take: 1, select: { score: true, band: true } },
         source: { select: { id: true, kind: true, name: true } },

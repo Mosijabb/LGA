@@ -28,6 +28,14 @@ export async function executeDiscoveryRun(input: {
   runId: string;
   profileId?: string | null;
   sourceIds?: string[];
+  /** Ad-hoc search terms for this run only; override the profile when present. */
+  adHoc?: {
+    query: string | null;
+    keywords: string[];
+    locations: string[];
+    remote: "REMOTE" | "HYBRID" | "ON_SITE" | "ANY" | null;
+    employmentTypes: string[];
+  } | null;
 }) {
   await prisma.searchRun.update({ where: { id: input.runId }, data: { status: "RUNNING", startedAt: new Date() } });
 
@@ -80,13 +88,13 @@ export async function executeDiscoveryRun(input: {
         requestLimit: s.requestLimit,
       })),
       query: {
-        query: profile?.query ?? null,
-        keywords: profile?.keywords ?? [],
+        query: input.adHoc?.query ?? profile?.query ?? null,
+        keywords: input.adHoc?.keywords?.length ? input.adHoc.keywords : (profile?.keywords ?? []),
         companies: profile?.companies ?? [],
-        locations: profile?.locations ?? [],
+        locations: input.adHoc?.locations?.length ? input.adHoc.locations : (profile?.locations ?? []),
         countries: profile?.countries ?? [],
-        remote: (profile?.remote ?? "ANY") as "REMOTE" | "HYBRID" | "ON_SITE" | "ANY",
-        employmentTypes: (profile?.employmentTypes ?? []) as string[],
+        remote: (input.adHoc?.remote ?? profile?.remote ?? "ANY") as "REMOTE" | "HYBRID" | "ON_SITE" | "ANY",
+        employmentTypes: (input.adHoc?.employmentTypes?.length ? input.adHoc.employmentTypes : (profile?.employmentTypes ?? [])) as string[],
         seniority: profile?.seniority ?? null,
         minSalary: profile?.minSalary ? Number(profile.minSalary) : null,
         maxSalary: profile?.maxSalary ? Number(profile.maxSalary) : null,

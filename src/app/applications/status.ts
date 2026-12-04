@@ -23,5 +23,12 @@ export const APPLICATION_STATUSES = [
 ] as const;
 
 export function statusLabel(status: string): string {
-  return APPLICATION_STATUSES.find((s) => s.id === status)?.label ?? status;
+  const known = APPLICATION_STATUSES.find((s) => s.id === status);
+  if (known) return known.label;
+  // Legacy or unexpected values: render a readable label instead of the raw id.
+  return status
+    .toLowerCase()
+    .split("_")
+    .map((w) => (w ? w[0]!.toUpperCase() + w.slice(1) : w))
+    .join(" ");
 }

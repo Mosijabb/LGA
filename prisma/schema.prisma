@@ -98,9 +98,19 @@ enum JobListingStatus {
 }
 
 /// Application stage in the applicant tracking pipeline (full lifecycle).
+///
+/// Funnel order: DISCOVERED -> AWAITING_ASSESSMENT -> ASSESSED -> SHORTLISTED ->
+/// PREPARING_APPLICATION -> AWAITING_APPROVAL -> READY_TO_APPLY -> APPLIED ->
+/// INTERVIEW -> OFFER. REJECTED / WITHDRAWN / ARCHIVED are terminal.
+/// INTERESTED, PREPARING and ASSESSMENT are legacy stages retained so existing
+/// rows keep their value.
 enum ApplicationStatus {
   DISCOVERED
+  AWAITING_ASSESSMENT
   ASSESSED
+  SHORTLISTED
+  PREPARING_APPLICATION
+  AWAITING_APPROVAL
   INTERESTED
   PREPARING
   READY_TO_APPLY
@@ -450,6 +460,8 @@ model JobListing {
   @@unique([sourceId, externalId])
   @@index([workspaceId, status])
   @@index([workspaceId, contentHash])
+  // Supports the Discover list (newest first within a workspace).
+  @@index([workspaceId, firstSeenAt])
 }
 
 // ---------------------------------------------------------------------------

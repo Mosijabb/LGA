@@ -56,7 +56,8 @@ export interface DiscoverClientProps {
 
 export function DiscoverClient({ initialJobs, initialTotal, minFitScore }: DiscoverClientProps) {
   const [jobs, setJobs] = useState<DiscoverJobView[]>(initialJobs);
-  const [total] = useState(initialTotal);
+  const [total, setTotal] = useState(initialTotal);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<RunProgress | null>(null);
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
@@ -64,6 +65,9 @@ export function DiscoverClient({ initialJobs, initialTotal, minFitScore }: Disco
   const [query, setQuery] = useState("");
   const [assessment, setAssessment] = useState<"ALL" | "ASSESSED" | "UNASSESSED" | "ABOVE">("ALL");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Search terms for the next discovery run (ad-hoc; not a saved profile).
+  const [searchTerm, setSearchTerm] = useState("");
+  const [locationTerm, setLocationTerm] = useState("");
 
   // Filter the loaded page in place. Pure client-side filtering keeps the list fast.
   const visible = useMemo(() => {
@@ -87,10 +91,22 @@ export function DiscoverClient({ initialJobs, initialTotal, minFitScore }: Disco
     setProgress(null);
     setSummary(null);
     try {
+      const keywords = searchTerm
+        .split(",")
+        .map((k) => k.trim())
+        .filter(Boolean);
+      const locations = locationTerm
+        .split(",")
+        .map((l) => l.trim())
+        .filter(Boolean);
       const res = await fetch("/api/search/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
+        body: JSON.stringify({
+          query: searchTerm.trim() || undefined,
+          keywords: keywords.length ? keywords : undefined,
+          locations: locations.length ? locations : undefined,
+        }),
       });
       const body = await res.json().catch(() => null);
       if (!res.ok) throw new Error(body?.error?.message ?? "Failed to start discovery.");
@@ -129,10 +145,31 @@ export function DiscoverClient({ initialJobs, initialTotal, minFitScore }: Disco
   }
 
   async function refresh() {
-    const res = await fetch("/api/jobs?limit=20", { headers: { "Content-Type": "application/json" } });
+    const res = await fetch("/api/jobs?limit=100", { headers: { "Content-Type": "application/json" } });
     const body = await res.json().catch(() => null);
     if (!res.ok || !body?.data?.jobs) return;
     setJobs(body.data.jobs.map(toView));
+    if (typeof body.data.total === "number") setTotal(body.data.total);
+  }
+
+  /** Append the next page of discovered jobs (the list is capped at 100 per page). */
+  async function loadMore() {
+    setLoadingMore(true);
+    try {
+      const res = await fetch(`/api/jobs?limit=100&offset=${jobs.length}`, {
+        headers: { "Content-Type": "application/json" },
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !body?.data?.jobs) return;
+      const next = (body.data.jobs as Record<string, unknown>[]).map(toView);
+      setJobs((prev) => {
+        const seen = new Set(prev.map((j) => j.id));
+        return [...prev, ...next.filter((j) => !seen.has(j.id))];
+      });
+      if (typeof body.data.total === "number") setTotal(body.data.total);
+    } finally {
+      setLoadingMore(false);
+    }
   }
 
   async function handleAssess(job: DiscoverJobView) {
@@ -161,18 +198,49 @@ export function DiscoverClient({ initialJobs, initialTotal, minFitScore }: Disco
 
       <Section
         title="Discovery"
-        description={`${total} job${total === 1 ? "" : "s"} discovered in this workspace.`}
-        actions={
-          <div className="flex items-center gap-2">
-            <Button onClick={startDiscovery} loading={running} loadingText="Searching…">
-              <Search className="size-4 mr-2" aria-hidden /> Start discovery
-            </Button>
-            <Button variant="outline" onClick={refresh} disabled={running}>
-              <RefreshCw className="size-4 mr-2" aria-hidden /> Refresh
-            </Button>
-          </div>
-        }
+        description={`${total} job${total === 1 ? "" : "s"} discovered in this workspace. Enter search terms, then start discovery.`}
       >
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-[16rem] flex-1 space-y-2">
+            <label htmlFor="discover-keywords" className="text-sm font-medium text-foreground">
+              Keywords
+            </label>
+            <Input
+              id="discover-keywords"
+              placeholder="e.g. python, data engineer, research"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !running) void startDiscovery();
+              }}
+              className="h-9"
+            />
+          </div>
+          <div className="min-w-[12rem] space-y-2">
+            <label htmlFor="discover-locations" className="text-sm font-medium text-foreground">
+              Location
+            </label>
+            <Input
+              id="discover-locations"
+              placeholder="e.g. Remote, Stockholm"
+              value={locationTerm}
+              onChange={(e) => setLocationTerm(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !running) void startDiscovery();
+              }}
+              className="h-9"
+            />
+          </div>
+          <Button onClick={startDiscovery} loading={running} loadingText="Searching…">
+            <Search className="size-4 mr-2" aria-hidden /> Start discovery
+          </Button>
+          <Button variant="outline" onClick={refresh} disabled={running}>
+            <RefreshCw className="size-4 mr-2" aria-hidden /> Refresh
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Comma-separate multiple values. Terms apply to this run only; your saved sources run in parallel.
+        </p>
         {progress && progress.total > 0 ? (
           <div className="flex items-center gap-4 py-2">
             <div className="flex-1">
@@ -224,7 +292,7 @@ export function DiscoverClient({ initialJobs, initialTotal, minFitScore }: Disco
                 <option value="UNASSESSED">Not assessed</option>
               </select>
               <span className="ml-auto text-xs tabular-nums text-muted-foreground">
-                {visible.length} of {jobs.length} shown
+                {visible.length} shown{jobs.length < total ? ` · ${total} total` : ""}
               </span>
             </div>
           <div className={cn("grid gap-4", selected && "lg:grid-cols-[minmax(0,1fr)_22rem]")}>
@@ -318,6 +386,14 @@ export function DiscoverClient({ initialJobs, initialTotal, minFitScore }: Disco
                 </tbody>
               </table>
             </div>
+
+            {jobs.length < total ? (
+              <div className="flex justify-center py-3">
+                <Button variant="outline" onClick={loadMore} loading={loadingMore} loadingText="Loading…">
+                  Load more jobs
+                </Button>
+              </div>
+            ) : null}
 
             {selected ? (
               <div className="lg:sticky lg:top-16 lg:self-start">

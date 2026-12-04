@@ -8,7 +8,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/db/prisma";
-import { resolveSession, type SessionContext } from "@/lib/auth/session";
+import { resolveSession, tokenFromCookieHeader, type SessionContext } from "@/lib/auth/session";
 import { appErrors } from "@/lib/errors/app-error";
 import type { MembershipRole } from "@prisma/client";
 
@@ -94,7 +94,7 @@ async function resolveSharedWorkspace(): Promise<WorkspaceContext> {
 
 /** Resolve the session + its role/workspace name, or throw unauthenticated. */
 export async function getWorkspaceContext(request: Request): Promise<WorkspaceContext> {
-  const token = (await import("@/lib/auth/session")).tokenFromCookieHeader(request.headers.get("cookie"));
+  const token = tokenFromCookieHeader(request.headers.get("cookie"));
   const session = await resolveSession(token);
   if (!session || !session.workspaceId) {
     if (sharedWorkspaceEnabled()) {

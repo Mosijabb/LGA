@@ -16,6 +16,10 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
+      // `server-only` throws outside a React Server Component bundle. Tests are
+      // not that bundle, so alias it to a no-op stub to allow importing (and
+      // unit-testing) server modules directly.
+      "server-only": fileURLToPath(new URL("./tests/mocks/server-only.ts", import.meta.url)),
     },
   },
   test: {

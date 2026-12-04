@@ -10,6 +10,11 @@ vi.mock("@/lib/db/repositories/job-listing", () => ({
 vi.mock("@/lib/db/repositories/match-analysis", () => ({
   upsertMatchAnalysis: vi.fn(),
 }));
+// The route must load the workspace's Master CV before scoring. Mock the
+// repository so the test does not touch a database.
+vi.mock("@/lib/db/repositories/profile", () => ({
+  getMasterCvContent: vi.fn(),
+}));
 vi.mock("@/lib/api/handlers", () => ({
   route: (handler: RouteHandler) => handler,
   ok: (data: unknown, init?: { status?: number }) => ({
@@ -28,9 +33,37 @@ type RouteHandler = (ctx: { request: Request; workspace: { workspaceId: string }
 import { POST } from "@/app/api/jobs/match/route";
 import { listJobListings } from "@/lib/db/repositories/job-listing";
 import { upsertMatchAnalysis } from "@/lib/db/repositories/match-analysis";
+import { getMasterCvContent } from "@/lib/db/repositories/profile";
 
 const mockListJobListings = vi.mocked(listJobListings);
 const mockUpsertMatchAnalysis = vi.mocked(upsertMatchAnalysis);
+const mockGetMasterCvContent = vi.mocked(getMasterCvContent);
+
+/** A minimal Master CV row + content the matcher can derive a profile from. */
+const masterCvFixture = {
+  masterCv: {
+    id: "cv_1",
+    workspaceId: "ws_123",
+    contentJson: { skills: ["typescript"], employment: [], education: [] },
+    preferencesJson: {},
+  },
+  content: { skills: ["typescript"], employment: [], education: [] },
+} as unknown as Awaited<ReturnType<typeof getMasterCvContent>> extends { ok: true; data: infer D } ? D : never;
+
+const listingFixture = {
+  id: "job_1",
+  workspaceId: "ws_123",
+  title: "Engineer",
+  company: "Acme",
+  sourceUrl: "https://example.com/jobs/1",
+  rawPayload: { description: "", requirements: [], skills: [] },
+  location: null,
+  isRemote: null,
+  employmentType: null,
+  currency: null,
+  salaryMin: null,
+  salaryMax: null,
+};
 
 function makeRequest(body: unknown) {
   return new Request("http://localhost/api/jobs/match", {
@@ -47,36 +80,16 @@ function callHandler(handler: RouteHandler, request: Request, workspace = { work
 describe("POST /api/jobs/match", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mockGetMasterCvContent.mockResolvedValue({ ok: true, data: masterCvFixture } as never);
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("matches jobs against an empty profile", async () => {
+  it("matches jobs against the workspace Master CV", async () => {
     mockListJobListings.mockResolvedValue({
       ok: true,
-      data: {
-        listings: [
-          {
-            id: "job_1",
-            workspaceId: "ws_123",
-            title: "Engineer",
-            company: "Acme",
-            sourceUrl: "https://example.com/jobs/1",
-            rawPayload: { description: "", requirements: [], skills: [] },
-            location: null,
-            isRemote: null,
-            employmentType: null,
-            currency: null,
-            salaryMin: null,
-            salaryMax: null,
-          },
-        ],
-        total: 1,
-      },
-    });
-    mockUpsertMatchAnalysis.mockResolvedValue({
-      ok: true,
-      data: { id: "ma_1" },
-    });
+      data: { listings: [listingFixture], total: 1 },
+    } as never);
+    mockUpsertMatchAnalysis.mockResolvedValue({ ok: true, data: { id: "ma_1" } } as never);
 
     const req = makeRequest({});
     const res = await callHandler(POST, req);
@@ -102,30 +115,22 @@ describe("POST /api/jobs/match", () => {
     });
   });
 
+  it("returns 400 when there is no Master CV", async () => {
+    mockGetMasterCvContent.mockResolvedValue({ ok: true, data: null } as never);
+
+    const req = makeRequest({});
+    const res = await callHandler(POST, req);
+
+    expect(res.status).toBe(400);
+    expect(mockListJobListings).not.toHaveBeenCalled();
+  });
+
   it("matches a specific job when jobId is provided", async () => {
     mockListJobListings.mockResolvedValue({
       ok: true,
-      data: {
-        listings: [
-          {
-            id: "job_1",
-            workspaceId: "ws_123",
-            title: "Engineer",
-            company: "Acme",
-            sourceUrl: "https://example.com/jobs/1",
-            rawPayload: { description: "", requirements: [], skills: [] },
-            location: null,
-            isRemote: null,
-            employmentType: null,
-            currency: null,
-            salaryMin: null,
-            salaryMax: null,
-          },
-        ],
-        total: 1,
-      },
-    });
-    mockUpsertMatchAnalysis.mockResolvedValue({ ok: true, data: { id: "ma_1" } });
+      data: { listings: [listingFixture], total: 1 },
+    } as never);
+    mockUpsertMatchAnalysis.mockResolvedValue({ ok: true, data: { id: "ma_1" } } as never);
 
     const req = makeRequest({ jobId: "job_1" });
     const res = await callHandler(POST, req);
@@ -150,7 +155,7 @@ describe("POST /api/jobs/match", () => {
     mockListJobListings.mockResolvedValue({
       ok: false,
       error: { code: "INTERNAL_ERROR", status: 500, message: "db error" },
-    });
+    } as never);
 
     const req = makeRequest({});
     const res = await callHandler(POST, req);
