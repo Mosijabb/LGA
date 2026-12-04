@@ -16,18 +16,28 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/lib/feedback/toast";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Trash2 } from "lucide-react";
+import { Trash2, Zap } from "lucide-react";
 import { readError, type ConnectionView, type ProviderView } from "./settings-types";
+import { SOURCE_PROVIDERS, getCuratedByProvider, type CuratedCompany } from "@/features/job-discovery/curated-companies";
 
 interface SettingsSourcesSectionProps {
   initialConnections: ConnectionView[];
   providers: ProviderView[];
 }
 
+const CATEGORY_LABELS: Record<string, string> = {
+  ats: "Public ATS Boards",
+  aggregator: "Job Aggregators",
+  remote: "Remote-Focused Feeds",
+  government: "Government Portals",
+  regional: "Regional",
+};
+
 export function SettingsSourcesSection({ initialConnections, providers }: SettingsSourcesSectionProps) {
   const [connections, setConnections] = useState<ConnectionView[]>(initialConnections);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [quickSetupLoading, setQuickSetupLoading] = useState(false);
   const [draftProvider, setDraftProvider] = useState<string>(providers.find((p) => p.implemented)?.providerType ?? "");
   const [draftName, setDraftName] = useState("");
   const [draftConfig, setDraftConfig] = useState("");
@@ -35,37 +45,59 @@ export function SettingsSourcesSection({ initialConnections, providers }: Settin
 
   const providerDef = providers.find((p) => p.providerType === draftProvider) ?? null;
 
-  async function addSource() {
-    if (!providerDef) return;
-    const name = draftName.trim();
-    if (!name) {
-      toast.error("Give this job source a name.");
-      return;
-    }
-    const config: Record<string, unknown> = {};
-    if (providerDef.configField) {
-      const value = draftConfig.trim();
-      if (!value) {
-        toast.error(`${providerDef.configField.label} is required.`);
-        return;
-      }
-      config[providerDef.configField.key] = value;
-    }
-    setSaving(true);
+  // Group providers by category
+  const providersByCategory = providers.reduce((acc, p) => {
+    const def = SOURCE_PROVIDERS.find((sp) => sp.providerType === p.providerType);
+    const category = def?.category ?? "aggregator";
+    if (!acc[category]) acc[category] = [];
+    acc[category].push(p);
+    return acc;
+  }, {} as Record<string, ProviderView[]>);
+
+  async function quickSetup() {
+    setQuickSetupLoading(true);
     try {
+      const res = await fetch("/api/settings/quick-setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ testConnections: false }),
+      });
+      if (!res.ok) throw new Error(await readError(res, "Quick setup failed."));
+      const body = await res.json();
+      const results = body.data.results as Array<{ providerType: string; name: string; success: boolean; error?: string }>;
+      const succeeded = results.filter((r) => r.success).length;
+      const failed = results.filter((r) => !r.success).length;
+      // Refresh connections list
+      const refreshRes = await fetch("/api/settings/connections");
+      const refreshBody = await refreshRes.json();
+      if (refreshBody.data?.connections) {
+        setConnections(refreshBody.data.connections);
+      }
+      if (succeeded > 0) toast.success(`Quick setup complete: ${succeeded} source(s) added.${failed > 0 ? ` ${failed} failed.` : ""}`);
+      else toast.error("Quick setup failed. Check provider availability.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Quick setup failed.");
+    } finally {
+      setQuickSetupLoading(false);
+    }
+  }
+
+  async function addCuratedCompany(providerType: "greenhouse" | "lever" | "ashby", company: CuratedCompany) {
+    setBusyId(`curated-${company.name}`);
+    try {
+      const configKey = providerType === "greenhouse" || providerType === "ashby" ? "board" : "company";
       const res = await fetch("/api/settings/connections", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          providerType: providerDef.providerType,
-          name,
-          config,
-          secret: draftSecret.trim() || undefined,
+          providerType,
+          name: company.name,
+          config: { [configKey]: company.boardToken },
           enabled: true,
           requestLimit: 50,
         }),
       });
-      if (!res.ok) throw new Error(await readError(res, "Failed to save the job source."));
+      if (!res.ok) throw new Error(await readError(res, `Failed to add ${company.name}.`));
       const body = await res.json();
       const saved = body.data.connection as ConnectionView & { secretHint?: string | null };
       setConnections((prev) => [
@@ -78,21 +110,18 @@ export function SettingsSourcesSection({ initialConnections, providers }: Settin
           config: (saved.config ?? {}) as Record<string, unknown>,
           enabled: saved.enabled,
           requestLimit: saved.requestLimit,
-          hasSecret: providerDef.requiresCredential ? true : false,
+          hasSecret: false,
           maskedHint: null,
           lastSyncStatus: saved.lastSyncStatus,
           lastError: saved.lastError,
           lastSyncAt: null,
         },
       ]);
-      setDraftName("");
-      setDraftConfig("");
-      setDraftSecret("");
-      toast.success("Job source saved. Test it to confirm it is reachable.");
+      toast.success(`${company.name} added. Test it to confirm it is reachable.`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to save the job source.");
+      toast.error(error instanceof Error ? error.message : `Failed to add ${company.name}.`);
     } finally {
-      setSaving(false);
+      setBusyId(null);
     }
   }
 
@@ -164,6 +193,67 @@ export function SettingsSourcesSection({ initialConnections, providers }: Settin
       toast.error(error instanceof Error ? error.message : "Failed to remove the job source.");
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function addSource() {
+    if (!providerDef) return;
+    const name = draftName.trim();
+    if (!name) {
+      toast.error("Give this job source a name.");
+      return;
+    }
+    const config: Record<string, unknown> = {};
+    if (providerDef.configField) {
+      const value = draftConfig.trim();
+      if (!value) {
+        toast.error(`${providerDef.configField.label} is required.`);
+        return;
+      }
+      config[providerDef.configField.key] = value;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch("/api/settings/connections", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          providerType: providerDef.providerType,
+          name,
+          config,
+          secret: draftSecret.trim() || undefined,
+          enabled: true,
+          requestLimit: 50,
+        }),
+      });
+      if (!res.ok) throw new Error(await readError(res, "Failed to save the job source."));
+      const body = await res.json();
+      const saved = body.data.connection as ConnectionView & { secretHint?: string | null };
+      setConnections((prev) => [
+        ...prev.filter((c) => c.id !== saved.id),
+        {
+          id: saved.id,
+          providerType: saved.providerType,
+          name: saved.name,
+          endpoint: saved.endpoint,
+          config: (saved.config ?? {}) as Record<string, unknown>,
+          enabled: saved.enabled,
+          requestLimit: saved.requestLimit,
+          hasSecret: providerDef.requiresCredential ? true : false,
+          maskedHint: null,
+          lastSyncStatus: saved.lastSyncStatus,
+          lastError: saved.lastError,
+          lastSyncAt: null,
+        },
+      ]);
+      setDraftName("");
+      setDraftConfig("");
+      setDraftSecret("");
+      toast.success("Job source saved. Test it to confirm it is reachable.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to save the job source.");
+    } finally {
+      setSaving(false);
     }
   }
 

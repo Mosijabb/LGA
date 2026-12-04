@@ -657,6 +657,681 @@ function ashbyEmployment(value: string): string | null {
   return mapped[value] ?? detectEmploymentType(value);
 }
 
+/** Himalayas remote jobs API */
+const himalayas: JobConnector = {
+  providerType: "himalayas",
+  name: "Himalayas",
+  requiresCredential: false,
+  async test() {
+    try {
+      const url = "https://himalayas.app/jobs/api?limit=1";
+      await getJson(url);
+      return { ok: true, message: "Himalayas API reachable." };
+    } catch (error) {
+      return { ok: false, message: safeMessage(error) };
+    }
+  },
+  async fetch(config, query) {
+    const url = new URL("https://himalayas.app/jobs/api");
+    url.searchParams.set("limit", String(Math.min(query.limit ?? config.requestLimit ?? 50, 100)));
+    if (query.query) url.searchParams.set("search", query.query);
+    if (config.config?.query) url.searchParams.set("search", String(config.config.query));
+    if (query.remote === "REMOTE") url.searchParams.set("remote", "true");
+
+    try {
+      const data = await getJson(url.toString());
+      const record = asRecord(data);
+      if (!record || !Array.isArray(record.jobs)) {
+        return { jobs: [], status: "error", message: "Himalayas returned unexpected format." };
+      }
+      const jobs = (record.jobs as Array<Record<string, unknown>>)
+        .slice(0, query.limit ?? config.requestLimit ?? 50)
+        .map((item) => himalayasToNormalized(item));
+      return { jobs, status: "ok", requested: jobs.length };
+    } catch (error) {
+      return { jobs: [], status: "error", message: safeMessage(error) };
+    }
+  },
+};
+
+function himalayasToNormalized(item: Record<string, unknown>): NormalizedJob {
+  const id = text(item.id);
+  const title = text(item.title);
+  const company = text(item.companyName) || text(item.company?.name);
+  const location = text(item.location);
+  const url = text(item.url) || `https://himalayas.app/jobs/${id}`;
+  const description = stripHtml(text(item.description));
+  const salaryRaw = text(item.salary) || null;
+  const { min, max, currency, raw } = parseSalary(salaryRaw ?? "");
+  const isRemote = item.isRemote === true || /remote/i.test(`${location} ${description}`);
+  const employmentType = detectEmploymentType(`${text(item.employmentType)} ${text(item.jobType)}`);
+
+  return {
+    externalId: id || null,
+    sourceUrl: url,
+    title,
+    company: company || "Unknown",
+    location,
+    employmentType,
+    salaryRaw: raw || salaryRaw,
+    salaryMin: min,
+    salaryMax: max,
+    currency,
+    isRemote,
+    description,
+    requirements: extractList(description),
+    responsibilities: [],
+    raw: item,
+  };
+}
+
+/** Remotive jobs API */
+const remotive: JobConnector = {
+  providerType: "remotive",
+  name: "Remotive",
+  requiresCredential: false,
+  async test() {
+    try {
+      const url = "https://remotive.com/api/remote-jobs?limit=1";
+      await getJson(url);
+      return { ok: true, message: "Remotive API reachable." };
+    } catch (error) {
+      return { ok: false, message: safeMessage(error) };
+    }
+  },
+  async fetch(config, query) {
+    const url = new URL("https://remotive.com/api/remote-jobs");
+    url.searchParams.set("limit", String(Math.min(query.limit ?? config.requestLimit ?? 50, 100)));
+    if (query.query) url.searchParams.set("search", query.query);
+    if (config.config?.query) url.searchParams.set("search", String(config.config.query));
+
+    try {
+      const data = await getJson(url.toString());
+      const record = asRecord(data);
+      if (!record || !Array.isArray(record.jobs)) {
+        return { jobs: [], status: "error", message: "Remotive returned unexpected format." };
+      }
+      const jobs = (record.jobs as Array<Record<string, unknown>>)
+        .slice(0, query.limit ?? config.requestLimit ?? 50)
+        .map((item) => remotiveToNormalized(item));
+      return { jobs, status: "ok", requested: jobs.length };
+    } catch (error) {
+      return { jobs: [], status: "error", message: safeMessage(error) };
+    }
+  },
+};
+
+function remotiveToNormalized(item: Record<string, unknown>): NormalizedJob {
+  const id = text(item.id);
+  const title = text(item.title);
+  const company = text(item.company_name);
+  const location = text(item.candidate_required_location) || "Remote";
+  const url = text(item.url);
+  const description = stripHtml(text(item.description));
+  const salaryRaw = text(item.salary) || null;
+  const { min, max, currency, raw } = parseSalary(salaryRaw ?? "");
+  const employmentType = detectEmploymentType(text(item.job_type));
+
+  return {
+    externalId: id || null,
+    sourceUrl: url,
+    title,
+    company: company || "Unknown",
+    location,
+    employmentType,
+    salaryRaw: raw || salaryRaw,
+    salaryMin: min,
+    salaryMax: max,
+    currency,
+    isRemote: true,
+    description,
+    requirements: extractList(description),
+    responsibilities: [],
+    raw: item,
+  };
+}
+
+/** RemoteOK jobs API */
+const remoteok: JobConnector = {
+  providerType: "remoteok",
+  name: "RemoteOK",
+  requiresCredential: false,
+  async test() {
+    try {
+      const url = "https://remoteok.com/api";
+      const data = await getJson(url);
+      if (!Array.isArray(data) || data.length === 0) throw new Error("Empty response");
+      return { ok: true, message: "RemoteOK API reachable." };
+    } catch (error) {
+      return { ok: false, message: safeMessage(error) };
+    }
+  },
+  async fetch(config, query) {
+    const url = "https://remoteok.com/api";
+    try {
+      const data = await getJson(url);
+      if (!Array.isArray(data)) {
+        return { jobs: [], status: "error", message: "RemoteOK returned unexpected format." };
+      }
+      const jobsData = data.slice(1) as Array<Record<string, unknown>>;
+      let filtered = jobsData;
+      if (query.query) {
+        const q = query.query.toLowerCase();
+        filtered = filtered.filter((j) =>
+          text(j.position).toLowerCase().includes(q) ||
+          text(j.company).toLowerCase().includes(q) ||
+          text(j.tags).toLowerCase().includes(q)
+        );
+      }
+      if (config.config?.query) {
+        const q = String(config.config.query).toLowerCase();
+        filtered = filtered.filter((j) =>
+          text(j.position).toLowerCase().includes(q) ||
+          text(j.company).toLowerCase().includes(q) ||
+          text(j.tags).toLowerCase().includes(q)
+        );
+      }
+      const limit = query.limit ?? config.requestLimit ?? 50;
+      const jobs = filtered.slice(0, limit).map((item) => remoteokToNormalized(item));
+      return { jobs, status: "ok", requested: jobs.length };
+    } catch (error) {
+      return { jobs: [], status: "error", message: safeMessage(error) };
+    }
+  },
+};
+
+function remoteokToNormalized(item: Record<string, unknown>): NormalizedJob {
+  const id = text(item.id);
+  const title = text(item.position);
+  const company = text(item.company);
+  const location = text(item.location) || "Remote";
+  const url = text(item.url);
+  const description = stripHtml(text(item.description));
+  const salaryRaw = firstNonEmpty(text(item.salary), text(item.salary_min), text(item.salary_max));
+  const { min, max, currency, raw } = parseSalary(salaryRaw ?? "");
+  const isRemote = !/onsite|on-site|office/i.test(`${location} ${description}`);
+
+  return {
+    externalId: id || null,
+    sourceUrl: url,
+    title,
+    company: company || "Unknown",
+    location,
+    employmentType: detectEmploymentType(text(item.contract)),
+    salaryRaw: raw || salaryRaw,
+    salaryMin: min,
+    salaryMax: max,
+    currency,
+    isRemote,
+    description,
+    requirements: extractList(description),
+    responsibilities: [],
+    raw: item,
+  };
+}
+
+/** Jobicy jobs API */
+const jobicy: JobConnector = {
+  providerType: "jobicy",
+  name: "Jobicy",
+  requiresCredential: false,
+  async test() {
+    try {
+      const url = "https://jobicy.com/api/v2/remote-jobs?count=1";
+      await getJson(url);
+      return { ok: true, message: "Jobicy API reachable." };
+    } catch (error) {
+      return { ok: false, message: safeMessage(error) };
+    }
+  },
+  async fetch(config, query) {
+    const url = new URL("https://jobicy.com/api/v2/remote-jobs");
+    url.searchParams.set("count", String(Math.min(query.limit ?? config.requestLimit ?? 50, 100)));
+    if (query.query) url.searchParams.set("search", query.query);
+    if (config.config?.query) url.searchParams.set("search", String(config.config.query));
+    if (query.locations?.[0]) url.searchParams.set("location", query.locations[0]);
+
+    try {
+      const data = await getJson(url.toString());
+      const record = asRecord(data);
+      if (!record || !Array.isArray(record.jobs)) {
+        return { jobs: [], status: "error", message: "Jobicy returned unexpected format." };
+      }
+      const jobs = (record.jobs as Array<Record<string, unknown>>)
+        .slice(0, query.limit ?? config.requestLimit ?? 50)
+        .map((item) => jobicyToNormalized(item));
+      return { jobs, status: "ok", requested: jobs.length };
+    } catch (error) {
+      return { jobs: [], status: "error", message: safeMessage(error) };
+    }
+  },
+};
+
+function jobicyToNormalized(item: Record<string, unknown>): NormalizedJob {
+  const id = text(item.id);
+  const title = text(item.jobTitle);
+  const company = text(item.companyName);
+  const location = text(item.jobGeo) || "Remote";
+  const url = text(item.url);
+  const description = stripHtml(text(item.jobDescription));
+  const salaryRaw = firstNonEmpty(text(item.salary), text(item.annualSalaryMin), text(item.annualSalaryMax));
+  const { min, max, currency, raw } = parseSalary(salaryRaw ?? "");
+  const employmentType = detectEmploymentType(`${text(item.jobType)} ${text(item.jobIndustry)}`);
+
+  return {
+    externalId: id || null,
+    sourceUrl: url,
+    title,
+    company: company || "Unknown",
+    location,
+    employmentType,
+    salaryRaw: raw || salaryRaw,
+    salaryMin: min,
+    salaryMax: max,
+    currency,
+    isRemote: true,
+    description,
+    requirements: extractList(description),
+    responsibilities: [],
+    raw: item,
+  };
+}
+
+/** Arbeitnow jobs API */
+const arbeitnow: JobConnector = {
+  providerType: "arbeitnow",
+  name: "Arbeitnow",
+  requiresCredential: false,
+  async test() {
+    try {
+      const url = "https://www.arbeitnow.com/api/job-board-api?page=1&limit=1";
+      await getJson(url);
+      return { ok: true, message: "Arbeitnow API reachable." };
+    } catch (error) {
+      return { ok: false, message: safeMessage(error) };
+    }
+  },
+  async fetch(config, query) {
+    const url = new URL("https://www.arbeitnow.com/api/job-board-api");
+    url.searchParams.set("limit", String(Math.min(query.limit ?? config.requestLimit ?? 50, 100)));
+    url.searchParams.set("page", "1");
+    if (query.query) url.searchParams.set("search", query.query);
+    if (config.config?.query) url.searchParams.set("search", String(config.config.query));
+
+    try {
+      const data = await getJson(url.toString());
+      const record = asRecord(data);
+      if (!record || !Array.isArray(record.data)) {
+        return { jobs: [], status: "error", message: "Arbeitnow returned unexpected format." };
+      }
+      const jobs = (record.data as Array<Record<string, unknown>>)
+        .slice(0, query.limit ?? config.requestLimit ?? 50)
+        .map((item) => arbeitnowToNormalized(item));
+      return { jobs, status: "ok", requested: jobs.length };
+    } catch (error) {
+      return { jobs: [], status: "error", message: safeMessage(error) };
+    }
+  },
+};
+
+function arbeitnowToNormalized(item: Record<string, unknown>): NormalizedJob {
+  const id = text(item.id) || text(item.slug);
+  const title = text(item.title);
+  const company = text(item.companyName) || text(item.company);
+  const location = text(item.location) || "Remote";
+  const url = text(item.url);
+  const description = stripHtml(text(item.description));
+  const salaryRaw = firstNonEmpty(text(item.salaryMin), text(item.salaryMax), text(item.salary));
+  const { min, max, currency, raw } = parseSalary(salaryRaw ?? "");
+  const isRemote = item.remote === true || /remote/i.test(`${location} ${description}`);
+  const employmentType = detectEmploymentType(text(item.jobType));
+
+  return {
+    externalId: id || null,
+    sourceUrl: url,
+    title,
+    company: company || "Unknown",
+    location,
+    employmentType,
+    salaryRaw: raw || salaryRaw,
+    salaryMin: min,
+    salaryMax: max,
+    currency,
+    isRemote,
+    description,
+    requirements: extractList(description),
+    responsibilities: [],
+    raw: item,
+  };
+}
+
+/** EURES (European Job Mobility Portal) */
+const eures: JobConnector = {
+  providerType: "eures",
+  name: "EURES",
+  requiresCredential: false,
+  async test() {
+    try {
+      const url = "https://ec.europa.eu/eures/eures-apps/searchengine/api/search?resultsPerPage=1";
+      await getJson(url);
+      return { ok: true, message: "EURES API reachable." };
+    } catch (error) {
+      return { ok: false, message: safeMessage(error) };
+    }
+  },
+  async fetch(config, query) {
+    const url = new URL("https://ec.europa.eu/eures/eures-apps/searchengine/api/search");
+    url.searchParams.set("resultsPerPage", String(Math.min(query.limit ?? config.requestLimit ?? 50, 100)));
+    url.searchParams.set("page", "1");
+    if (query.query) url.searchParams.set("keywords", query.query);
+    if (config.config?.query) url.searchParams.set("keywords", String(config.config.query));
+    if (query.countries?.[0]) url.searchParams.set("country", query.countries[0]);
+
+    try {
+      const data = await getJson(url.toString());
+      const record = asRecord(data);
+      if (!record || !Array.isArray(record.jvs)) {
+        return { jobs: [], status: "error", message: "EURES returned unexpected format." };
+      }
+      const jobs = (record.jvs as Array<Record<string, unknown>>)
+        .slice(0, query.limit ?? config.requestLimit ?? 50)
+        .map((item) => euresToNormalized(item));
+      return { jobs, status: "ok", requested: jobs.length };
+    } catch (error) {
+      return { jobs: [], status: "error", message: safeMessage(error) };
+    }
+  },
+};
+
+function euresToNormalized(item: Record<string, unknown>): NormalizedJob {
+  const id = text(item.id) || text(item.jvId);
+  const title = text(item.title);
+  const company = text(item.employer?.name) || text(item.employerName);
+  const location = firstNonEmpty(
+    text(item.location?.city),
+    text(item.location?.region),
+    text(item.location?.country)
+  );
+  const url = text(item.url) || text(item.applicationUrl) || `https://ec.europa.eu/eures/eures-apps/searchengine/page/main?jvId=${id}`;
+  const description = stripHtml(text(item.description));
+  const salaryRaw = firstNonEmpty(
+    text(item.salary?.min),
+    text(item.salary?.max),
+    text(item.salaryText)
+  );
+  const { min, max, currency, raw } = parseSalary(salaryRaw ?? "");
+  const isRemote = item.remote === true || /remote|telework/i.test(`${location} ${description}`);
+  const employmentType = detectEmploymentType(
+    `${text(item.contractType)} ${text(item.workingTimeType)} ${text(item.workSchedule)}`
+  );
+
+  return {
+    externalId: id || null,
+    sourceUrl: url,
+    title,
+    company: company || "Unknown",
+    location,
+    employmentType,
+    salaryRaw: raw || salaryRaw,
+    salaryMin: min,
+    salaryMax: max,
+    currency,
+    isRemote,
+    description,
+    requirements: extractList(description),
+    responsibilities: [],
+    raw: item,
+  };
+}
+
+/** Bundesagentur für Arbeit (Germany) */
+const bundesagentur: JobConnector = {
+  providerType: "bundesagentur",
+  name: "Bundesagentur für Arbeit",
+  requiresCredential: true,
+  async test(config) {
+    try {
+      if (!config.secret) return { ok: false, message: "Client ID (API key) is required." };
+      const url = `https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/app/jobs?page=1&size=1`;
+      const headers = { "X-API-Key": config.secret };
+      await getJson(url, headers);
+      return { ok: true, message: "Bundesagentur API reachable." };
+    } catch (error) {
+      return { ok: false, message: safeMessage(error) };
+    }
+  },
+  async fetch(config, query) {
+    if (!config.secret) return { jobs: [], status: "error", message: "Client ID (API key) is required." };
+    const url = new URL("https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/app/jobs");
+    url.searchParams.set("size", String(Math.min(query.limit ?? config.requestLimit ?? 50, 100)));
+    url.searchParams.set("page", "0");
+    if (query.query) url.searchParams.set("what", query.query);
+    if (config.config?.query) url.searchParams.set("what", String(config.config.query));
+    if (query.locations?.[0]) url.searchParams.set("where", query.locations[0]);
+    if (query.remote === "REMOTE") url.searchParams.set("remote", "true");
+
+    const headers = { "X-API-Key": config.secret };
+
+    try {
+      const data = await getJson(url.toString(), headers);
+      const record = asRecord(data);
+      if (!record || !Array.isArray(record.stellenangebote)) {
+        return { jobs: [], status: "error", message: "Bundesagentur returned unexpected format." };
+      }
+      const jobs = (record.stellenangebote as Array<Record<string, unknown>>)
+        .slice(0, query.limit ?? config.requestLimit ?? 50)
+        .map((item) => bundesagenturToNormalized(item));
+      return { jobs, status: "ok", requested: jobs.length };
+    } catch (error) {
+      return { jobs: [], status: "error", message: safeMessage(error) };
+    }
+  },
+};
+
+function bundesagenturToNormalized(item: Record<string, unknown>): NormalizedJob {
+  const id = text(item.id) || text(item.refnr);
+  const title = text(item.titel);
+  const company = text(item.arbeitgeber);
+  const location = firstNonEmpty(text(item.arbeitsort?.ort), text(item.arbeitsort?.region), text(item.arbeitsort?.land));
+  const url = text(item.externeUrl) || text(item.link) || `https://jobboerse.arbeitsagentur.de/jobsuche/detail/${id}`;
+  const description = stripHtml(text(item.beschreibung));
+  const salaryRaw = firstNonEmpty(text(item.entgelt?.text), text(item.gehalt));
+  const { min, max, currency, raw } = parseSalary(salaryRaw ?? "");
+  const isRemote = item.homeoffice === true || /homeoffice|remote|telearbeit/i.test(`${location} ${description}`);
+  const employmentType = detectEmploymentType(`${text(item.arbeitszeit)} ${text(item.befristung)}`);
+
+  return {
+    externalId: id || null,
+    sourceUrl: url,
+    title,
+    company: company || "Unknown",
+    location,
+    employmentType,
+    salaryRaw: raw || salaryRaw,
+    salaryMin: min,
+    salaryMax: max,
+    currency,
+    isRemote,
+    description,
+    requirements: extractList(description),
+    responsibilities: [],
+    raw: item,
+  };
+}
+
+/** USAJOBS (US Federal) */
+const usajobs: JobConnector = {
+  providerType: "usajobs",
+  name: "USAJOBS",
+  requiresCredential: true,
+  async test(config) {
+    try {
+      if (!config.secret) return { ok: false, message: "API Key is required." };
+      const url = "https://data.usajobs.gov/api/search?ResultsPerPage=1";
+      const headers = { "Authorization-Key": config.secret, "User-Agent": USER_AGENT };
+      await getJson(url, headers);
+      return { ok: true, message: "USAJOBS API reachable." };
+    } catch (error) {
+      return { ok: false, message: safeMessage(error) };
+    }
+  },
+  async fetch(config, query) {
+    if (!config.secret) return { jobs: [], status: "error", message: "API Key is required." };
+    const url = new URL("https://data.usajobs.gov/api/search");
+    url.searchParams.set("ResultsPerPage", String(Math.min(query.limit ?? config.requestLimit ?? 50, 100)));
+    url.searchParams.set("Page", "1");
+    if (query.query) url.searchParams.set("Keyword", query.query);
+    if (config.config?.query) url.searchParams.set("Keyword", String(config.config.query));
+    if (query.locations?.[0]) url.searchParams.set("LocationName", query.locations[0]);
+    if (query.remote === "REMOTE") url.searchParams.set("TeleworkEligible", "true");
+
+    const headers = { "Authorization-Key": config.secret, "User-Agent": USER_AGENT };
+
+    try {
+      const data = await getJson(url.toString(), headers);
+      const record = asRecord(data);
+      if (!record || !Array.isArray(record.SearchResult?.SearchResultItems)) {
+        return { jobs: [], status: "error", message: "USAJOBS returned unexpected format." };
+      }
+      const items = record.SearchResult.SearchResultItems as Array<Record<string, unknown>>;
+      const jobs = items
+        .slice(0, query.limit ?? config.requestLimit ?? 50)
+        .map((wrapper) => {
+          const item = asRecord(wrapper.MatchedObjectDescriptor);
+          return item ? usajobsToNormalized(item) : null;
+        })
+        .filter((job): job is NormalizedJob => job !== null);
+      return { jobs, status: "ok", requested: jobs.length };
+    } catch (error) {
+      return { jobs: [], status: "error", message: safeMessage(error) };
+    }
+  },
+};
+
+function usajobsToNormalized(item: Record<string, unknown>): NormalizedJob {
+  const id = text(item.PositionID) || text(item.PositionUri);
+  const title = text(item.PositionTitle);
+  const company = text(item.OrganizationName);
+  const location = firstNonEmpty(
+    text(item.PositionLocationDisplay),
+    text(item.PositionLocation?.first()?.LocationName)
+  );
+  const url = text(item.PositionURI) || text(item.ApplyURI[0]) || `https://www.usajobs.gov/job/${id}`;
+  const description = stripHtml(text(item.UserArea?.Details?.JobSummary) || text(item.QualificationSummary));
+  const salaryRaw = firstNonEmpty(
+    text(item.PositionRemuneration?.[0]?.MinimumRange),
+    text(item.PositionRemuneration?.[0]?.MaximumRange),
+    text(item.SalaryRange)
+  );
+  const { min, max, currency, raw } = parseSalary(salaryRaw ?? "");
+  const isRemote = item.TeleworkEligible === "Yes" || /remote|telework/i.test(`${location} ${description}`);
+  const employmentType = detectEmploymentType(
+    `${text(item.PositionSchedule?.[0]?.Name)} ${text(item.PositionOfferingType?.[0]?.Name)}`
+  );
+
+  return {
+    externalId: id || null,
+    sourceUrl: url,
+    title,
+    company: company || "Unknown",
+    location,
+    employmentType,
+    salaryRaw: raw || salaryRaw,
+    salaryMin: min,
+    salaryMax: max,
+    currency: currency || "USD",
+    isRemote,
+    description,
+    requirements: extractList(description),
+    responsibilities: [],
+    raw: item,
+  };
+}
+
+/** JobTech JobStream (Real-time Platsbanken sync) */
+const jobtechJobstream: JobConnector = {
+  providerType: "jobtech-jobstream",
+  name: "JobTech JobStream",
+  requiresCredential: false,
+  async test() {
+    try {
+      const url = "https://jobstream.api.jobtechdev.se/stream?limit=1";
+      await getJson(url);
+      return { ok: true, message: "JobTech JobStream reachable." };
+    } catch (error) {
+      return { ok: false, message: safeMessage(error) };
+    }
+  },
+  async fetch(config, query) {
+    const url = new URL("https://jobstream.api.jobtechdev.se/stream");
+    url.searchParams.set("limit", String(Math.min(query.limit ?? config.requestLimit ?? 50, 1000)));
+    if (config.config?.cursor) url.searchParams.set("cursor", String(config.config.cursor));
+    if (query.query) url.searchParams.set("q", query.query);
+    if (query.locations?.[0]) url.searchParams.set("region", query.locations[0]);
+
+    try {
+      const data = await getJson(url.toString());
+      const record = asRecord(data);
+      if (!record || !Array.isArray(record.hits)) {
+        return { jobs: [], status: "error", message: "JobTech JobStream returned unexpected format." };
+      }
+      const hits = record.hits as Array<Record<string, unknown>>;
+      const jobs = hits.map((hit) => jobtechJobstreamToNormalized(hit)).filter((j): j is NormalizedJob => j !== null);
+      return { jobs, status: "ok", requested: hits.length };
+    } catch (error) {
+      return { jobs: [], status: "error", message: safeMessage(error) };
+    }
+  },
+};
+
+function jobtechJobstreamToNormalized(item: Record<string, unknown>): NormalizedJob | null {
+  return arbetsformedlingenToNormalized(item);
+}
+
+/** JobTech Links (External Swedish job boards) */
+const jobtechLinks: JobConnector = {
+  providerType: "jobtech-links",
+  name: "JobTech Links",
+  requiresCredential: false,
+  async test() {
+    try {
+      const url = "https://links.api.jobtechdev.se/search?limit=1";
+      await getJson(url);
+      return { ok: true, message: "JobTech Links reachable." };
+    } catch (error) {
+      return { ok: false, message: safeMessage(error) };
+    }
+  },
+  async fetch(config, query) {
+    const url = new URL("https://links.api.jobtechdev.se/search");
+    url.searchParams.set("limit", String(Math.min(query.limit ?? config.requestLimit ?? 50, 100)));
+    if (query.query) url.searchParams.set("q", query.query);
+    if (config.config?.query) url.searchParams.set("q", String(config.config.query));
+    if (query.locations?.[0]) url.searchParams.set("region", query.locations[0]);
+
+    try {
+      const data = await getJson(url.toString());
+      const record = asRecord(data);
+      if (!record || !Array.isArray(record.hits)) {
+        return { jobs: [], status: "error", message: "JobTech Links returned unexpected format." };
+      }
+      const hits = record.hits as Array<Record<string, unknown>>;
+      const jobs = hits.map((hit) => jobtechLinksToNormalized(hit)).filter((j): j is NormalizedJob => j !== null);
+      return { jobs, status: "ok", requested: hits.length };
+    } catch (error) {
+      return { jobs: [], status: "error", message: safeMessage(error) };
+    }
+  },
+};
+
+function jobtechLinksToNormalized(item: Record<string, unknown>): NormalizedJob | null {
+  const normalized = arbetsformedlingenToNormalized(item);
+  if (normalized) {
+    normalized.raw = { ...normalized.raw, source: "jobtech-links" };
+  }
+  return normalized;
+}
+
 /** All built-in connectors, keyed by provider type. */
 export const CONNECTORS: Record<string, JobConnector> = {
   greenhouse,
@@ -665,6 +1340,16 @@ export const CONNECTORS: Record<string, JobConnector> = {
   rss,
   arbetsformedlingen,
   ashby,
+  himalayas,
+  remotive,
+  remoteok,
+  jobicy,
+  arbeitnow,
+  eures,
+  bundesagentur,
+  usajobs,
+  "jobtech-jobstream": jobtechJobstream,
+  "jobtech-links": jobtechLinks,
 };
 
 export function getConnector(providerType: string): JobConnector | null {
