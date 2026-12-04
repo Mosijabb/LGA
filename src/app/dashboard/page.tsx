@@ -57,7 +57,20 @@ export default async function DashboardRoute() {
   return (
     <AppLayout>
       <div className="space-y-6">
-        <Header title="Dashboard" description="Your job search at a glance." />
+        <Header
+          title="Overview"
+          description="What is happening in your job search, and what needs you next."
+          actions={
+            <div className="flex items-center gap-2">
+              <Button asChild variant="outline">
+                <Link href="/applications">Applications</Link>
+              </Button>
+              <Button asChild>
+                <Link href="/discover">Discover jobs</Link>
+              </Button>
+            </div>
+          }
+        />
 
         {!data.hasMasterCv ? (
           <Card>
@@ -72,14 +85,12 @@ export default async function DashboardRoute() {
           </Card>
         ) : null}
 
-        <Section title="Overview" description="Key figures for this workspace.">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard title="Jobs discovered" value={data.jobCount} />
-            <StatCard title="Fit assessments" value={data.assessedCount} />
-            <StatCard title="Ready to apply" value={data.countByStatus.get("READY_TO_APPLY") ?? 0} />
-            <StatCard title="Minimum fit score" value={data.minFitScore} />
-          </div>
-        </Section>
+        <dl className="grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-md border border-border bg-surface sm:grid-cols-4 sm:divide-y-0">
+          <MetricCell label="Jobs discovered" value={data.jobCount} />
+          <MetricCell label="Fit assessments" value={data.assessedCount} />
+          <MetricCell label="Ready to apply" value={data.countByStatus.get("READY_TO_APPLY") ?? 0} />
+          <MetricCell label="Minimum fit" value={data.minFitScore} />
+        </dl>
 
         <Section title="Pipeline" description={`${totalApplications} application${totalApplications === 1 ? "" : "s"} tracked.`}>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -141,13 +152,11 @@ export default async function DashboardRoute() {
   );
 }
 
-function StatCard({ title, value }: { title: string; value: number }) {
+function MetricCell({ label, value }: { label: string; value: number }) {
   return (
-    <Card>
-      <CardBody className="px-4 py-3">
-        <p className="text-sm text-muted-foreground">{title}</p>
-        <p className="text-2xl font-bold text-foreground">{value}</p>
-      </CardBody>
-    </Card>
+    <div className="px-4 py-3">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="text-xl font-semibold tabular-nums text-foreground">{value}</dd>
+    </div>
   );
 }

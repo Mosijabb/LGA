@@ -31,12 +31,20 @@ function sharedWorkspaceEnabled(): boolean {
 }
 
 async function getOrCreateSharedWorkspace(): Promise<WorkspaceContext> {
-  const user = await prisma.user.upsert({
+  // Fast path: the shared user and workspace already exist. Reading first avoids a
+  // write (user upsert) on every request, which was a large share of page latency.
+  const found = await prisma.user.findUnique({
     where: { email: SHARED_WORKSPACE_EMAIL },
-    update: {},
-    create: { email: SHARED_WORKSPACE_EMAIL, name: "Shared User", isDev: true },
     select: { id: true, email: true, name: true },
   });
+  const user =
+    found ??
+    (await prisma.user.upsert({
+      where: { email: SHARED_WORKSPACE_EMAIL },
+      update: {},
+      create: { email: SHARED_WORKSPACE_EMAIL, name: "Shared User", isDev: true },
+      select: { id: true, email: true, name: true },
+    }));
 
   const existing = await prisma.membership.findFirst({
     where: { userId: user.id, role: "OWNER", workspace: { isDev: true } },

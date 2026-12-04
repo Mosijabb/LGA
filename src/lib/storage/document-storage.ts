@@ -152,7 +152,8 @@ export class VercelBlobDocumentStorage implements DocumentStorage {
 export function getDocumentStorage(): DocumentStorage {
   const env = getAppEnv();
   const requested = env.LGA_STORAGE_DRIVER ?? (env.BLOB_READ_WRITE_TOKEN ? "blob" : undefined);
-  const production = process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
+  // Vercel is always treated as production: its local filesystem is ephemeral.
+  const onVercel = Boolean(process.env.VERCEL);
 
   if (requested === "blob") {
     if (!env.BLOB_READ_WRITE_TOKEN) {
@@ -161,8 +162,11 @@ export function getDocumentStorage(): DocumentStorage {
     return new VercelBlobDocumentStorage(env.BLOB_READ_WRITE_TOKEN);
   }
 
-  // Local disk is only acceptable outside production/Vercel (it is ephemeral there).
-  if ((requested === "fs" || requested === undefined) && !production) {
+  // Local disk is acceptable for a self-hosted, single-user install. It is allowed
+  // when explicitly selected with LGA_STORAGE_DRIVER=fs (even under `next start`),
+  // or when no driver is set and the app is not running in production. It is
+  // never used on Vercel, where it would be lost between invocations.
+  if (!onVercel && (requested === "fs" || (requested === undefined && process.env.NODE_ENV !== "production"))) {
     return new FilesystemDocumentStorage(env.LGA_UPLOAD_ROOT);
   }
 

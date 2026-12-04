@@ -103,6 +103,16 @@ describe("getDocumentStorage (deployment safety)", () => {
     expect(() => getDocumentStorage()).toThrow(/not configured/);
   });
 
+  it("uses local disk when explicitly selected, even under `next start` (self-hosted)", () => {
+    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "");
+    vi.stubEnv("LGA_STORAGE_DRIVER", "fs");
+    vi.stubEnv("VERCEL", "");
+    vi.stubEnv("NODE_ENV", "production");
+    const storage = getDocumentStorage();
+    expect(storage.driver).toBe("fs");
+    expect(storage.durable).toBe(false);
+  });
+
   it("refuses the filesystem driver on Vercel even when requested", () => {
     vi.stubEnv("LGA_STORAGE_DRIVER", "fs");
     vi.stubEnv("VERCEL", "1");

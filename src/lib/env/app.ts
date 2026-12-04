@@ -42,10 +42,10 @@ const appEnvSchema = z.object({
   /// Filesystem root for generated PDF/DOCX exports and uploaded CVs.
   LGA_DATA_DIR: z.string().default(".lga/data"),
   /// Document storage driver for CV imports. `blob` = Vercel Blob (durable,
-  /// required in production); `fs` = local disk (development/test only, never
-  /// durable on Vercel). When unset: `blob` if BLOB_READ_WRITE_TOKEN is present,
-  /// otherwise `fs` outside production, otherwise storage is reported as
-  /// unconfigured (fail closed).
+  /// required on Vercel); `fs` = local disk (self-hosted installs; never used on
+  /// Vercel). When unset: `blob` if BLOB_READ_WRITE_TOKEN is present, otherwise
+  /// `fs` outside production, otherwise storage is reported as unconfigured
+  /// (fail closed). Set `LGA_STORAGE_DRIVER=fs` to use local disk under `next start`.
   LGA_STORAGE_DRIVER: z.enum(["blob", "fs"]).optional(),
   /// Vercel Blob read/write token (server-only). Required for the `blob` driver.
   BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),

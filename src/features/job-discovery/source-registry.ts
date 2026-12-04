@@ -9,7 +9,7 @@
 // Adding a provider = add a connector in src/lib/search/connectors.ts and one
 // entry here. The discovery engine does not need to change.
 
-export type SourceProviderType = "greenhouse" | "lever" | "adzuna" | "rss";
+export type SourceProviderType = "greenhouse" | "lever" | "adzuna" | "rss" | "arbetsformedlingen" | "ashby";
 
 export interface SourceProviderDefinition {
   providerType: SourceProviderType;
@@ -53,6 +53,22 @@ export const SOURCE_PROVIDERS: readonly SourceProviderDefinition[] = [
     description: "A job feed you have permission to read. Needs the feed URL.",
     implemented: true,
     requiresCredential: false,
+  },
+  {
+    providerType: "arbetsformedlingen",
+    label: "Arbetsförmedlingen (Platsbanken)",
+    description: "Swedish public employment service job ads via the JobTech JobSearch API. No key needed.",
+    implemented: true,
+    requiresCredential: false,
+    configField: { key: "region", label: "Region or keyword (optional)", placeholder: "e.g. Stockholm, utvecklare" },
+  },
+  {
+    providerType: "ashby",
+    label: "Ashby job board",
+    description: "Public, listed postings from a company's Ashby job board. Needs the board name.",
+    implemented: true,
+    requiresCredential: false,
+    configField: { key: "board", label: "Board name", placeholder: "e.g. ashby" },
   },
 ];
 

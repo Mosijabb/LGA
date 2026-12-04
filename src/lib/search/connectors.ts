@@ -19,7 +19,7 @@
  # RSS / custom URL
  * Parses an RSS/Atom feed of job items. Useful for career-page feeds.
  */
-import type { FetchResult, JobConnector, NormalizedJob, SearchQueryContext } from "./types";
+import type { FetchResult, JobConnector, JobSourceConfig, NormalizedJob, SearchQueryContext } from "./types";
 
 const USER_AGENT = "LagomiumJobAgent/1.0 (+https://lagomium.local)";
 
@@ -441,12 +441,230 @@ function safeMessage(error: unknown): string {
   return message.slice(0, 200);
 }
 
+// --- Arbetsförmedlingen (Platsbanken JobSearch API) -------------------------
+
+const ARBETSFORMEDLINGEN_SEARCH = "https://jobsearch.api.jobtechdev.se/search";
+const ARBETSFORMEDLINGEN_AD_PAGE = "https://arbetsformedlingen.se/platsbanken/annonser";
+
+/**
+ * Platsbanken's JobSearch API is public and keyless. It is a search API, not a
+ * bulk export, so each run asks for one bounded page of recently published ads.
+ * The smart free-text engine is disabled so `q` matches the user's words literally.
+ */
+const arbetsformedlingen: JobConnector = {
+  providerType: "arbetsformedlingen",
+  name: "Arbetsförmedlingen / Platsbanken",
+  requiresCredential: false,
+  async test() {
+    try {
+      const url = new URL(ARBETSFORMEDLINGEN_SEARCH);
+      url.searchParams.set("limit", "1");
+      const data = await getJson(url.toString(), ARBETSFORMEDLINGEN_HEADERS);
+      if (!Array.isArray(asRecord(data)?.hits)) {
+        return { ok: false, message: "Platsbanken returned an unexpected response format." };
+      }
+      return { ok: true, message: "Platsbanken JobSearch API reachable." };
+    } catch (error) {
+      return { ok: false, message: safeMessage(error) };
+    }
+  },
+  async fetch(config, query) {
+    const url = new URL(ARBETSFORMEDLINGEN_SEARCH);
+    url.searchParams.set("limit", String(Math.min(query.limit ?? config.requestLimit ?? 50, 100)));
+    url.searchParams.set("published-after", publishedAfterIso(query.publicationDays ?? 14));
+    const keyword = (query.query ?? query.keywords?.join(" ") ?? (config.config?.["query"] as string | undefined) ?? "").trim();
+    if (keyword) url.searchParams.set("q", keyword);
+    const region = ((config.config?.["region"] as string | undefined) ?? query.locations?.[0] ?? "").trim();
+    if (region) url.searchParams.set("region", region);
+
+    try {
+      const data = await getJson(url.toString(), ARBETSFORMEDLINGEN_HEADERS);
+      const record = asRecord(data);
+      if (!record || !Array.isArray(record.hits)) {
+        return { jobs: [], status: "error", message: "Platsbanken returned an unexpected response format." };
+      }
+      const hits = record.hits as Array<Record<string, unknown>>;
+      const jobs = hits
+        .map((hit) => arbetsformedlingenToNormalized(hit))
+        .filter((job): job is NormalizedJob => job !== null);
+      const total = asRecord(record.total)?.value;
+      return { jobs, status: "ok", requested: typeof total === "number" ? total : hits.length };
+    } catch (error) {
+      return { jobs: [], status: "error", message: safeMessage(error) };
+    }
+  },
+};
+
+const ARBETSFORMEDLINGEN_HEADERS = { "x-feature-disable-smart-freetext": "true" };
+
+function publishedAfterIso(days: number): string {
+  return new Date(Date.now() - Math.max(1, days) * 24 * 60 * 60 * 1000).toISOString();
+}
+
+/** Full Platsbanken ad page, used when the API response has no `webpage_url`. */
+function arbetsformedlingenAdUrl(id: string): string {
+  return `${ARBETSFORMEDLINGEN_AD_PAGE}/${encodeURIComponent(id)}`;
+}
+
+function arbetsformedlingenToNormalized(item: Record<string, unknown>): NormalizedJob | null {
+  const id = text(item.id);
+  const title = text(item.headline);
+  const sourceUrl = text(item.webpage_url) || (id ? arbetsformedlingenAdUrl(id) : "");
+  if (!title || !sourceUrl) return null;
+
+  const address = asRecord(item.workplace_address);
+  const location = [text(address?.municipality), text(address?.region)].filter(Boolean).join(", ") || null;
+  const description = stripHtml(text(asRecord(item.description)?.text));
+  const salaryRaw = text(item.salary_description) || null;
+  const { min, max, currency, raw } = parseSalary(salaryRaw ?? "");
+  const workplaceModel = text(asRecord(item.workplace_model)?.label).toLowerCase();
+  const isRemote = /distans|remote/.test(workplaceModel)
+    ? true
+    : /på plats|onsite|on-site/.test(workplaceModel)
+      ? false
+      : null;
+
+  return {
+    externalId: id || null,
+    sourceUrl,
+    title,
+    company: text(asRecord(item.employer)?.name) || "Unknown employer",
+    location,
+    employmentType: arbetsformedlingenEmployment(
+      text(asRecord(item.employment_type)?.label),
+      text(asRecord(item.working_hours_type)?.label)
+    ),
+    salaryRaw: raw || salaryRaw,
+    salaryMin: min,
+    salaryMax: max,
+    currency,
+    isRemote,
+    description,
+    requirements: asArray<Record<string, unknown>>(asRecord(item.must_have)?.skills)
+      .map((skill) => text(skill.label))
+      .filter(Boolean),
+    responsibilities: [],
+    raw: item,
+  };
+}
+
+/** Map Swedish employment and working-hours labels onto LGA's employment types. */
+function arbetsformedlingenEmployment(employment: string, hours: string): string | null {
+  const e = employment.toLowerCase();
+  const h = hours.toLowerCase();
+  if (/vikariat|tillfällig/.test(e)) return "TEMPORARY";
+  if (/säsong|projekt|konsult/.test(e)) return "CONTRACT";
+  if (/praktik|lärling/.test(e)) return "INTERNSHIP";
+  if (/deltid/.test(h)) return "PART_TIME";
+  if (/heltid/.test(h) || /vanlig anställning/.test(e)) return "FULL_TIME";
+  return detectEmploymentType(`${employment} ${hours}`);
+}
+
+// --- Ashby (public job board API) -------------------------------------------
+
+/**
+ * Ashby publishes a company's job board as keyless JSON. Only postings flagged
+ * `isListed` are public, so unlisted postings are never ingested.
+ */
+const ashby: JobConnector = {
+  providerType: "ashby",
+  name: "Ashby job board",
+  requiresCredential: false,
+  async test(config) {
+    try {
+      const board = ashbyBoard(config);
+      if (!board) return { ok: false, message: "An Ashby job board name is required." };
+      const data = await getJson(ashbyBoardUrl(board));
+      if (!Array.isArray(asRecord(data)?.jobs)) {
+        return { ok: false, message: "Ashby returned an unexpected response format." };
+      }
+      return { ok: true, message: "Ashby job board reachable." };
+    } catch (error) {
+      return { ok: false, message: safeMessage(error) };
+    }
+  },
+  async fetch(config, query) {
+    const board = ashbyBoard(config);
+    if (!board) return { jobs: [], status: "error", message: "An Ashby job board name is required." };
+    try {
+      const data = await getJson(ashbyBoardUrl(board));
+      const record = asRecord(data);
+      if (!record || !Array.isArray(record.jobs)) {
+        return { jobs: [], status: "error", message: "Ashby returned an unexpected response format." };
+      }
+      const listed = (record.jobs as Array<Record<string, unknown>>).filter((job) => job.isListed !== false);
+      const limit = query.limit ?? config.requestLimit ?? 50;
+      return {
+        jobs: listed.slice(0, limit).map((item) => ashbyToNormalized(item, board)),
+        status: "ok",
+        requested: listed.length,
+      };
+    } catch (error) {
+      return { jobs: [], status: "error", message: safeMessage(error) };
+    }
+  },
+};
+
+/** Accept a board name or a jobs.ashbyhq.com URL; reject anything that is not a plain slug. */
+function ashbyBoard(config: JobSourceConfig): string | null {
+  const raw = (config.config?.["board"] as string | undefined) ?? config.endpoint ?? "";
+  const slug = raw.trim().replace(/^https?:\/\/jobs\.ashbyhq\.com\//i, "").split(/[/?#]/).filter(Boolean)[0] ?? "";
+  // A board is a single path segment. Dots are allowed inside a name, but a
+  // segment that is "." or ".." (or contains "..") would traverse the API path.
+  if (slug.includes("..") || slug === ".") return null;
+  return /^[A-Za-z0-9._-]+$/.test(slug) ? slug : null;
+}
+
+function ashbyBoardUrl(board: string): string {
+  return `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(board)}?includeCompensation=true`;
+}
+
+function ashbyToNormalized(item: Record<string, unknown>, board: string): NormalizedJob {
+  const id = text(item.id);
+  const description = text(item.descriptionPlain) || stripHtml(text(item.descriptionHtml));
+  const compensation = asRecord(item.compensation);
+  const salaryRaw =
+    text(compensation?.scrapeableCompensationSalarySummary) || text(compensation?.compensationTierSummary) || null;
+  const { min, max, currency, raw } = parseSalary(salaryRaw ?? "");
+  const workplace = text(item.workplaceType).toLowerCase();
+  return {
+    externalId: id || null,
+    sourceUrl: text(item.jobUrl) || `https://jobs.ashbyhq.com/${encodeURIComponent(board)}/${encodeURIComponent(id)}`,
+    title: text(item.title),
+    company: board,
+    location: text(item.location) || null,
+    employmentType: ashbyEmployment(text(item.employmentType)),
+    salaryRaw: raw || salaryRaw,
+    salaryMin: min,
+    salaryMax: max,
+    currency,
+    isRemote: item.isRemote === true || workplace === "remote" ? true : workplace === "onsite" ? false : null,
+    description,
+    requirements: extractList(description),
+    responsibilities: [],
+    raw: item,
+  };
+}
+
+function ashbyEmployment(value: string): string | null {
+  const mapped: Record<string, string> = {
+    FullTime: "FULL_TIME",
+    PartTime: "PART_TIME",
+    Intern: "INTERNSHIP",
+    Contract: "CONTRACT",
+    Temporary: "TEMPORARY",
+  };
+  return mapped[value] ?? detectEmploymentType(value);
+}
+
 /** All built-in connectors, keyed by provider type. */
 export const CONNECTORS: Record<string, JobConnector> = {
   greenhouse,
   lever,
   adzuna,
   rss,
+  arbetsformedlingen,
+  ashby,
 };
 
 export function getConnector(providerType: string): JobConnector | null {
