@@ -2,13 +2,12 @@ import { z } from "zod";
 
 import { route, ok, fail } from "@/lib/api/handlers";
 import { toDbError } from "@/lib/db/errors";
-import {
-  listJobListings,
-} from "@/lib/db/repositories/job-listing";
+import { listJobListings } from "@/lib/db/repositories/job-listing";
+import { getMasterCvContent } from "@/lib/db/repositories/profile";
 import { upsertMatchAnalysis } from "@/lib/db/repositories/match-analysis";
 import { scoreMatch } from "@/lib/matching/engine";
-import { normalizeEmploymentType } from "@/lib/matching/mappers";
-import type { CandidateProfileInput, JobInput } from "@/lib/matching/types";
+import { masterCvToProfile, jobListingToInput } from "@/lib/matching/mappers";
+
 
 const matchSchema = z.object({
   jobId: z.string().optional(),
@@ -16,48 +15,6 @@ const matchSchema = z.object({
 });
 
 export const runtime = "nodejs";
-
-/**
- * Convert a JobListing from the DB into a JobInput for the matching engine.
- */
-interface ListingForMatch {
-  title: string;
-  company: string;
-  location: string | null;
-  isRemote: boolean | null;
-  employmentType: string | null;
-  salaryMin: { toString(): string } | null;
-  salaryMax: { toString(): string } | null;
-  currency: string | null;
-  rawPayload: unknown;
-}
-
-function listingToJobInput(listing: ListingForMatch): JobInput {
-  const payload = (listing.rawPayload ?? {}) as Record<string, unknown>;
-  const list = (value: unknown): string[] => (Array.isArray(value) ? (value as string[]) : []);
-  return {
-    title: listing.title,
-    company: listing.company,
-    description: typeof payload.description === "string" ? payload.description : "",
-    requirements: list(payload.requirements),
-    responsibilities: list(payload.responsibilities),
-    skills: list(payload.skills),
-    location: listing.location ?? null,
-    country: null,
-    isRemote: listing.isRemote ?? null,
-    remoteType: listing.isRemote ? "remote" : "unknown",
-    employmentType: normalizeEmploymentType(listing.employmentType),
-    seniority: null,
-    industry: null,
-    salaryMin: listing.salaryMin ? Number(listing.salaryMin.toString()) : null,
-    salaryMax: listing.salaryMax ? Number(listing.salaryMax.toString()) : null,
-    currency: listing.currency ?? null,
-    salaryPeriod: null,
-    visaSponsorship: null,
-    publishedDaysAgo: null,
-    keywords: [],
-  };
-}
 
 export const POST = route(async ({ request, workspace }) => {
   let body: unknown;
@@ -72,25 +29,14 @@ export const POST = route(async ({ request, workspace }) => {
     return fail({ message: "Invalid match request." } as never, 400);
   }
 
-  // For now, build a minimal candidate profile from the request context
-  // In a full implementation this would come from the user's master CV
-  const profile: CandidateProfileInput = {
-    skills: [],
-    jobTitles: [],
-    yearsExperience: null,
-    degreeLevel: null,
-    fieldsOfStudy: [],
-    researchTopics: [],
-    seniority: "unknown",
-    preferredLocations: [],
-    preferredCountries: [],
-    remotePreference: "any",
-    desiredSalaryMin: null,
-    desiredSalaryMax: null,
-    currency: null,
-    employmentTypes: [],
-    minYearsExperience: null,
-  };
+  // Retrieve the Master CV and use the existing mapper to build the profile.
+  const masterResult = await getMasterCvContent(workspace.workspaceId);
+  if (!masterResult.ok) return fail({ message: masterResult.error.message }, 400);
+  if (!masterResult.data) return fail({ message: "No master CV found for this workspace." }, 400);
+
+  // Use the existing masterCvToProfile mapper which handles all the type
+  // conversions and fallbacks correctly.
+  const profile = masterCvToProfile(masterResult.data.masterCv, undefined);
 
   let listings;
   if (parsed.data.jobId) {
@@ -113,7 +59,7 @@ export const POST = route(async ({ request, workspace }) => {
 
   const matches = [];
   for (const listing of listings) {
-    const jobInput = listingToJobInput(listing);
+    const jobInput = jobListingToInput(listing);
     const result = scoreMatch(profile, jobInput);
 
     await upsertMatchAnalysis({
@@ -139,7 +85,6 @@ export const POST = route(async ({ request, workspace }) => {
       reasons: result.reasons,
       matched: result.matched,
       missing: result.missing,
-      concerns: result.concerns,
     });
   }
 

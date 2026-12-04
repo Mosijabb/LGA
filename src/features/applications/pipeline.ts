@@ -12,10 +12,13 @@ export type BadgeTone = "neutral" | "primary" | "success" | "warning" | "danger"
 /** Visual tone per stage, shared by the table, the pipeline and the side panel. */
 export const STATUS_TONE: Record<string, BadgeTone> = {
   DISCOVERED: "neutral",
+  AWAITING_ASSESSMENT: "neutral",
   ASSESSED: "primary",
+  SHORTLISTED: "primary",
+  PREPARING_APPLICATION: "success",
+  AWAITING_APPROVAL: "warning",
   READY_TO_APPLY: "success",
   APPLIED: "primary",
-  ASSESSMENT: "primary",
   INTERVIEW: "warning",
   OFFER: "success",
   REJECTED: "danger",
@@ -26,12 +29,17 @@ export const STATUS_TONE: Record<string, BadgeTone> = {
 /** The stages shown as columns on the pipeline board, in funnel order. */
 export const PIPELINE_STAGES = [
   "DISCOVERED",
+  "AWAITING_ASSESSMENT",
   "ASSESSED",
+  "SHORTLISTED",
+  "PREPARING_APPLICATION",
+  "AWAITING_APPROVAL",
   "READY_TO_APPLY",
   "APPLIED",
   "INTERVIEW",
   "OFFER",
   "REJECTED",
+  "WITHDRAWN",
 ] as const;
 
 export interface PipelineRow {
@@ -51,18 +59,23 @@ export function nextActionFor(
   minFitScore: number
 ): string {
   const hasDocuments = row.documentKinds.includes("TAILORED_CV") && row.documentKinds.includes("COVER_LETTER");
+  const fitAboveThreshold = row.fitScore !== null && meetsFitThreshold(row.fitScore, minFitScore);
   switch (row.status) {
     case "DISCOVERED":
+    case "AWAITING_ASSESSMENT":
       return "Assess fit against your Master CV";
     case "ASSESSED":
-      return row.fitScore !== null && meetsFitThreshold(row.fitScore, minFitScore)
-        ? "Prepare CV and cover letter"
-        : "Review fit or skip";
+      return fitAboveThreshold ? "Prepare CV and cover letter" : "Review fit or skip";
+    case "SHORTLISTED":
+      return fitAboveThreshold ? "Prepare CV and cover letter" : "Review fit or re-assess";
+    case "PREPARING_APPLICATION":
+      return "Generating tailored documents...";
+    case "AWAITING_APPROVAL":
+      return "Awaiting your approval to submit";
     case "READY_TO_APPLY":
       return hasDocuments ? "Review documents, then apply on the employer site" : "Prepare documents before applying";
     case "APPLIED":
       return "Wait for a response, then log it";
-    case "ASSESSMENT":
     case "INTERVIEW":
       return "Prepare for the next round";
     case "OFFER":
