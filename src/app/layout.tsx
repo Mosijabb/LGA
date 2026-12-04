@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import "./globals.css";
-import { SessionProvider } from "@/components/auth/session-provider";
 import { ToastProvider } from "@/lib/feedback/toast";
 
 /**
@@ -45,7 +44,7 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <SessionProvider>{children}</SessionProvider>
+          {children}
           <ToastProvider />
         </ThemeProvider>
       </body>

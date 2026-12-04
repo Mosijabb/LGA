@@ -82,11 +82,11 @@ export default async function DashboardRoute() {
           </div>
         ) : null}
 
-        <dl className="grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-md border border-border bg-surface sm:grid-cols-4 sm:divide-y-0">
-          <MetricCell label="Jobs discovered" value={data.jobCount} />
-          <MetricCell label="Fit assessments" value={data.assessedCount} />
-          <MetricCell label="Ready to apply" value={readyCount} />
-          <MetricCell label="Minimum fit" value={data.minFitScore} />
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <MetricCell label="Jobs discovered" value={data.jobCount} accent="bg-primary" />
+          <MetricCell label="Fit assessments" value={data.assessedCount} accent="bg-warning" />
+          <MetricCell label="Ready to apply" value={readyCount} accent="bg-success" />
+          <MetricCell label="Minimum fit" value={data.minFitScore} accent="bg-danger" />
         </dl>
 
         <section aria-label="Pipeline" className="space-y-2">
@@ -198,11 +198,12 @@ export default async function DashboardRoute() {
   );
 }
 
-function MetricCell({ label, value }: { label: string; value: number }) {
+function MetricCell({ label, value, accent }: { label: string; value: number; accent: string }) {
   return (
-    <div className="px-4 py-3">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 text-xl font-semibold tabular-nums text-foreground">{value}</dd>
+    <div className="relative overflow-hidden rounded-lg border border-border bg-surface px-4 py-4 shadow-card">
+      <span aria-hidden className={`absolute inset-x-0 top-0 h-1 ${accent}`} />
+      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+      <dd className="mt-1 text-2xl font-semibold tabular-nums text-foreground">{value}</dd>
     </div>
   );
 }

@@ -74,14 +74,14 @@ export function AppShell({
   );
 
   return (
-    <div className={cn("min-h-dvh bg-background", className)}>
-      <div className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-sidebar lg:flex lg:w-64 lg:flex-col">
-        {brand ? <div className="shrink-0 border-b border-border px-5 py-4">{brand}</div> : null}
+    <div className={cn("min-h-dvh bg-surface-secondary", className)}>
+      <div className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-sidebar lg:flex lg:w-60 lg:flex-col">
+        {brand ? <div className="shrink-0 border-b border-border px-4 py-4">{brand}</div> : null}
         <div className="min-h-0 flex-1">{navContent}</div>
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
-        <header className="sticky top-0 z-header flex h-12 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur sm:px-6">
+      <div className="flex min-w-0 flex-1 flex-col lg:pl-60">
+        <header className="sticky top-0 z-header flex h-14 items-center gap-3 border-b border-border bg-surface px-4 shadow-subtle sm:px-6">
           <Button
             variant="ghost"
             size="icon"
@@ -94,7 +94,7 @@ export function AppShell({
           {header ?? <ShellHeader />}
         </header>
 
-        <main className="flex-1 px-4 py-5 sm:px-6 lg:px-8">{children}</main>
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>
 
       {drawerOpen ? (

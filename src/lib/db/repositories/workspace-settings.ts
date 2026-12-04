@@ -20,15 +20,21 @@ export interface WorkspaceSettingsPatch {
   employmentTypes?: string[];
 }
 
-/** Return the workspace's settings, creating the default row on first access. */
+/**
+ * Return the workspace's settings, creating the default row on first access.
+ * Reads first so page loads do not issue a write on every request.
+ */
 export async function getOrCreateWorkspaceSettings(workspaceId: string): Promise<DbResult<WorkspaceSettings>> {
   return dbCall(
-    () =>
-      prisma.workspaceSettings.upsert({
+    async () => {
+      const existing = await prisma.workspaceSettings.findUnique({ where: { workspaceId } });
+      if (existing) return existing;
+      return prisma.workspaceSettings.upsert({
         where: { workspaceId },
         create: { workspaceId, minFitScore: DEFAULT_MIN_FIT_SCORE },
         update: {},
-      }),
+      });
+    },
     { operation: "getOrCreateWorkspaceSettings", workspaceId }
   );
 }

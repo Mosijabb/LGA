@@ -112,11 +112,12 @@ export function SidebarItem({
   );
 
   const className = cn(
-    "relative flex h-8 items-center gap-2.5 rounded-md px-2 text-sm font-medium text-muted-foreground transition-colors",
+    "relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium text-muted-foreground transition-colors duration-150",
     "hover:bg-surface-secondary hover:text-foreground",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
     collapsed && "justify-center",
-    isActive && "bg-surface-secondary text-foreground",
+    isActive &&
+      "bg-primary/10 font-semibold text-primary before:absolute before:inset-y-1.5 before:-left-2.5 before:w-1 before:rounded-full before:bg-primary",
     item.disabled && "pointer-events-none opacity-40"
   );
 
