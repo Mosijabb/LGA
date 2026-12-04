@@ -81,7 +81,7 @@ export function AppShell({
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
-        <header className="sticky top-0 z-header flex h-14 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-header flex h-12 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur sm:px-6">
           <Button
             variant="ghost"
             size="icon"
@@ -94,7 +94,7 @@ export function AppShell({
           {header ?? <ShellHeader />}
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+        <main className="flex-1 px-4 py-5 sm:px-6 lg:px-8">{children}</main>
       </div>
 
       {drawerOpen ? (

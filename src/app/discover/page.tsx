@@ -1,17 +1,20 @@
 import { headers } from "next/headers";
 import { prisma } from "@/lib/db/prisma";
 import { getWorkspaceContext } from "@/lib/workspace/context";
+import { getOrCreateWorkspaceSettings, DEFAULT_MIN_FIT_SCORE } from "@/lib/db/repositories/workspace-settings";
 import { AppLayout } from "@/components/layout";
 import { DiscoverClient, type DiscoverJobView } from "./discover-client";
 
 export const metadata = { title: "Discover Jobs" };
 export const dynamic = "force-dynamic";
 
-async function getDiscoverData(): Promise<{ jobs: DiscoverJobView[]; total: number }> {
+async function getDiscoverData(): Promise<{ jobs: DiscoverJobView[]; total: number; minFitScore: number }> {
   const ctx = await getWorkspaceContext(new Request("http://localhost", { headers: await headers() }));
   const workspaceId = ctx.workspaceId;
 
-  const [rows, total] = await Promise.all([
+  // Rows, the total and the threshold are independent, so they load together.
+  const [settings, rows, total] = await Promise.all([
+    getOrCreateWorkspaceSettings(workspaceId),
     prisma.jobListing.findMany({
       where: { workspaceId },
       orderBy: { firstSeenAt: "desc" },
@@ -24,6 +27,7 @@ async function getDiscoverData(): Promise<{ jobs: DiscoverJobView[]; total: numb
     }),
     prisma.jobListing.count({ where: { workspaceId } }),
   ]);
+  const minFitScore = settings.ok ? settings.data.minFitScore : DEFAULT_MIN_FIT_SCORE;
 
   const jobs: DiscoverJobView[] = rows.map((j) => ({
     id: j.id,
@@ -44,14 +48,14 @@ async function getDiscoverData(): Promise<{ jobs: DiscoverJobView[]; total: numb
     applicationId: j.applications[0]?.id ?? null,
     applicationStatus: j.applications[0]?.status ?? null,
   }));
-  return { jobs, total };
+  return { jobs, total, minFitScore };
 }
 
 export default async function DiscoverRoute() {
   const data = await getDiscoverData();
   return (
     <AppLayout>
-      <DiscoverClient initialJobs={data.jobs} initialTotal={data.total} />
+      <DiscoverClient initialJobs={data.jobs} initialTotal={data.total} minFitScore={data.minFitScore} />
     </AppLayout>
   );
 }

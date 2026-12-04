@@ -8,7 +8,7 @@
 // page. The board groups the same rows by stage. Status changes go through the
 // existing PATCH /api/applications route, so the backend is unchanged.
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { Briefcase, LayoutGrid, List, Search } from "lucide-react";
 
 import { Header } from "@/components/layout/header";
@@ -58,9 +58,28 @@ const FIT_OPTIONS: Array<{ id: string; label: string; value: number | null }> = 
   { id: "90", label: "Fit 90+", value: 90 },
 ];
 
+/** Read a valid `?stage=` value from the address bar; anything unknown is ignored. */
+function stageFromUrl(): string | null {
+  const stage = new URLSearchParams(window.location.search).get("stage");
+  return stage !== null && APPLICATION_STATUSES.some((s) => s.id === stage) ? stage : null;
+}
+
+const subscribeToUrl = (onChange: () => void) => {
+  window.addEventListener("popstate", onChange);
+  return () => window.removeEventListener("popstate", onChange);
+};
+
 export function ApplicationsClient({ initialApplications, minFitScore }: ApplicationsClientProps) {
   const [applications, setApplications] = useState<ApplicationRowView[]>(initialApplications);
-  const [filters, setFilters] = useState<PipelineFilters>(DEFAULT_FILTERS);
+  // Deep links from the Overview (e.g. /applications?stage=READY_TO_APPLY) pre-select a
+  // stage. The URL is read through `useSyncExternalStore` so the server render (no URL)
+  // and the first client render agree; the stage then applies on top of the defaults.
+  const urlStage = useSyncExternalStore(subscribeToUrl, stageFromUrl, () => null);
+  const [filterOverrides, setFilters] = useState<Partial<PipelineFilters>>({});
+  const filters: PipelineFilters = useMemo(
+    () => ({ ...DEFAULT_FILTERS, ...(urlStage ? { status: urlStage } : {}), ...filterOverrides }),
+    [urlStage, filterOverrides]
+  );
   const [sort, setSort] = useState<SortKey>("updated");
   const [view, setView] = useState<ViewMode>("table");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -72,6 +91,11 @@ export function ApplicationsClient({ initialApplications, minFitScore }: Applica
 
   function patchFilters(patch: Partial<PipelineFilters>) {
     setFilters((current) => ({ ...current, ...patch }));
+  }
+
+  /** Clear every filter, including the URL-selected stage. */
+  function resetFilters() {
+    setFilters({ search: "", status: "ALL", minFit: null, documents: "ALL" });
   }
 
   async function changeStatus(app: ApplicationRowView, status: string) {
@@ -168,7 +192,7 @@ export function ApplicationsClient({ initialApplications, minFitScore }: Applica
           options={SORT_OPTIONS.map((o) => ({ id: o.id, label: o.label }))}
         />
         {hasFilters ? (
-          <Button size="sm" variant="ghost" onClick={() => setFilters(DEFAULT_FILTERS)}>
+          <Button size="sm" variant="ghost" onClick={resetFilters}>
             Clear filters
           </Button>
         ) : null}
@@ -215,7 +239,7 @@ export function ApplicationsClient({ initialApplications, minFitScore }: Applica
               title="No applications match these filters"
               description="Adjust or clear the filters to see more."
               action={
-                <Button variant="outline" onClick={() => setFilters(DEFAULT_FILTERS)}>
+                <Button variant="outline" onClick={resetFilters}>
                   Clear filters
                 </Button>
               }

@@ -6,16 +6,19 @@
 // Starts a real discovery run across every enabled, working job source, polls its
 // progress and reports the outcome per source. Each job can be assessed against
 // the Master CV, and jobs at or above the threshold can be prepared.
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Header } from "@/components/layout/header";
 import { Section } from "@/components/layout/section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/feedback/empty-state";
+import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "@/lib/feedback/toast";
+import { cn } from "@/lib/utils";
 import { assessJob, prepareJob } from "@/features/job-discovery/job-actions";
+import { JobDetailPanel } from "@/features/job-discovery/JobDetailPanel";
 import { Search, RefreshCw } from "lucide-react";
 
 export interface DiscoverJobView {
@@ -44,13 +47,39 @@ interface RunProgress {
   failed: number;
 }
 
-export function DiscoverClient({ initialJobs, initialTotal }: { initialJobs: DiscoverJobView[]; initialTotal: number }) {
+export interface DiscoverClientProps {
+  initialJobs: DiscoverJobView[];
+  initialTotal: number;
+  minFitScore: number;
+}
+
+export function DiscoverClient({ initialJobs, initialTotal, minFitScore }: DiscoverClientProps) {
   const [jobs, setJobs] = useState<DiscoverJobView[]>(initialJobs);
   const [total] = useState(initialTotal);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<RunProgress | null>(null);
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [assessment, setAssessment] = useState<"ALL" | "ASSESSED" | "UNASSESSED" | "ABOVE">("ALL");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  // Filter the loaded page in place. Pure client-side filtering keeps the list fast.
+  const visible = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return jobs.filter((job) => {
+      if (assessment === "ASSESSED" && job.score === null) return false;
+      if (assessment === "UNASSESSED" && job.score !== null) return false;
+      if (assessment === "ABOVE" && (job.score === null || job.score < minFitScore)) return false;
+      if (term) {
+        const haystack = `${job.title} ${job.company} ${job.location ?? ""} ${job.sourceName ?? ""}`.toLowerCase();
+        if (!haystack.includes(term)) return false;
+      }
+      return true;
+    });
+  }, [jobs, query, assessment, minFitScore]);
+
+  const selected = jobs.find((job) => job.id === selectedId) ?? null;
 
   async function startDiscovery() {
     setRunning(true);
@@ -156,7 +185,7 @@ export function DiscoverClient({ initialJobs, initialTotal }: { initialJobs: Dis
         {summary ? <p className="text-sm text-muted-foreground">{summary}</p> : null}
       </Section>
 
-      <Section title="Discovered jobs" description="Newest first. Assess a job to see its fit score and explanation.">
+      <Section title="Discovered jobs" description="Newest first. Select a row to see its fit and next step.">
         {jobs.length === 0 ? (
           <EmptyState
             icon={<Search className="size-6" aria-hidden />}
@@ -169,64 +198,133 @@ export function DiscoverClient({ initialJobs, initialTotal }: { initialJobs: Dis
             }
           />
         ) : (
-          <div className="rounded-md border border-border bg-surface overflow-hidden">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border bg-surface-secondary text-left text-xs text-muted-foreground">
-                  <th className="px-4 py-3 font-medium">Role</th>
-                  <th className="px-4 py-3 font-medium">Source</th>
-                  <th className="px-4 py-3 font-medium text-right">Fit</th>
-                  <th className="px-4 py-3 font-medium">Application</th>
-                  <th className="px-4 py-3 font-medium text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {jobs.map((job) => {
-                  const busy = busyJobId === job.id;
-                  return (
-                    <tr key={job.id} className="border-b border-border">
-                      <td className="px-4 py-3">
-                        <div className="font-medium">
-                          <a href={job.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline-offset-4 hover:underline">
-                            {job.title}
-                          </a>
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          {job.company}{job.location ? ` · ${job.location}` : ""}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">{job.sourceName ?? "—"}</td>
-                      <td className="px-4 py-3 text-right font-semibold">
-                        {job.score === null ? <span className="text-xs font-normal text-muted-foreground">Not assessed</span> : job.score}
-                      </td>
-                      <td className="px-4 py-3">
-                        {job.applicationId ? (
-                          <Link href={`/applications/${job.applicationId}`} className="text-sm">
-                            <Badge variant={job.applicationStatus === "READY_TO_APPLY" ? "success" : "primary"}>
-                              {(job.applicationStatus ?? "").replace(/_/g, " ")}
-                            </Badge>
-                          </Link>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">None</span>
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Filter discovered jobs">
+              <Input
+                type="search"
+                aria-label="Search jobs"
+                placeholder="Search role, company, location or source"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="h-9 max-w-xs"
+              />
+              <label htmlFor="assessment-filter" className="sr-only">
+                Assessment
+              </label>
+              <select
+                id="assessment-filter"
+                value={assessment}
+                onChange={(e) => setAssessment(e.target.value as typeof assessment)}
+                className="h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+              >
+                <option value="ALL">All jobs</option>
+                <option value="ABOVE">Above threshold ({minFitScore}+)</option>
+                <option value="ASSESSED">Assessed</option>
+                <option value="UNASSESSED">Not assessed</option>
+              </select>
+              <span className="ml-auto text-xs tabular-nums text-muted-foreground">
+                {visible.length} of {jobs.length} shown
+              </span>
+            </div>
+          <div className={cn("grid gap-4", selected && "lg:grid-cols-[minmax(0,1fr)_22rem]")}>
+            <div className="min-w-0 overflow-x-auto rounded-md border border-border bg-surface">
+              <table className="w-full min-w-[40rem] text-sm">
+                <caption className="sr-only">Discovered jobs, {visible.length} shown</caption>
+                <thead>
+                  <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                    <th scope="col" className="px-3 py-2 font-medium">Role</th>
+                    <th scope="col" className="px-3 py-2 font-medium">Source</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">Fit</th>
+                    <th scope="col" className="px-3 py-2 font-medium">Application</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.map((job) => {
+                    const busy = busyJobId === job.id;
+                    const active = job.id === selectedId;
+                    return (
+                      <tr
+                        key={job.id}
+                        aria-selected={active}
+                        onClick={() => setSelectedId(job.id)}
+                        className={cn(
+                          "cursor-pointer border-b border-border last:border-b-0 transition-colors hover:bg-surface-secondary",
+                          active && "bg-primary/5"
                         )}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <Button size="sm" variant="outline" onClick={() => handleAssess(job)} disabled={busy} loading={busy}>
-                            {job.score === null ? "Assess" : "Re-assess"}
-                          </Button>
-                          {job.applicationId === null && job.score !== null ? (
-                            <Button size="sm" onClick={() => handlePrepare(job)} disabled={busy}>
-                              Prepare
+                      >
+                        <td className="px-3 py-2">
+                          <div className="max-w-[22rem] truncate font-medium text-foreground">{job.title}</div>
+                          <div className="max-w-[22rem] truncate text-xs text-muted-foreground">
+                            {job.company}
+                            {job.location ? ` · ${job.location}` : ""}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 text-xs text-muted-foreground">{job.sourceName ?? "—"}</td>
+                        <td className="px-3 py-2 text-right font-medium tabular-nums">
+                          {job.score === null ? (
+                            <span className="text-xs font-normal text-muted-foreground">—</span>
+                          ) : (
+                            job.score
+                          )}
+                        </td>
+                        <td className="px-3 py-2">
+                          {job.applicationId ? (
+                            <Badge variant={job.applicationStatus === "READY_TO_APPLY" ? "success" : "primary"}>
+                              {(job.applicationStatus ?? "").replace(/_/g, " ").toLowerCase()}
+                            </Badge>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">Not tracked</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+                            <Button size="sm" variant="outline" onClick={() => handleAssess(job)} disabled={busy} loading={busy}>
+                              {job.score === null ? "Assess" : "Re-assess"}
                             </Button>
-                          ) : null}
-                        </div>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {visible.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="px-3 py-6 text-center text-sm text-muted-foreground">
+                        No jobs match these filters.{" "}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuery("");
+                            setAssessment("ALL");
+                          }}
+                          className="text-primary underline-offset-4 hover:underline"
+                        >
+                          Clear filters
+                        </button>
                       </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+
+            {selected ? (
+              <div className="lg:sticky lg:top-16 lg:self-start">
+                <JobDetailPanel
+                  key={selected.id}
+                  job={selected}
+                  busy={busyJobId === selected.id}
+                  canPrepare={selected.applicationId === null && selected.score !== null && selected.score >= minFitScore}
+                  minFitScore={minFitScore}
+                  onClose={() => setSelectedId(null)}
+                  onAssess={() => handleAssess(selected)}
+                  onPrepare={() => handlePrepare(selected)}
+                />
+              </div>
+            ) : null}
+          </div>
           </div>
         )}
       </Section>

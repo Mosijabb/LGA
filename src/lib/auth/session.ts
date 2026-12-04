@@ -23,6 +23,8 @@ import { isSessionSecretConfigured } from "@/lib/env/app";
 
 const SESSION_COOKIE = "lga_session";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
+/** Minimum gap between `lastUsedAt` writes, so reads do not each cost a write. */
+const LAST_USED_WRITE_INTERVAL_MS = 60 * 1000;
 const SCRYPT_N = 16384;
 const SCRYPT_R = 8;
 const SCRYPT_P = 1;
@@ -129,9 +131,14 @@ export async function resolveSession(token: string | null | undefined): Promise<
     await prisma.session.delete({ where: { id: session.id } }).catch(() => undefined);
     return null;
   }
-  await prisma.session
-    .update({ where: { id: session.id }, data: { lastUsedAt: new Date() } })
-    .catch(() => undefined);
+  // Touch `lastUsedAt` at most once a minute. Writing it on every request added a
+  // database round trip to each page load without improving session security.
+  const lastUsed = session.lastUsedAt?.getTime() ?? 0;
+  if (Date.now() - lastUsed > LAST_USED_WRITE_INTERVAL_MS) {
+    await prisma.session
+      .update({ where: { id: session.id }, data: { lastUsedAt: new Date() } })
+      .catch(() => undefined);
+  }
   return {
     user: session.user,
     workspaceId: session.workspaceId,

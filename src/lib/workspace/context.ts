@@ -30,7 +30,21 @@ function sharedWorkspaceEnabled(): boolean {
   return process.env.LGA_SHARED_WORKSPACE !== "false";
 }
 
+/**
+ * The shared identity is created once and then never changes, so it is cached per
+ * server instance. This removes three database round trips from every page load in
+ * open-access mode. A cold instance simply re-reads it from the database.
+ */
+let sharedContextCache: WorkspaceContext | null = null;
+
 async function getOrCreateSharedWorkspace(): Promise<WorkspaceContext> {
+  if (sharedContextCache) return sharedContextCache;
+  const resolved = await resolveSharedWorkspace();
+  sharedContextCache = resolved;
+  return resolved;
+}
+
+async function resolveSharedWorkspace(): Promise<WorkspaceContext> {
   // Fast path: the shared user and workspace already exist. Reading first avoids a
   // write (user upsert) on every request, which was a large share of page latency.
   const found = await prisma.user.findUnique({

@@ -149,6 +149,13 @@ export class VercelBlobDocumentStorage implements DocumentStorage {
  * is available where durability is required, this throws rather than pretending
  * the file was stored permanently.
  */
+/**
+ * User-facing guidance for an unconfigured deployment. It names the setting to
+ * change but never reveals a value, a path or an internal error.
+ */
+export const STORAGE_NOT_CONFIGURED_MESSAGE =
+  "Document storage is not configured. Set BLOB_READ_WRITE_TOKEN (Vercel Blob) or LGA_STORAGE_DRIVER=fs for a self-hosted install, then redeploy or restart the app.";
+
 export function getDocumentStorage(): DocumentStorage {
   const env = getAppEnv();
   const requested = env.LGA_STORAGE_DRIVER ?? (env.BLOB_READ_WRITE_TOKEN ? "blob" : undefined);
@@ -157,7 +164,7 @@ export function getDocumentStorage(): DocumentStorage {
 
   if (requested === "blob") {
     if (!env.BLOB_READ_WRITE_TOKEN) {
-      throw appErrors.serviceDisabled("Document storage is not configured.");
+      throw appErrors.serviceDisabled(STORAGE_NOT_CONFIGURED_MESSAGE);
     }
     return new VercelBlobDocumentStorage(env.BLOB_READ_WRITE_TOKEN);
   }
@@ -170,5 +177,5 @@ export function getDocumentStorage(): DocumentStorage {
     return new FilesystemDocumentStorage(env.LGA_UPLOAD_ROOT);
   }
 
-  throw appErrors.serviceDisabled("Document storage is not configured.");
+  throw appErrors.serviceDisabled(STORAGE_NOT_CONFIGURED_MESSAGE);
 }

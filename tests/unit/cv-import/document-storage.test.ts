@@ -11,6 +11,7 @@ vi.mock("server-only", () => ({}));
 import { resetAppEnvCacheForTests } from "@/lib/env/app";
 import {
   FilesystemDocumentStorage,
+  STORAGE_NOT_CONFIGURED_MESSAGE,
   assertSafeStorageKey,
   getDocumentStorage,
 } from "@/lib/storage/document-storage";
@@ -123,5 +124,20 @@ describe("getDocumentStorage (deployment safety)", () => {
     vi.stubEnv("LGA_STORAGE_DRIVER", "blob");
     vi.stubEnv("BLOB_READ_WRITE_TOKEN", "");
     expect(() => getDocumentStorage()).toThrow(/not configured/);
+  });
+
+  it("tells the operator which setting to change, without exposing internals", () => {
+    vi.stubEnv("LGA_STORAGE_DRIVER", "blob");
+    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "");
+    let message = "";
+    try {
+      getDocumentStorage();
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+    expect(message).toBe(STORAGE_NOT_CONFIGURED_MESSAGE);
+    expect(message).toContain("BLOB_READ_WRITE_TOKEN");
+    expect(message).toContain("LGA_STORAGE_DRIVER=fs");
+    expect(message).not.toMatch(/\/|\\|stack|token=/i);
   });
 });

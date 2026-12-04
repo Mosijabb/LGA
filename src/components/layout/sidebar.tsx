@@ -25,12 +25,12 @@ export function Sidebar({
     <nav
       aria-label="Main navigation"
       className={cn(
-        "flex h-full flex-col gap-6 overflow-y-auto border-r border-border bg-surface p-3",
+        "flex h-full flex-col gap-5 overflow-y-auto border-r border-border bg-surface px-2.5 py-3",
         collapsed && "items-center gap-4 px-2",
         className
       )}
     >
-      <div className="flex flex-1 flex-col gap-6">
+      <div className="flex flex-1 flex-col gap-5">
         {groups.map((group) => (
           <SidebarGroup
             key={group.label}
@@ -60,7 +60,7 @@ export function SidebarGroup({
     <div className="flex flex-col gap-1">
       <div
         className={cn(
-          "px-2 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground",
+          "px-2 pb-1 text-xs font-medium uppercase tracking-wider text-muted-foreground",
           collapsed && "sr-only"
         )}
       >
@@ -112,11 +112,11 @@ export function SidebarItem({
   );
 
   const className = cn(
-    "flex h-9 items-center gap-2.5 rounded-md px-2 text-sm font-medium text-muted-foreground transition-colors",
+    "relative flex h-8 items-center gap-2.5 rounded-md px-2 text-sm font-medium text-muted-foreground transition-colors",
     "hover:bg-surface-secondary hover:text-foreground",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
     collapsed && "justify-center",
-    isActive && "bg-primary/10 text-primary",
+    isActive && "bg-surface-secondary text-foreground",
     item.disabled && "pointer-events-none opacity-40"
   );
 
