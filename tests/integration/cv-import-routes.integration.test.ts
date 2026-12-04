@@ -112,12 +112,21 @@ dbSuite("CV import routes: upload contract (PostgreSQL)", () => {
   });
 
   it("blocks unauthenticated access to every endpoint (#6)", async () => {
-    expect((await importRoute.POST(uploadRequest(undefined, "multipage.pdf", "cv.pdf"))).status).toBe(401);
-    expect((await importRoute.GET(new Request(url("/api/cv/import")))).status).toBe(401);
-    expect((await idRoute.GET(new Request(url("/x")), withId("x"))).status).toBe(401);
-    expect((await textRoute.GET(new Request(url("/x")), withId("x"))).status).toBe(401);
-    expect((await retryRoute.POST(new Request(url("/x"), { method: "POST" }), withId("x"))).status).toBe(401);
-    // A garbage cookie is not a session either.
-    expect((await importRoute.GET(new Request(url("/x"), { headers: cookie("not-a-token") }))).status).toBe(401);
+    // Open-access mode (the default) serves anonymous requests from a shared
+    // workspace, so the 401 boundary only exists when that fallback is disabled.
+    const previous = process.env.LGA_SHARED_WORKSPACE;
+    process.env.LGA_SHARED_WORKSPACE = "false";
+    try {
+      expect((await importRoute.POST(uploadRequest(undefined, "multipage.pdf", "cv.pdf"))).status).toBe(401);
+      expect((await importRoute.GET(new Request(url("/api/cv/import")))).status).toBe(401);
+      expect((await idRoute.GET(new Request(url("/x")), withId("x"))).status).toBe(401);
+      expect((await textRoute.GET(new Request(url("/x")), withId("x"))).status).toBe(401);
+      expect((await retryRoute.POST(new Request(url("/x"), { method: "POST" }), withId("x"))).status).toBe(401);
+      // A garbage cookie is not a session either.
+      expect((await importRoute.GET(new Request(url("/x"), { headers: cookie("not-a-token") }))).status).toBe(401);
+    } finally {
+      if (previous === undefined) delete process.env.LGA_SHARED_WORKSPACE;
+      else process.env.LGA_SHARED_WORKSPACE = previous;
+    }
   });
 });
