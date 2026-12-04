@@ -39,16 +39,18 @@ export function CvImportRow({ item, busy, textOpen, onRetry, onToggleText }: CvI
   ].filter(Boolean);
 
   return (
-    <li className="space-y-3 rounded-md border border-border bg-surface p-4">
+    <li className="space-y-4 rounded-lg border border-border bg-surface p-4 shadow-subtle">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <FileText aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-surface-secondary text-muted-foreground">
+            <FileText aria-hidden className="size-5" />
+          </span>
           <div className="min-w-0">
             <p className="truncate text-sm font-medium text-foreground">{item.filename}</p>
             <p className="text-xs text-muted-foreground">{details.join(" · ")}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge variant={status.variant}>{status.label}</Badge>
           {item.status === "EXTRACTED" ? (
             <Button size="sm" variant="outline" loading={busy} onClick={onToggleText} aria-expanded={textOpen !== null}>
@@ -81,7 +83,7 @@ export function CvImportRow({ item, busy, textOpen, onRetry, onToggleText }: CvI
         <pre
           tabIndex={0}
           aria-label={`Extracted text of ${item.filename}`}
-          className="max-h-96 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-surface-secondary p-3 text-sm text-foreground"
+          className="max-h-96 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-surface-secondary p-4 font-sans text-sm leading-relaxed text-foreground"
         >
           {textOpen}
         </pre>

@@ -89,6 +89,8 @@ export interface AppShellProps {
   groups: NavGroup[];
   currentPath?: string;
   sidebar?: React.ReactNode;
+  /** Brand block shown at the top of the sidebar and the mobile drawer. */
+  brand?: React.ReactNode;
   header?: React.ReactNode;
   /** Pins the sidebar to the viewport and scrolls only the content. */
   sidebarFixed?: boolean;

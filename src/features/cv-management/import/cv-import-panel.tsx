@@ -1,21 +1,23 @@
 "use client";
 
 // ---------------------------------------------------------------------------
-// CvImportPanel - minimal CV import UI (Milestone 2.2)
+// CvImportPanel
 // ---------------------------------------------------------------------------
-// Select a PDF/DOCX, watch upload progress, see extraction status, retry
-// transient failures and inspect the extracted text. It never converts the text
-// into a candidate profile and never touches the Master CV.
+// Drag a PDF/DOCX onto the dropzone or pick it with the button, watch upload
+// progress, see extraction status, retry transient failures and inspect the
+// extracted text. It never converts the text into a candidate profile and never
+// touches the Master CV.
 //
 // Usage:
 //   <CvImportPanel initialImports={imports} maxUploadBytes={10 * 1024 * 1024} />
-import { useRef, useState } from "react";
+import { useRef, useState, type DragEvent, type ChangeEvent } from "react";
 import { Upload as UploadIcon } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "@/lib/feedback/toast";
+import { cn } from "@/lib/utils";
 
 import { fetchCvImportText, retryCvImportRequest, uploadCvWithProgress } from "./client-api";
 import { CvImportRow } from "./cv-import-row";
@@ -26,25 +28,26 @@ export interface CvImportPanelProps {
   maxUploadBytes: number;
 }
 
+type Phase = "idle" | "uploading" | "processing";
+
 const ACCEPT = ".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 export function CvImportPanel({ initialImports, maxUploadBytes }: CvImportPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [imports, setImports] = useState(initialImports);
   const [progress, setProgress] = useState<number | null>(null);
-  const [phase, setPhase] = useState<"idle" | "uploading" | "processing">("idle");
+  const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
   const [openText, setOpenText] = useState<{ id: string; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
 
+  const busy = phase !== "idle";
   const limitMb = Math.floor(maxUploadBytes / (1024 * 1024));
   const upsert = (record: CvImportDto) =>
     setImports((current) => [record, ...current.filter((item) => item.id !== record.id)]);
 
-  async function handleFile(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
+  async function importFile(file: File) {
     setError(null);
 
     if (file.size > maxUploadBytes) {
@@ -70,6 +73,26 @@ export function CvImportPanel({ initialImports, maxUploadBytes }: CvImportPanelP
     toast.success(result.data.deduplicated ? "This file was already imported." : "Document imported.");
   }
 
+  function handleInputChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) void importFile(file);
+  }
+
+  function handleDragOver(event: DragEvent<HTMLDivElement>) {
+    if (busy) return;
+    event.preventDefault();
+    setDragging(true);
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setDragging(false);
+    if (busy) return;
+    const file = event.dataTransfer.files?.[0];
+    if (file) void importFile(file);
+  }
+
   async function handleRetry(id: string) {
     setBusyId(id);
     setError(null);
@@ -92,27 +115,42 @@ export function CvImportPanel({ initialImports, maxUploadBytes }: CvImportPanelP
     setBusyId(null);
   }
 
-  const busy = phase !== "idle";
-
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col items-center gap-3 rounded-md border border-border bg-surface p-6 text-center">
-        <UploadIcon aria-hidden className="size-8 text-muted-foreground" />
-        <p className="max-w-prose text-sm text-muted-foreground">
-          Upload a PDF or DOCX CV (up to {limitMb} MB). The original is kept and its text is extracted for review. Your
-          Master CV is not changed.
-        </p>
+    <div className="space-y-5">
+      <div
+        onDragOver={handleDragOver}
+        onDragEnter={handleDragOver}
+        onDragLeave={() => setDragging(false)}
+        onDrop={handleDrop}
+        data-dragging={dragging || undefined}
+        className={cn(
+          "flex flex-col items-center gap-4 rounded-lg border border-dashed border-border-strong bg-surface-secondary/40 px-6 py-10 text-center transition-colors duration-150",
+          dragging && "border-primary bg-primary/5",
+          busy && "opacity-80"
+        )}
+      >
+        <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <UploadIcon aria-hidden className="size-5" />
+        </span>
+        <div className="space-y-1">
+          <p className="text-sm font-medium text-foreground">
+            {dragging ? "Drop your CV to import it" : "Drag and drop your CV here"}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            PDF or DOCX, up to {limitMb} MB. The original is kept and its text is extracted for review.
+          </p>
+        </div>
         <input
           ref={inputRef}
           type="file"
           accept={ACCEPT}
-          onChange={handleFile}
+          onChange={handleInputChange}
           disabled={busy}
           className="sr-only"
           aria-label="Select a PDF or DOCX CV"
         />
         <Button
-          variant="outline"
+          variant="secondary"
           loading={busy}
           loadingText={phase === "uploading" ? "Uploading…" : "Extracting text…"}
           onClick={() => inputRef.current?.click()}
@@ -120,7 +158,7 @@ export function CvImportPanel({ initialImports, maxUploadBytes }: CvImportPanelP
           Select file
         </Button>
         {progress !== null ? (
-          <div className="w-full max-w-sm space-y-1">
+          <div className="w-full max-w-sm space-y-1.5">
             <Progress value={progress} aria-label="Upload progress" />
             <p className="text-xs text-muted-foreground" aria-live="polite">
               {phase === "processing" ? "Extracting text…" : `Uploading ${progress}%`}
@@ -128,6 +166,10 @@ export function CvImportPanel({ initialImports, maxUploadBytes }: CvImportPanelP
           </div>
         ) : null}
       </div>
+
+      <p className="text-xs text-muted-foreground">
+        Your Master CV is not changed by importing. Review the extracted text, then link it when you are ready.
+      </p>
 
       {error ? (
         <Alert variant="danger">
@@ -138,7 +180,7 @@ export function CvImportPanel({ initialImports, maxUploadBytes }: CvImportPanelP
 
       <ul className="space-y-3" aria-label="Imported documents">
         {imports.length === 0 ? (
-          <li className="rounded-md border border-border bg-surface p-4 text-center text-sm text-muted-foreground">
+          <li className="rounded-lg border border-border bg-surface p-6 text-center text-sm text-muted-foreground">
             No documents imported yet.
           </li>
         ) : null}

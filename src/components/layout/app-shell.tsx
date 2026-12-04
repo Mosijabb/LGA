@@ -33,6 +33,7 @@ export function AppShell({
   children,
   groups,
   header,
+  brand,
   className,
 }: AppShellProps) {
   const pathname = usePathname();
@@ -75,7 +76,8 @@ export function AppShell({
   return (
     <div className={cn("min-h-dvh bg-background", className)}>
       <div className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-sidebar lg:flex lg:w-64 lg:flex-col">
-        {navContent}
+        {brand ? <div className="shrink-0 border-b border-border px-5 py-4">{brand}</div> : null}
+        <div className="min-h-0 flex-1">{navContent}</div>
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
@@ -109,7 +111,7 @@ export function AppShell({
             className="fixed inset-y-0 left-0 z-sidebar w-72 max-w-[85vw] border-r border-border bg-surface shadow-modal lg:hidden"
           >
             <div className="flex items-center justify-between border-b border-border px-4 py-3">
-              <span className="text-sm font-semibold text-foreground">Menu</span>
+              {brand ?? <span className="text-sm font-semibold text-foreground">Menu</span>}
               <Button
                 variant="ghost"
                 size="icon"

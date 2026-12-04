@@ -5,7 +5,28 @@ import { AppShell } from "@/components/layout";
 import { appNavGroups } from "@/features/layout";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Button } from "@/components/ui/button";
-import { LogOut } from "lucide-react";
+import { Briefcase, LogOut } from "lucide-react";
+import Link from "next/link";
+
+/** Product mark shown in the sidebar and, compactly, in the mobile header. */
+function Brand({ compact = false }: { compact?: boolean }) {
+  return (
+    <Link
+      href="/dashboard"
+      className="flex min-w-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+    >
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+        <Briefcase aria-hidden className="size-4" />
+      </span>
+      {compact ? null : (
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold leading-tight text-foreground">LGA</span>
+          <span className="block truncate text-xs text-muted-foreground">Job Agent</span>
+        </span>
+      )}
+    </Link>
+  );
+}
 
 export function AppLayout({
   children,
@@ -19,21 +40,26 @@ export function AppLayout({
   return (
     <AppShell
       groups={appNavGroups}
+      brand={<Brand />}
       header={
         <div className="flex flex-1 items-center justify-between gap-3">
-          <h1 className="truncate text-base font-semibold text-foreground">LGA</h1>
-          <div className="flex items-center gap-2">
+          <div className="lg:hidden">
+            <Brand compact />
+          </div>
+          <div className="ml-auto flex items-center gap-1">
             <ThemeToggle />
             {context?.user && (
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
+                aria-label="Sign out"
                 onClick={() => {
                   window.location.assign("/api/auth/logout");
                 }}
-                className="text-xs hidden sm:block"
+                className="gap-1.5 text-muted-foreground hover:text-foreground"
               >
-                <LogOut className="size-4 mr-1" /> Sign out
+                <LogOut className="size-4" aria-hidden />
+                <span className="hidden sm:inline">Sign out</span>
               </Button>
             )}
           </div>
