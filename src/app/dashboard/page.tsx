@@ -4,6 +4,7 @@ import { getWorkspaceContext } from "@/lib/workspace/context";
 import { AppLayout } from "@/components/layout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { FitMeter } from "@/components/ui/fit-meter";
 import { APPLICATION_STATUSES, statusLabel } from "@/app/applications/status";
 import { DAY_MS, DEADLINE_WINDOW_DAYS, WEEKS, loadOverviewData } from "./overview-data";
 
@@ -75,7 +76,7 @@ export default async function DashboardRoute() {
                         {m.job.location ? ` · ${m.job.location}` : ""}
                       </p>
                     </div>
-                    <Badge variant={fitTone(m.score)}>Fit {m.score}</Badge>
+                    <FitMeter score={m.score} />
                   </li>
                 ))}
               </ul>
@@ -192,12 +193,6 @@ function relativeDay(days: number): string {
   if (days <= 0) return "Today";
   if (days === 1) return "Tomorrow";
   return `In ${days} days`;
-}
-
-function fitTone(score: number): "success" | "primary" | "warning" {
-  if (score >= 85) return "success";
-  if (score >= 70) return "primary";
-  return "warning";
 }
 
 function Kpi({ label, value, hint }: { label: string; value: number | string; hint: string }) {

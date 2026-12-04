@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { FitMeter } from "@/components/ui/fit-meter";
 import { toast } from "@/lib/feedback/toast";
 import { cn } from "@/lib/utils";
 import { assessJob, prepareJob } from "@/features/job-discovery/job-actions";
@@ -252,23 +253,31 @@ export function DiscoverClient({ initialJobs, initialTotal, minFitScore }: Disco
                         onClick={() => setSelectedId(job.id)}
                         className={cn(
                           "cursor-pointer border-b border-border last:border-b-0 transition-colors hover:bg-surface-secondary",
-                          active && "bg-primary/5"
+                          active && "bg-primary/5 shadow-[inset_3px_0_0_0_var(--primary)]"
                         )}
                       >
                         <td className="px-3 py-2">
-                          <div className="max-w-[22rem] truncate font-medium text-foreground">{job.title}</div>
-                          <div className="max-w-[22rem] truncate text-xs text-muted-foreground">
-                            {job.company}
-                            {job.location ? ` · ${job.location}` : ""}
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span
+                              aria-hidden
+                              className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-xs font-semibold text-primary"
+                            >
+                              {job.company.trim().slice(0, 2).toUpperCase()}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="max-w-[22rem] truncate font-medium text-foreground">{job.title}</div>
+                              <div className="max-w-[22rem] truncate text-xs text-muted-foreground">
+                                {job.company}
+                                {job.location ? ` · ${job.location}` : ""}
+                              </div>
+                            </div>
                           </div>
                         </td>
                         <td className="px-3 py-2 text-xs text-muted-foreground">{job.sourceName ?? "—"}</td>
-                        <td className="px-3 py-2 text-right font-medium tabular-nums">
-                          {job.score === null ? (
-                            <span className="text-xs font-normal text-muted-foreground">—</span>
-                          ) : (
-                            job.score
-                          )}
+                        <td className="px-3 py-2">
+                          <div className="flex justify-end">
+                            <FitMeter score={job.score} />
+                          </div>
                         </td>
                         <td className="px-3 py-2">
                           {job.applicationId ? (

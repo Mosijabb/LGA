@@ -14,6 +14,7 @@ import { Briefcase, LayoutGrid, List, Search } from "lucide-react";
 import { Header } from "@/components/layout/header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { FitMeter } from "@/components/ui/fit-meter";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/lib/feedback/toast";
@@ -364,7 +365,11 @@ function ApplicationTable({
                   </button>
                 </td>
                 <td className="px-3 py-2 text-muted-foreground">{row.jobCompany}</td>
-                <td className="px-3 py-2 text-right font-medium tabular-nums">{row.fitScore ?? "—"}</td>
+                <td className="px-3 py-2">
+                  <div className="flex justify-end">
+                    <FitMeter score={row.fitScore} />
+                  </div>
+                </td>
                 <td className="px-3 py-2">
                   {complete ? (
                     <Badge variant="success">CV + letter</Badge>
@@ -451,7 +456,7 @@ function PipelineBoard({
                     <span className="block truncate text-sm font-medium text-foreground">{row.jobTitle}</span>
                     <span className="block truncate text-xs text-muted-foreground">{row.jobCompany}</span>
                     <span className="mt-1 block text-xs tabular-nums text-muted-foreground">
-                      Fit {row.fitScore ?? "—"}
+                      <FitMeter score={row.fitScore} />
                     </span>
                   </button>
                 </li>
