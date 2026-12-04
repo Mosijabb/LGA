@@ -233,3 +233,99 @@ export function formatCost(cost: Decimal | null | undefined, basis?: string): st
   const suffix = basis === "ACTUAL" ? "actual" : basis === "ESTIMATED" ? "estimated" : "";
   return suffix ? `${formatted} ${suffix}` : formatted;
 }
+
+/**
+ * AI execution facade for domain features
+ * ---------------------------------------------------------------------------
+ * Runs a domain feature's structured call through the agent execution service
+ * and returns a typed, non-throwing outcome, so route handlers can map failures
+ * to HTTP status codes without catching raw exceptions.
+ *
+ * This deliberately does NOT reimplement usage/cost accounting: `executeStructured`
+ * already records `UsageRecord` + execution attempts. It adds (a) a result type
+ * and (b) the domain skill plumbing. Callers needing raw control should use
+ * `executeStructured` directly.
+ */
+
+export type AiOutcome<T> =
+  | {
+      ok: true;
+      data: T;
+      modelId: string;
+      promptTokens: number | null;
+      completionTokens: number | null;
+    }
+  | {
+      ok: false;
+      code: "AI_DISABLED" | "RATE_LIMITED" | "INVALID_MODEL" | "VALIDATION_ERROR" | "UNAVAILABLE";
+      message: string;
+      details?: Record<string, unknown>;
+    };
+
+export type AiTask = "job_extraction" | "job_matching";
+
+const DEFAULT_MAX_TOKENS: Record<AiTask, number> = {
+  job_extraction: 2_000,
+  job_matching: 900,
+};
+
+/**
+ * Run a structured completion and normalize it into an `AiOutcome`.
+ */
+export async function runStructured<T>(input: {
+  workspaceId: string;
+  task: AiTask;
+  messages: Array<{ role: "system" | "user" | "assistant"; content: string }>;
+  responseSchema: { name: string; description: string; schema: object };
+  maxTokens?: number;
+  temperature?: number;
+  model?: string;
+  retries?: number;
+}): Promise<AiOutcome<T>> {
+  const { workspaceId, task, messages, responseSchema, maxTokens, temperature, model, retries = 0 } = input;
+
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      const outcome = await executeStructured<T>({
+        workspaceId,
+        task,
+        messages,
+        responseSchema,
+        maxTokens: Math.min(maxTokens ?? DEFAULT_MAX_TOKENS[task], 16_384),
+        temperature,
+        runtimeOverride: model ? { modelId: model } : undefined,
+      });
+      return {
+        ok: true,
+        data: outcome.data,
+        modelId: outcome.modelId,
+        promptTokens: outcome.promptTokens,
+        completionTokens: outcome.completionTokens,
+      };
+    } catch (error) {
+      lastError = error;
+      if (attempt < retries) await sleep(backoff(attempt));
+    }
+  }
+
+  const normalized = normalizeExecutionError(lastError);
+  switch (normalized.code) {
+    case "RATE_LIMIT_EXCEEDED":
+      return { ok: false, code: "RATE_LIMITED", message: normalized.message };
+    case "VALIDATION_ERROR":
+      return { ok: false, code: "VALIDATION_ERROR", message: normalized.message };
+    case "UNAUTHENTICATED":
+      return { ok: false, code: "AI_DISABLED", message: normalized.message };
+    default:
+      return { ok: false, code: "UNAVAILABLE", message: normalized.message };
+  }
+}
+
+function backoff(attemptIndex: number): number {
+  return Math.min(2_000, 250 * 2 ** attemptIndex);
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
