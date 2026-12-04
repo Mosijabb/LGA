@@ -115,6 +115,25 @@ export function CvImportPanel({ initialImports, maxUploadBytes }: CvImportPanelP
     setBusyId(null);
   }
 
+  async function handleBuildMaster(id: string) {
+    setBusyId(id);
+    setError(null);
+    try {
+      const res = await fetch("/api/cv/master/from-import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ importId: id }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error?.message ?? "Failed to build Master CV.");
+      toast.success("Master CV built from this import.");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Failed to build Master CV.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
     <div className="space-y-5">
       <div
@@ -192,6 +211,7 @@ export function CvImportPanel({ initialImports, maxUploadBytes }: CvImportPanelP
             textOpen={openText?.id === item.id ? openText.text : null}
             onRetry={() => handleRetry(item.id)}
             onToggleText={() => handleToggleText(item.id)}
+            onBuildMaster={item.status === "EXTRACTED" ? () => handleBuildMaster(item.id) : undefined}
           />
         ))}
       </ul>

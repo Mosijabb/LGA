@@ -28,9 +28,10 @@ export interface CvImportRowProps {
   textOpen: string | null;
   onRetry: () => void;
   onToggleText: () => void;
+  onBuildMaster?: () => void;
 }
 
-export function CvImportRow({ item, busy, textOpen, onRetry, onToggleText }: CvImportRowProps) {
+export function CvImportRow({ item, busy, textOpen, onRetry, onToggleText, onBuildMaster }: CvImportRowProps) {
   const status = STATUS_PRESENTATION[item.status] ?? { label: item.status, variant: "neutral" as const };
   const details = [
     formatFileSize(item.sizeBytes),
@@ -53,9 +54,16 @@ export function CvImportRow({ item, busy, textOpen, onRetry, onToggleText }: CvI
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={status.variant}>{status.label}</Badge>
           {item.status === "EXTRACTED" ? (
-            <Button size="sm" variant="outline" loading={busy} onClick={onToggleText} aria-expanded={textOpen !== null}>
-              {textOpen !== null ? "Hide text" : "View text"}
-            </Button>
+            <>
+              <Button size="sm" variant="outline" loading={busy} onClick={onToggleText} aria-expanded={textOpen !== null}>
+                {textOpen !== null ? "Hide text" : "View text"}
+              </Button>
+              {onBuildMaster && (
+                <Button size="sm" loading={busy} onClick={onBuildMaster}>
+                  Build Master CV
+                </Button>
+              )}
+            </>
           ) : null}
           {item.retryable ? (
             <Button size="sm" variant="outline" loading={busy} onClick={onRetry}>
