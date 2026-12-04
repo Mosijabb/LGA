@@ -9,45 +9,26 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/lib/feedback/toast";
 import { Label } from "@/components/ui/label";
-import { Upload, FileText, Save } from "lucide-react";
+import { FileText, Save } from "lucide-react";
+import { CvImportPanel } from "@/features/cv-management/import/cv-import-panel";
+import type { CvImportDto } from "@/features/cv-management/import/serialize";
 
 interface CvClientProps {
   initialUploads: any[];
   initialMasterCv: any;
+  initialImports: CvImportDto[];
+  maxUploadBytes: number;
 }
 
-export function CvClient({ initialUploads, initialMasterCv }: CvClientProps) {
-  const [uploads, setUploads] = useState(initialUploads);
+export function CvClient({ initialUploads, initialMasterCv, initialImports, maxUploadBytes }: CvClientProps) {
+  // Legacy (pre-import) uploads; read-only here. New uploads go through CvImportPanel.
+  const [uploads] = useState(initialUploads);
   const [masterCv, setMasterCv] = useState(initialMasterCv);
   const [editing, setEditing] = useState(false);
   const [careerObjective, setCareerObjective] = useState(
     masterCv?.careerObjective ?? ""
   );
   const [preferences, setPreferences] = useState("");
-
-  async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const formData = new FormData();
-    formData.append("file", file);
-
-    try {
-      const res = await fetch("/api/cv", {
-        method: "POST",
-        body: formData,
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setUploads([data.data.upload, ...uploads]);
-        toast.success("CV uploaded successfully");
-      } else {
-        toast.error("Failed to upload CV");
-      }
-    } catch {
-      toast.error("Failed to upload CV");
-    }
-  }
 
   async function handleLinkToMaster(uploadId: string) {
     try {
@@ -95,22 +76,11 @@ export function CvClient({ initialUploads, initialMasterCv }: CvClientProps) {
     <div className="space-y-6">
       <Header title="CV & Profile" description="Manage your master CV and application documents." />
 
-      <Section title="Upload CV" description="Upload your CV (PDF, DOCX, TXT, MD).">
-        <div className="rounded-md border border-border bg-surface p-6 flex flex-col items-center gap-4">
-          <Upload className="size-8 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">
-            Drag and drop your CV here, or click to select a file
-          </p>
-          <input type="file" accept=".pdf,.docx,.txt,.md" onChange={handleUpload} className="sr-only" />
-          <Button
-            onClick={() =>
-              (document.querySelector("input[type='file']") as HTMLInputElement)?.click()
-            }
-            variant="outline"
-          >
-            Select file
-          </Button>
-        </div>
+      <Section
+        title="Import CV"
+        description="Upload a PDF or DOCX to extract its text for review. This does not change your Master CV."
+      >
+        <CvImportPanel initialImports={initialImports} maxUploadBytes={maxUploadBytes} />
       </Section>
 
       <Section title="Master CV" description="Your canonical profile used for matching.">

@@ -179,13 +179,21 @@ enum RemotePreference {
   ANY
 }
 
-/// Storage of an uploaded CV file. The binary lives on local disk (or object
-/// storage) under a generated key; the row holds metadata and a checksum.
+/// Storage of an uploaded CV file. The binary lives in object storage (or local
+/// disk in development) under a generated key; the row holds metadata, a
+/// checksum and the document-import lifecycle.
+///
+/// Import lifecycle (ownerType = CV_IMPORT):
+///   PENDING (uploaded, stored) -> PROCESSING -> EXTRACTED | OCR_REQUIRED | FAILED
+/// READY is the legacy "stored and usable" state used by the original CV upload
+/// route and is never produced by the import pipeline.
 enum UploadStatus {
   PENDING
   PROCESSING
   READY
   FAILED
+  EXTRACTED
+  OCR_REQUIRED
 }
 
 /// Lifecycle of a generated CV.
@@ -608,25 +616,47 @@ model CvVersion {
   @@index([workspaceId, createdAt])
 }
 
-/// A binary file upload (CV import or generated export). Metadata only; bytes
-/// live in the filesystem (or object storage) under a generated key.
+/// A binary file upload (CV import or generated export). Bytes live in object
+/// storage (or the filesystem in development) under a server-generated key; this
+/// row holds metadata plus, for CV imports, the extracted text and extraction
+/// metadata. Extracted content is kept here, separate from the canonical
+/// MasterCv, and never overwrites it.
 model Upload {
   id             String       @id @default(cuid())
   workspaceId    String
   ownerType      String
   ownerId        String?
+  /// Original client filename, sanitised. Metadata only - never a storage path.
   filename       String
+  /// Content type detected from the file signature (not the browser value).
   mimeType       String
   sizeBytes      Int
   sha256         String
   storageKey     String
   status         UploadStatus @default(PENDING)
   variant        String?
+  /// Idempotency key (e.g. `cv-import:<sha256>`). NULL for legacy rows, which
+  /// Postgres treats as distinct in the unique index below.
+  dedupeKey      String?
+  extractedText  String?
+  extractedAt    DateTime?
+  pageCount      Int?
+  /// Parser identifier, e.g. `pdf-parse@2` or `mammoth@1`.
+  parser         String?
+  /// Non-sensitive technical metadata (char count, warnings, timings).
+  extractionMeta Json?
+  /// Stable machine-readable failure code (never document content).
+  errorCode      String?
+  /// Safe, user-facing failure message.
+  errorMessage   String?
+  attemptCount   Int          @default(0)
+  processingStartedAt DateTime?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
+  @@unique([workspaceId, dedupeKey])
   @@index([workspaceId, ownerType])
 }
 

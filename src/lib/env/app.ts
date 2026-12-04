@@ -41,6 +41,21 @@ const appEnvSchema = z.object({
     .transform((v) => v === "true" || v === "1"),
   /// Filesystem root for generated PDF/DOCX exports and uploaded CVs.
   LGA_DATA_DIR: z.string().default(".lga/data"),
+  /// Document storage driver for CV imports. `blob` = Vercel Blob (durable,
+  /// required in production); `fs` = local disk (development/test only, never
+  /// durable on Vercel). When unset: `blob` if BLOB_READ_WRITE_TOKEN is present,
+  /// otherwise `fs` outside production, otherwise storage is reported as
+  /// unconfigured (fail closed).
+  LGA_STORAGE_DRIVER: z.enum(["blob", "fs"]).optional(),
+  /// Vercel Blob read/write token (server-only). Required for the `blob` driver.
+  BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),
+  /// Maximum accepted CV upload size in bytes (default 10 MB).
+  LGA_CV_MAX_UPLOAD_BYTES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(100 * 1024 * 1024)
+    .default(10 * 1024 * 1024),
 });
 
 export type AppEnv = z.infer<typeof appEnvSchema>;
@@ -51,6 +66,9 @@ const parseAppEnv = (input: NodeJS.ProcessEnv): AppEnv => {
     LGA_SESSION_SECRET: input.LGA_SESSION_SECRET?.trim(),
     LGA_UPLOAD_ROOT: input.LGA_UPLOAD_ROOT?.trim(),
     LGA_DATA_DIR: input.LGA_DATA_DIR?.trim(),
+    LGA_STORAGE_DRIVER: input.LGA_STORAGE_DRIVER?.trim() || undefined,
+    BLOB_READ_WRITE_TOKEN: input.BLOB_READ_WRITE_TOKEN?.trim() || undefined,
+    LGA_CV_MAX_UPLOAD_BYTES: input.LGA_CV_MAX_UPLOAD_BYTES?.trim() || undefined,
     LGA_ADMIN_EMAIL: input.LGA_ADMIN_EMAIL?.trim(),
     LGA_ADMIN_PASSWORD: input.LGA_ADMIN_PASSWORD?.trim(),
     LGA_SEED_DEV: input.LGA_SEED_DEV,
@@ -71,6 +89,11 @@ export function getAppEnv(): AppEnv {
     cached = parseAppEnv(process.env);
   }
   return cached;
+}
+
+/** Clear the cached environment. Intended for tests that stub `process.env`. */
+export function resetAppEnvCacheForTests(): void {
+  cached = null;
 }
 
 /** True when the encryption key is configured (required for provider secrets). */

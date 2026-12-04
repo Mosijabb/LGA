@@ -9,6 +9,19 @@ import type { NextConfig } from "next";
  * script/chart/analytics SDK, relax or nonce the policy there rather than here.
  */
 const nextConfig: NextConfig = {
+  // CV import (Milestone 2.2): pdf-parse drives pdfjs-dist, which loads its worker
+  // (`pdf.worker.mjs`) from disk at runtime. If the bundler inlines these
+  // packages the worker file is not emitted and every PDF fails to parse. Keeping
+  // them external makes Next/Vercel load them from node_modules (and trace the
+  // worker file into the serverless function).
+  serverExternalPackages: ["pdf-parse", "pdfjs-dist"],
+  // The worker is loaded through a dynamic relative import that file tracing
+  // cannot see, so it must be listed explicitly or it is missing from the Vercel
+  // function bundle. Only the routes that parse PDFs need it.
+  outputFileTracingIncludes: {
+    "/api/cv/import": ["./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"],
+    "/api/cv/import/[id]/retry": ["./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"],
+  },
   async headers() {
     return [
       {

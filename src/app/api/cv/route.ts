@@ -10,9 +10,16 @@ import { appErrors } from "@/lib/errors/app-error";
 
 export const dynamic = "force-dynamic";
 
+// Documents imported through /api/cv/import (ownerType CV_IMPORT) are managed by
+// that pipeline: their originals live in object storage and their text is kept
+// separate from the Master CV. The legacy routes below must neither list nor
+// link them (linking would overwrite the Master CV from a disk read that cannot
+// succeed for them).
+const LEGACY_UPLOADS = { ownerType: { not: "CV_IMPORT" } } as const;
+
 export const GET = route(async ({ workspace }) => {
   const uploads = await prisma.upload.findMany({
-    where: { workspaceId: workspace.workspaceId },
+    where: { workspaceId: workspace.workspaceId, ...LEGACY_UPLOADS },
     select: {
       id: true, filename: true, mimeType: true, sizeBytes: true, status: true, variant: true,
       storageKey: true, createdAt: true, updatedAt: true, ownerType: true, ownerId: true,
@@ -35,7 +42,7 @@ export const PATCH = route(async ({ request, workspace }) => {
   if (!parsed.success) return fail(appErrors.validation("Invalid CV update"), 400);
 
   const upload = await prisma.upload.findFirst({
-    where: { id: parsed.data.uploadId, workspaceId: workspace.workspaceId },
+    where: { id: parsed.data.uploadId, workspaceId: workspace.workspaceId, ...LEGACY_UPLOADS },
   });
   if (!upload) return fail(appErrors.notFound("Upload not found"), 404);
 
