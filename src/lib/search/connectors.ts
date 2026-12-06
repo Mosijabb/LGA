@@ -19,6 +19,21 @@
  # RSS / custom URL
  * Parses an RSS/Atom feed of job items. Useful for career-page feeds.
  */
+// --- Query construction ---------------------------------------------------
+// Every source has its own search-parameter name, but the search terms a user
+// enters are the same: the free-text `query` plus any comma-separated
+// `keywords`. `keywordTerms` / `searchString` normalize both into a single
+// de-duplicated list so no source silently drops the user's terms.
+function keywordTerms(query: SearchQueryContext): string[] {
+  const fromQuery = query.query ? query.query.split(/[,;]+/).map((t) => t.trim()) : [];
+  const fromKeywords = (query.keywords ?? []).map((k) => k.trim());
+  return Array.from(new Set([...fromQuery, ...fromKeywords].filter((t) => t.length > 0)));
+}
+
+/** A space-joined search string used by APIs that accept one `q`/`search` field. */
+function searchString(query: SearchQueryContext): string {
+  return keywordTerms(query).join(" ");
+}
 import type { FetchResult, JobConnector, JobSourceConfig, NormalizedJob, SearchQueryContext } from "./types";
 
 const USER_AGENT = "LagomiumJobAgent/1.0 (+https://lagomium.local)";
@@ -153,7 +168,8 @@ const lever: JobConnector = {
     const url = new URL(`https://api.lever.co/v0/postings/${encodeURIComponent(company)}`);
     url.searchParams.set("mode", "json");
     url.searchParams.set("limit", String(Math.min(query.limit ?? config.requestLimit ?? 50, 200)));
-    if (query.query) url.searchParams.set("q", query.query);
+    const search = searchString(query);
+    if (search) url.searchParams.set("q", search);
 
     try {
       const data = (await getJson(url.toString())) as unknown;
@@ -236,7 +252,8 @@ const adzuna: JobConnector = {
     url.searchParams.set("app_id", appId);
     url.searchParams.set("app_key", appKey);
     url.searchParams.set("results_per_page", String(Math.min(query.limit ?? config.requestLimit ?? 50, 50)));
-    if (query.query) url.searchParams.set("what", query.query);
+    const search = searchString(query);
+    if (search) url.searchParams.set("what", search);
     if (query.locations?.[0]) url.searchParams.set("where", query.locations[0]);
     if (query.countries?.[0] && country !== query.countries[0]) {
       // Adzuna encodes the country in the path; use it when provided.
@@ -472,7 +489,7 @@ const arbetsformedlingen: JobConnector = {
     const url = new URL(ARBETSFORMEDLINGEN_SEARCH);
     url.searchParams.set("limit", String(Math.min(query.limit ?? config.requestLimit ?? 50, 100)));
     url.searchParams.set("published-after", publishedAfterIso(query.publicationDays ?? 14));
-    const keyword = (query.query ?? query.keywords?.join(" ") ?? (config.config?.["query"] as string | undefined) ?? "").trim();
+    const keyword = searchString(query).trim();
     if (keyword) url.searchParams.set("q", keyword);
     const region = ((config.config?.["region"] as string | undefined) ?? query.locations?.[0] ?? "").trim();
     if (region) url.searchParams.set("region", region);
@@ -674,8 +691,8 @@ const himalayas: JobConnector = {
   async fetch(config, query) {
     const url = new URL("https://himalayas.app/jobs/api");
     url.searchParams.set("limit", String(Math.min(query.limit ?? config.requestLimit ?? 50, 100)));
-    if (query.query) url.searchParams.set("search", query.query);
-    if (config.config?.query) url.searchParams.set("search", String(config.config.query));
+    const search = searchString(query);
+    if (search) url.searchParams.set("search", search);
     if (query.remote === "REMOTE") url.searchParams.set("remote", "true");
 
     try {
@@ -742,8 +759,8 @@ const remotive: JobConnector = {
   async fetch(config, query) {
     const url = new URL("https://remotive.com/api/remote-jobs");
     url.searchParams.set("limit", String(Math.min(query.limit ?? config.requestLimit ?? 50, 100)));
-    if (query.query) url.searchParams.set("search", query.query);
-    if (config.config?.query) url.searchParams.set("search", String(config.config.query));
+    const search = searchString(query);
+    if (search) url.searchParams.set("search", search);
 
     try {
       const data = await getJson(url.toString());
@@ -815,20 +832,13 @@ const remoteok: JobConnector = {
       }
       const jobsData = data.slice(1) as Array<Record<string, unknown>>;
       let filtered = jobsData;
-      if (query.query) {
-        const q = query.query.toLowerCase();
-        filtered = filtered.filter((j) =>
-          text(j.position).toLowerCase().includes(q) ||
-          text(j.company).toLowerCase().includes(q) ||
-          text(j.tags).toLowerCase().includes(q)
-        );
-      }
-      if (config.config?.query) {
-        const q = String(config.config.query).toLowerCase();
-        filtered = filtered.filter((j) =>
-          text(j.position).toLowerCase().includes(q) ||
-          text(j.company).toLowerCase().includes(q) ||
-          text(j.tags).toLowerCase().includes(q)
+      if (query.query || query.keywords?.length) {
+        const q = searchString(query).toLowerCase();
+        filtered = filtered.filter(
+          (j) =>
+            text(j.position).toLowerCase().includes(q) ||
+            text(j.company).toLowerCase().includes(q) ||
+            text(j.tags).toLowerCase().includes(q)
         );
       }
       const limit = query.limit ?? config.requestLimit ?? 50;
@@ -887,8 +897,8 @@ const jobicy: JobConnector = {
   async fetch(config, query) {
     const url = new URL("https://jobicy.com/api/v2/remote-jobs");
     url.searchParams.set("count", String(Math.min(query.limit ?? config.requestLimit ?? 50, 100)));
-    if (query.query) url.searchParams.set("search", query.query);
-    if (config.config?.query) url.searchParams.set("search", String(config.config.query));
+    const search = searchString(query);
+    if (search) url.searchParams.set("search", search);
     if (query.locations?.[0]) url.searchParams.set("location", query.locations[0]);
 
     try {
@@ -955,8 +965,8 @@ const arbeitnow: JobConnector = {
     const url = new URL("https://www.arbeitnow.com/api/job-board-api");
     url.searchParams.set("limit", String(Math.min(query.limit ?? config.requestLimit ?? 50, 100)));
     url.searchParams.set("page", "1");
-    if (query.query) url.searchParams.set("search", query.query);
-    if (config.config?.query) url.searchParams.set("search", String(config.config.query));
+    const search = searchString(query);
+    if (search) url.searchParams.set("search", search);
 
     try {
       const data = await getJson(url.toString());
@@ -1023,8 +1033,8 @@ const eures: JobConnector = {
     const url = new URL("https://ec.europa.eu/eures/eures-apps/searchengine/api/search");
     url.searchParams.set("resultsPerPage", String(Math.min(query.limit ?? config.requestLimit ?? 50, 100)));
     url.searchParams.set("page", "1");
-    if (query.query) url.searchParams.set("keywords", query.query);
-    if (config.config?.query) url.searchParams.set("keywords", String(config.config.query));
+    const search = searchString(query);
+    if (search) url.searchParams.set("keywords", search);
     if (query.countries?.[0]) url.searchParams.set("country", query.countries[0]);
 
     try {
@@ -1108,8 +1118,8 @@ const bundesagentur: JobConnector = {
     const url = new URL("https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/app/jobs");
     url.searchParams.set("size", String(Math.min(query.limit ?? config.requestLimit ?? 50, 100)));
     url.searchParams.set("page", "0");
-    if (query.query) url.searchParams.set("what", query.query);
-    if (config.config?.query) url.searchParams.set("what", String(config.config.query));
+    const search = searchString(query);
+    if (search) url.searchParams.set("what", search);
     if (query.locations?.[0]) url.searchParams.set("where", query.locations[0]);
     if (query.remote === "REMOTE") url.searchParams.set("remote", "true");
 
@@ -1185,8 +1195,8 @@ const usajobs: JobConnector = {
     const url = new URL("https://data.usajobs.gov/api/search");
     url.searchParams.set("ResultsPerPage", String(Math.min(query.limit ?? config.requestLimit ?? 50, 100)));
     url.searchParams.set("Page", "1");
-    if (query.query) url.searchParams.set("Keyword", query.query);
-    if (config.config?.query) url.searchParams.set("Keyword", String(config.config.query));
+    const search = searchString(query);
+    if (search) url.searchParams.set("Keyword", search);
     if (query.locations?.[0]) url.searchParams.set("LocationName", query.locations[0]);
     if (query.remote === "REMOTE") url.searchParams.set("TeleworkEligible", "true");
 
@@ -1280,8 +1290,10 @@ const jobtechJobstream: JobConnector = {
     const url = new URL("https://jobstream.api.jobtechdev.se/stream");
     url.searchParams.set("limit", String(Math.min(query.limit ?? config.requestLimit ?? 50, 1000)));
     if (config.config?.cursor) url.searchParams.set("cursor", String(config.config.cursor));
-    if (query.query) url.searchParams.set("q", query.query);
+    const search = searchString(query);
+    if (search) url.searchParams.set("q", search);
     if (query.locations?.[0]) url.searchParams.set("region", query.locations[0]);
+    if (query.companies?.length) url.searchParams.set("company", query.companies.join(","));
 
     try {
       const data = await getJson(url.toString());
@@ -1319,8 +1331,8 @@ const jobtechLinks: JobConnector = {
   async fetch(config, query) {
     const url = new URL("https://links.api.jobtechdev.se/search");
     url.searchParams.set("limit", String(Math.min(query.limit ?? config.requestLimit ?? 50, 100)));
-    if (query.query) url.searchParams.set("q", query.query);
-    if (config.config?.query) url.searchParams.set("q", String(config.config.query));
+    const search = searchString(query);
+    if (search) url.searchParams.set("q", search);
     if (query.locations?.[0]) url.searchParams.set("region", query.locations[0]);
 
     try {

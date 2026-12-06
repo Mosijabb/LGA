@@ -72,9 +72,23 @@ export interface DiscoverClientProps {
   minFitScore: number;
   /** A QUEUED/RUNNING run to resume polling (so leaving the page keeps tracking). */
   activeRunId?: string | null;
+  /** Saved search preferences, prefilled into the ad-hoc search box. */
+  defaultKeywords?: string;
+  defaultLocations?: string;
+  defaultRemote?: "ANY" | "REMOTE" | "HYBRID" | "ON_SITE";
+  defaultEmploymentTypes?: string[];
 }
 
-export function DiscoverClient({ initialJobs, initialTotal, minFitScore, activeRunId = null }: DiscoverClientProps) {
+export function DiscoverClient({
+  initialJobs,
+  initialTotal,
+  minFitScore,
+  activeRunId = null,
+  defaultKeywords = "",
+  defaultLocations = "",
+  defaultRemote = "ANY",
+  defaultEmploymentTypes = [],
+}: DiscoverClientProps) {
   const [jobs, setJobs] = useState<DiscoverJobView[]>(initialJobs);
   const [total, setTotal] = useState(initialTotal);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -88,8 +102,10 @@ export function DiscoverClient({ initialJobs, initialTotal, minFitScore, activeR
   const [assessment, setAssessment] = useState<"ALL" | "ASSESSED" | "UNASSESSED" | "ABOVE">("ALL");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Search terms for the next discovery run (ad-hoc; not a saved profile).
-  const [searchTerm, setSearchTerm] = useState("");
-  const [locationTerm, setLocationTerm] = useState("");
+  const [searchTerm, setSearchTerm] = useState(defaultKeywords);
+  const [locationTerm, setLocationTerm] = useState(defaultLocations);
+  const [remote, setRemote] = useState<"ANY" | "REMOTE" | "HYBRID" | "ON_SITE">(defaultRemote);
+  const [employmentTypes, setEmploymentTypes] = useState<string[]>(defaultEmploymentTypes);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const polling = useRef(false);
 
@@ -131,6 +147,8 @@ export function DiscoverClient({ initialJobs, initialTotal, minFitScore, activeR
           query: searchTerm.trim() || undefined,
           keywords: keywords.length ? keywords : undefined,
           locations: locations.length ? locations : undefined,
+          remote,
+          employmentTypes: employmentTypes.length ? employmentTypes : undefined,
         }),
       });
       const body = await res.json().catch(() => null);
@@ -287,6 +305,45 @@ export function DiscoverClient({ initialJobs, initialTotal, minFitScore, activeR
               className="h-9"
             />
           </div>
+          <div className="min-w-[12rem] space-y-2">
+            <label htmlFor="discover-remote" className="text-sm font-medium text-foreground">
+              Work setup
+            </label>
+            <select
+              id="discover-remote"
+              value={remote}
+              onChange={(e) => setRemote(e.target.value as "ANY" | "REMOTE" | "HYBRID" | "ON_SITE")}
+              className="h-9 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            >
+              <option value="ANY">Any</option>
+              <option value="REMOTE">Remote</option>
+              <option value="HYBRID">Hybrid</option>
+              <option value="ON_SITE">On-site</option>
+            </select>
+          </div>
+          <div className="min-w-[12rem] space-y-2">
+            <label htmlFor="discover-employment" className="text-sm font-medium text-foreground">
+              Employment
+            </label>
+            <select
+              id="discover-employment"
+              multiple
+              value={employmentTypes}
+              onChange={(e) =>
+                setEmploymentTypes(
+                  Array.from(e.target.selectedOptions, (option) => option.value)
+                )
+              }
+              className="h-9 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+              title="Hold Ctrl/Cmd to select multiple"
+            >
+              <option value="FULL_TIME">Full-time</option>
+              <option value="PART_TIME">Part-time</option>
+              <option value="CONTRACT">Contract</option>
+              <option value="INTERNSHIP">Internship</option>
+              <option value="TEMPORARY">Temporary</option>
+            </select>
+          </div>
           <Button onClick={startDiscovery} loading={starting} loadingText="Starting…">
             <Search className="size-4 mr-2" aria-hidden /> Start discovery
           </Button>
@@ -295,7 +352,8 @@ export function DiscoverClient({ initialJobs, initialTotal, minFitScore, activeR
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Comma-separate multiple values. Terms apply to this run only; your saved sources run in parallel.
+          Comma-separate multiple keywords or locations. Work setup and employment apply to this run. Terms
+          override your saved search preferences for this run only.
         </p>
         {sources.length > 0 ? (
           <div className="space-y-1.5 rounded-md border border-border bg-surface-secondary p-3">

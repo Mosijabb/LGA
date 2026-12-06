@@ -1,7 +1,13 @@
 import { z } from "zod";
 
 import { route, ok, fail } from "@/lib/api/handlers";
-import { upsertIntegrationConnection } from "@/lib/db/repositories/providers";
+import {
+  listIntegrationConnections,
+  upsertIntegrationConnection,
+  markConnectionSync,
+} from "@/lib/db/repositories/providers";
+import { decryptSecret } from "@/lib/security/crypto";
+import { getConnector } from "@/lib/search/connectors";
 import { DEFAULT_ENABLED_PROVIDERS } from "@/features/job-discovery/source-registry";
 import { getCuratedByProvider } from "@/features/job-discovery/curated-companies";
 
@@ -89,11 +95,34 @@ export const POST = route(async ({ request, workspace }) => {
     }
   }
 
-  // 3. Optionally test all connections
+  // 3. Optionally test all connections and surface the outcome per source.
+  const tested: Array<{ providerType: string; name: string; ok: boolean; message?: string }> = [];
   if (testConnections) {
-    // Note: In production, you'd call the test endpoint for each connection
-    // For now, we just return the creation results
+    const saved = await listIntegrationConnections(workspace.workspaceId);
+    for (const c of saved) {
+      const connector = getConnector(c.providerType);
+      if (!connector) continue;
+      try {
+        const secret = c.secretCiphertext ? decryptSecret(c.secretCiphertext) : null;
+        const result = await connector.test({
+          providerType: c.providerType,
+          endpoint: c.endpoint ?? undefined,
+          config: (c.config ?? {}) as Record<string, unknown>,
+          secret,
+        });
+        await markConnectionSync(c.id, result.ok ? "OK" : "ERROR", result.ok ? null : result.message);
+        tested.push({ providerType: c.providerType, name: c.name, ok: result.ok, message: result.message });
+      } catch (error) {
+        await markConnectionSync(c.id, "ERROR", error instanceof Error ? error.message : "Unknown error");
+        tested.push({
+          providerType: c.providerType,
+          name: c.name,
+          ok: false,
+          message: error instanceof Error ? error.message : "Unknown error",
+        });
+      }
+    }
   }
 
-  return ok({ results });
+  return ok({ results, tested });
 });

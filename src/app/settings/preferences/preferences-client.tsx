@@ -454,7 +454,6 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
           </Button>
         </div>
       </div>
-    </div>
   );
 }
 

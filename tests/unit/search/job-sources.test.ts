@@ -106,6 +106,119 @@ describe("Arbetsförmedlingen connector", () => {
   });
 });
 
+describe("search terms are forwarded to every source", () => {
+  // Regression: the run builds a single search string from `query` plus the
+  // comma-separated `keywords`. Every connector must forward both, otherwise a
+  // user's multi-keyword search silently degrades to an unfiltered first page.
+  // Each mock returns a valid, empty shape so the test only asserts the URL.
+
+  function expectParamSpy(spy: ReturnType<typeof vi.fn>, param: string, expected: string) {
+    const url = new URL(String(spy.mock.calls[0]?.[0]));
+    expect(url.searchParams.get(param)).toBe(expected);
+  }
+
+  it("Arbetsförmedlingen joins query and keywords into `q`", async () => {
+    const connector = getConnector("arbetsformedlingen")!;
+    const spy = mockFetchJson({ total: { value: 0 }, hits: [] });
+    await connector.fetch({ providerType: "arbetsformedlingen" }, { query: "python", keywords: ["data", "engineer"] });
+    expectParamSpy(spy, "q", "python data engineer");
+  });
+
+  it("Lever joins query and keywords into `q`", async () => {
+    const connector = getConnector("lever")!;
+    const spy = mockFetchJson([]);
+    await connector.fetch({ providerType: "lever", config: { company: "acme" } }, { query: "python", keywords: ["data"] });
+    expectParamSpy(spy, "q", "python data");
+  });
+
+  it("Adzuna joins query and keywords into `what`", async () => {
+    const connector = getConnector("adzuna")!;
+    const spy = mockFetchJson({ results: [] });
+    await connector.fetch(
+      { providerType: "adzuna", secret: "id:key" },
+      { query: "python", keywords: ["data"] }
+    );
+    expectParamSpy(spy, "what", "python data");
+  });
+
+  it("Himalayas joins query and keywords into `search`", async () => {
+    const connector = getConnector("himalayas")!;
+    const spy = mockFetchJson({ jobs: [] });
+    await connector.fetch({ providerType: "himalayas" }, { query: "python", keywords: ["data"] });
+    expectParamSpy(spy, "search", "python data");
+  });
+
+  it("Remotive joins query and keywords into `search`", async () => {
+    const connector = getConnector("remotive")!;
+    const spy = mockFetchJson({ jobs: [] });
+    await connector.fetch({ providerType: "remotive" }, { query: "python", keywords: ["data"] });
+    expectParamSpy(spy, "search", "python data");
+  });
+
+  it("Jobicy joins query and keywords into `search`", async () => {
+    const connector = getConnector("jobicy")!;
+    const spy = mockFetchJson({ jobs: [] });
+    await connector.fetch({ providerType: "jobicy" }, { query: "python", keywords: ["data"] });
+    expectParamSpy(spy, "search", "python data");
+  });
+
+  it("Arbeitnow joins query and keywords into `search`", async () => {
+    const connector = getConnector("arbeitnow")!;
+    const spy = mockFetchJson({ data: [] });
+    await connector.fetch({ providerType: "arbeitnow" }, { query: "python", keywords: ["data"] });
+    expectParamSpy(spy, "search", "python data");
+  });
+
+  it("EURES joins query and keywords into `keywords`", async () => {
+    const connector = getConnector("eures")!;
+    const spy = mockFetchJson({ jvs: [] });
+    await connector.fetch({ providerType: "eures" }, { query: "python", keywords: ["data"] });
+    expectParamSpy(spy, "keywords", "python data");
+  });
+
+  it("Bundesagentur joins query and keywords into `what`", async () => {
+    const connector = getConnector("bundesagentur")!;
+    const spy = mockFetchJson({ stellenangebote: [] });
+    await connector.fetch({ providerType: "bundesagentur", secret: "key" }, { query: "python", keywords: ["data"] });
+    expectParamSpy(spy, "what", "python data");
+  });
+
+  it("USAJOBS joins query and keywords into `Keyword`", async () => {
+    const connector = getConnector("usajobs")!;
+    const spy = mockFetchJson({ SearchResult: { SearchResultItems: [] } });
+    await connector.fetch({ providerType: "usajobs", secret: "key" }, { query: "python", keywords: ["data"] });
+    expectParamSpy(spy, "Keyword", "python data");
+  });
+
+  it("JobTech JobStream and JobTech Links join terms into `q`", async () => {
+    for (const providerType of ["jobtech-jobstream", "jobtech-links"]) {
+      const connector = getConnector(providerType)!;
+      const spy = mockFetchJson({ hits: [] });
+      await connector.fetch({ providerType }, { query: "python", keywords: ["data"] });
+      expectParamSpy(spy, "q", "python data");
+    }
+  });
+
+  it("RemoteOK filters client-side using the joined terms", async () => {
+    const connector = getConnector("remoteok")!;
+    const body = [
+      {},
+      { id: "x", position: "Python Engineer", company: "A", url: "u1", description: "" },
+      { id: "y", position: "Accountant", company: "B", url: "u2", description: "" },
+    ];
+    mockFetchJson(body);
+    const result = await connector.fetch({ providerType: "remoteok" }, { query: "python", keywords: ["engineer"] });
+    expect(result.jobs.map((j) => j.title)).toEqual(["Python Engineer"]);
+  });
+
+  it("Arbetsförmedlingen forwards a location to `region`", async () => {
+    const connector = getConnector("arbetsformedlingen")!;
+    const spy = mockFetchJson({ total: { value: 0 }, hits: [] });
+    await connector.fetch({ providerType: "arbetsformedlingen" }, { locations: ["Stockholm"] });
+    expectParamSpy(spy, "region", "Stockholm");
+  });
+});
+
 describe("Ashby connector", () => {
   const connector = getConnector("ashby");
 

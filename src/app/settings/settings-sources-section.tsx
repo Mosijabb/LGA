@@ -32,6 +32,41 @@ export function SettingsSourcesSection({ initialConnections, providers }: Settin
   const [draftName, setDraftName] = useState("");
   const [draftConfig, setDraftConfig] = useState("");
   const [draftSecret, setDraftSecret] = useState("");
+  const [settingUp, setSettingUp] = useState(false);
+
+  /** Quick-setup: enable the keyless default sources and verify each connection. */
+  async function setupDefaults() {
+    setSettingUp(true);
+    try {
+      const res = await fetch("/api/settings/quick-setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ testConnections: true }),
+      });
+      if (!res.ok) throw new Error(await readError(res, "Failed to set up default job sources."));
+      const body = await res.json();
+      const tested: Array<{ providerType: string; ok: boolean; message?: string }> = body.data?.tested ?? [];
+      const failures = tested.filter((t) => !t.ok);
+      if (tested.length > 0) {
+        toast.success(
+          failures.length === 0
+            ? `Verified ${tested.length} default job source(s).`
+            : `Set up ${tested.length - failures.length}/${tested.length} default source(s); ${failures.length} need attention.`
+        );
+        for (const failure of failures) {
+          toast.error(`${failure.providerType}: ${failure.message ?? "test failed"}`);
+        }
+      } else {
+        toast.success("Default job sources enabled.");
+      }
+      // Reload provider list so badges/status reflect the newly enabled sources.
+      window.location.reload();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to set up default job sources.");
+    } finally {
+      setSettingUp(false);
+    }
+  }
 
   const providerDef = providers.find((p) => p.providerType === draftProvider) ?? null;
 
@@ -173,8 +208,18 @@ export function SettingsSourcesSection({ initialConnections, providers }: Settin
       description="Only providers with a working connector can be searched. Test a saved source to confirm it is reachable before discovery uses it."
     >
       <div className="space-y-3">
-        <h3 className="text-sm font-semibold text-foreground">Providers</h3>
-        <ul className="grid gap-3 sm:grid-cols-2">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h3 className="text-sm font-semibold text-foreground">Providers</h3>
+          <p className="text-xs text-muted-foreground">
+            Keyless sources are ready to enable. Sources marked “Needs credential” require an API key from the provider.
+          </p>
+        </div>
+        <Button variant="outline" size="sm" onClick={setupDefaults} loading={settingUp} loadingText="Setting up…">
+          Enable default sources
+        </Button>
+      </div>
+      <ul className="grid gap-3 sm:grid-cols-2">
           {providers.map((p) => {
             const configured = connections.filter((c) => c.providerType === p.providerType);
             const functional = configured.some((c) => c.enabled && c.lastSyncStatus === "OK");
@@ -184,7 +229,9 @@ export function SettingsSourcesSection({ initialConnections, providers }: Settin
                 ? { label: "Functional", variant: "success" as const }
                 : configured.length > 0
                   ? { label: "Configured, not verified", variant: "warning" as const }
-                  : { label: "Not configured", variant: "neutral" as const };
+                  : p.requiresCredential
+                    ? { label: "Needs credential", variant: "warning" as const }
+                    : { label: "Not configured", variant: "neutral" as const };
             return (
               <li key={p.providerType}>
                 <Card>

@@ -13,11 +13,16 @@ async function getDiscoverData(): Promise<{
   total: number;
   minFitScore: number;
   activeRunId: string | null;
+  defaultKeywords: string;
+  defaultLocations: string;
+  defaultRemote: "ANY" | "REMOTE" | "HYBRID" | "ON_SITE";
+  defaultEmploymentTypes: string[];
 }> {
   const ctx = await getWorkspaceContext(new Request("http://localhost", { headers: await headers() }));
   const workspaceId = ctx.workspaceId;
 
-  // Rows, the total, the threshold and any in-progress run load together.
+  // Rows, the total, the threshold, the saved search preferences and any
+  // in-progress run load together.
   const [settings, rows, total, activeRun] = await Promise.all([
     getOrCreateWorkspaceSettings(workspaceId),
     prisma.jobListing.findMany({
@@ -60,7 +65,21 @@ async function getDiscoverData(): Promise<{
     applicationId: j.applications[0]?.id ?? null,
     applicationStatus: j.applications[0]?.status ?? null,
   }));
-  return { jobs, total, minFitScore, activeRunId: activeRun?.id ?? null };
+  const settingsData = settings.ok ? settings.data : null;
+
+  // Prefill the ad-hoc search box with the workspace's saved preferences so the
+  // user's configured keywords/locations/remote are applied instead of being
+  // ignored. These are only defaults; the user can override them per run.
+  return {
+    jobs,
+    total,
+    minFitScore,
+    activeRunId: activeRun?.id ?? null,
+    defaultKeywords: (settingsData?.keywords ?? []).join(", "),
+    defaultLocations: (settingsData?.locations ?? []).join(", "),
+    defaultRemote: (settingsData?.remotePreference ?? "ANY") as "ANY" | "REMOTE" | "HYBRID" | "ON_SITE",
+    defaultEmploymentTypes: settingsData?.employmentTypes ?? [],
+  };
 }
 
 export default async function DiscoverRoute() {
@@ -72,6 +91,10 @@ export default async function DiscoverRoute() {
         initialTotal={data.total}
         minFitScore={data.minFitScore}
         activeRunId={data.activeRunId}
+        defaultKeywords={data.defaultKeywords}
+        defaultLocations={data.defaultLocations}
+        defaultRemote={data.defaultRemote}
+        defaultEmploymentTypes={data.defaultEmploymentTypes}
       />
     </AppLayout>
   );
