@@ -1,9 +1,8 @@
-"use client";
-
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
-import { Play, Pause, AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertTriangle, Pause, Play, RefreshCw } from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 interface AutomationStatusSectionProps {
   status: "running" | "active" | "paused" | "needs-attention";
@@ -18,63 +17,53 @@ interface AutomationStatusSectionProps {
   } | null;
 }
 
-export function AutomationStatusSection({
-  status,
-  automationEnabled,
-  currentStep,
-  lastRun,
-}: AutomationStatusSectionProps) {
-  const statusConfig = {
-    running: { label: "Running", icon: RefreshCw, className: "bg-info/15 text-info border-info/25", pulse: true },
-    active: { label: "Active", icon: Play, className: "bg-success/15 text-success border-success/25", pulse: false },
-    paused: { label: "Paused", icon: Pause, className: "bg-warning/15 text-warning border-warning/25", pulse: false },
-    "needs-attention": { label: "Needs attention", icon: AlertTriangle, className: "bg-danger/15 text-danger border-danger/25", pulse: false },
-  };
+const STATUS = {
+  running: { label: "Running", icon: RefreshCw, variant: "primary", spin: true },
+  active: { label: "Automation active", icon: Play, variant: "success", spin: false },
+  paused: { label: "Automation paused", icon: Pause, variant: "warning", spin: false },
+  "needs-attention": { label: "Needs attention", icon: AlertTriangle, variant: "danger", spin: false },
+} as const;
 
-  const cfg = statusConfig[status];
+function kindLabel(kind: string): string {
+  return kind.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+}
+
+/** Compact automation status for the page header actions. */
+export function AutomationStatusSection({ status, automationEnabled, currentStep, lastRun }: AutomationStatusSectionProps) {
+  const cfg = STATUS[status];
+  const Icon = cfg.icon;
+  const lastRunTone = lastRun?.status === "SUCCEEDED" || lastRun?.status === "COMPLETED"
+    ? "success"
+    : lastRun?.status === "FAILED"
+      ? "danger"
+      : "neutral";
 
   return (
-    <section className="rounded-lg border border-border bg-surface p-4">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className={`flex items-center gap-2 px-3 py-1.5 rounded-md border text-sm font-medium ${cfg.className}`}>
-            <cfg.icon className={`size-3.5 ${cfg.pulse ? "animate-spin" : ""}`} aria-hidden />
-            <span>{cfg.label}</span>
-          </div>
-          {currentStep && status === "running" && (
-            <span className="text-body text-muted-foreground">{currentStep}</span>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          {lastRun && (
-            <span className="text-body-small text-muted-foreground hidden sm:inline">
-              Last run: {lastRun.kind} ·{" "}
-              <Badge variant={lastRun.status === "COMPLETED" ? "success" : lastRun.status === "FAILED" ? "danger" : "neutral"}>
-                {lastRun.status}
-              </Badge>
-              {lastRun.completedAt && ` · ${new Date(lastRun.completedAt).toLocaleString()}`}
-            </span>
-          )}
-          <Button variant={automationEnabled ? "secondary" : "primary"} size="sm" asChild>
-            <Link href="/settings">
-              {automationEnabled ? (
-                <>
-                  <Pause className="h-3.5 w-3.5 mr-1.5" /> Pause Automation
-                </>
-              ) : (
-                <>
-                  <Play className="h-3.5 w-3.5 mr-1.5" /> Enable Automation
-                </>
-              )}
-            </Link>
-          </Button>
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/agent">
-              <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Run Now
-            </Link>
-          </Button>
-        </div>
-      </div>
-    </section>
+    <div className="flex flex-wrap items-center gap-2">
+      <Badge variant={cfg.variant} className="h-[26px] px-2.5">
+        <Icon className={cfg.spin ? "size-3.5 animate-spin" : "size-3.5"} aria-hidden />
+        {cfg.label}
+      </Badge>
+      {currentStep && status === "running" ? (
+        <span className="text-[13px] text-muted-foreground">{currentStep}</span>
+      ) : null}
+      {lastRun ? (
+        <span className="hidden items-center gap-1.5 text-[12.5px] text-muted-foreground md:inline-flex">
+          Last run: {kindLabel(lastRun.kind)}
+          <Badge variant={lastRunTone}>{kindLabel(lastRun.status)}</Badge>
+        </span>
+      ) : null}
+      <Button variant="default" asChild>
+        <Link href="/settings">
+          {automationEnabled ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
+          {automationEnabled ? "Pause automation" : "Enable automation"}
+        </Link>
+      </Button>
+      <Button variant="default" asChild>
+        <Link href="/agent">
+          <RefreshCw className="size-4" aria-hidden /> Run now
+        </Link>
+      </Button>
+    </div>
   );
 }

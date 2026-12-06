@@ -1,68 +1,65 @@
-"use client";
-
-import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/feedback/empty-state";
 import Link from "next/link";
-import { ChevronRight, MessageSquare, FileText, TrendingUp, RefreshCw } from "lucide-react";
-import { ActivityItem } from "./types";
+
+import { CardHead } from "./home-card";
+import type { ActivityItem } from "./types";
 
 interface RecentActivitySectionProps {
   activities: ActivityItem[];
+  limit?: number;
 }
 
-export function RecentActivitySection({ activities }: RecentActivitySectionProps) {
-  const recent = activities.slice(0, 10);
+function when(iso: string): string {
+  const d = new Date(iso);
+  const now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  const yesterday = new Date(now.getTime() - 86_400_000).toDateString() === d.toDateString();
+  const time = d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
+  if (sameDay) return `Today, ${time}`;
+  if (yesterday) return `Yesterday, ${time}`;
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+/** Activity feed (reference `.feed`). Renders inside a card; the parent provides the frame. */
+export function RecentActivitySection({ activities, limit = 6 }: RecentActivitySectionProps) {
+  const recent = activities.slice(0, limit);
 
   return (
-    <section className="rounded-lg border border-border bg-surface p-4">
-      <div className="flex items-center justify-between mb-3">
-        <h2 className="text-section-heading text-foreground">Recent AI activity</h2>
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/activity">
-            View all <ChevronRight className="h-3.5 w-3.5 ml-1" />
+    <section aria-label="Recent activity">
+      <CardHead
+        title="Recent activity"
+        hint={
+          <Link href="/activity" className="font-medium text-primary hover:underline">
+            View all
           </Link>
-        </Button>
-      </div>
+        }
+      />
       {recent.length === 0 ? (
-        <EmptyState
-          title="No activity yet"
-          description="Run automation or assess jobs to see activity here."
-          action={
-            <Button asChild variant="outline" size="sm">
-              <Link href="/jobs">Discover jobs</Link>
-            </Button>
-          }
-        />
+        <p className="px-4 pb-5 text-muted-foreground">
+          No activity yet. Assess jobs or run automation to see it here.
+        </p>
       ) : (
-        <div className="space-y-2">
-          {recent.map((activity) => (
-            <ActivityItemRow key={activity.id} activity={activity} />
+        <ul className="px-4 pb-3.5 pt-1">
+          {recent.map((a) => (
+            <li key={a.id}>
+              <Link href={a.href} className="-mx-2 flex gap-3 rounded-[6px] px-2 py-2 text-[13.5px] hover:bg-background">
+                <span
+                  aria-hidden
+                  className="mt-[7px] size-2 flex-none rounded-full bg-primary shadow-[0_0_0_3px_var(--primary-soft)]"
+                />
+                <span className="min-w-0">
+                  <span className="block truncate text-foreground">{a.title}</span>
+                  <span className="block truncate text-[12.5px] text-muted-foreground">
+                    {a.description} ·{" "}
+                    <time dateTime={a.timestamp} suppressHydrationWarning>
+                      {when(a.timestamp)}
+                    </time>
+                  </span>
+                </span>
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </section>
-  );
-}
-
-function ActivityItemRow({ activity }: { activity: ActivityItem }) {
-  const typeIcons = {
-    application: MessageSquare,
-    document: FileText,
-    match: TrendingUp,
-    automation: RefreshCw,
-  };
-  const Icon = typeIcons[activity.type as keyof typeof typeIcons] ?? MessageSquare;
-
-  return (
-    <Link href={activity.href} className="flex items-center gap-3 p-2.5 rounded-md hover:bg-surface-secondary transition-colors">
-      <Icon className="size-4.5 text-muted-foreground shrink-0" aria-hidden />
-      <div className="min-w-0 flex-1">
-        <p className="text-body font-medium text-foreground truncate">{activity.title}</p>
-        <p className="text-body-small text-muted-foreground truncate">{activity.description}</p>
-      </div>
-      <time className="text-body-small text-muted-foreground shrink-0" dateTime={activity.timestamp}>
-        {new Date(activity.timestamp).toLocaleString()}
-      </time>
-    </Link>
   );
 }

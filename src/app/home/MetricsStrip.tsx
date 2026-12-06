@@ -1,46 +1,40 @@
-"use client";
+import Link from "next/link";
 
-import { TrendingUp, FileText, Clock, Send, MessageSquare, ExternalLink } from "lucide-react";
+import { Card } from "@/components/ui/card";
 
-interface MetricsStripProps {
-  newMatches: number;
-  cvsTailored: number;
-  awaitingApproval: number;
-  applied: number;
-  interviews: number;
-  responses: number;
+export interface Kpi {
+  label: string;
+  value: number | string;
+  detail: React.ReactNode;
+  href?: string;
 }
 
-export function MetricsStrip({
-  newMatches,
-  cvsTailored,
-  awaitingApproval,
-  applied,
-  interviews,
-  responses,
-}: MetricsStripProps) {
-  const metrics = [
-    { label: "New matches", value: newMatches, icon: TrendingUp, color: "text-primary" },
-    { label: "CVs tailored", value: cvsTailored, icon: FileText, color: "text-info" },
-    { label: "Awaiting approval", value: awaitingApproval, icon: Clock, color: "text-warning" },
-    { label: "Applied", value: applied, icon: Send, color: "text-success" },
-    { label: "Interviews", value: interviews, icon: MessageSquare, color: "text-info" },
-    { label: "Responses", value: responses, icon: ExternalLink, color: "text-success" },
-  ];
-
+/** Four KPI cards (reference `.kpis`). */
+export function MetricsStrip({ items }: { items: Kpi[] }) {
   return (
-    <section className="rounded-lg border border-border bg-surface p-4">
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        {metrics.map((m) => (
-          <div key={m.label} className="flex items-center gap-3 p-3 rounded-md bg-surface-secondary">
-            <m.icon className={`size-5 ${m.color}`} aria-hidden />
-            <div>
-              <p className="text-body-small text-muted-foreground">{m.label}</p>
-              <p className="text-page-title tabular-nums font-semibold text-foreground">{m.value}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
+    <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {items.map((k) => {
+        const body = (
+          <>
+            <span className="text-[13px] font-medium text-muted-foreground">{k.label}</span>
+            <span className="text-[28px] font-[650] leading-[1.2] tracking-[-0.03em] tabular-nums text-foreground">
+              {k.value}
+            </span>
+            <span className="text-[12.5px] text-muted-foreground">{k.detail}</span>
+          </>
+        );
+        return (
+          <Card key={k.label} className="flex flex-col gap-0.5 px-4 pb-3 pt-4">
+            {k.href ? (
+              <Link href={k.href} className="-m-1 flex flex-col gap-0.5 rounded-[8px] p-1">
+                {body}
+              </Link>
+            ) : (
+              body
+            )}
+          </Card>
+        );
+      })}
+    </div>
   );
 }

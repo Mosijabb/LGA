@@ -1,15 +1,23 @@
+import Link from "next/link";
 import { headers } from "next/headers";
+import { Compass } from "lucide-react";
+
 import { getWorkspaceContext } from "@/lib/workspace/context";
-import { loadOverviewData } from "@/app/dashboard/overview-data";
+import { DEADLINE_WINDOW_DAYS, loadOverviewData } from "@/app/dashboard/overview-data";
+import { AppLayout } from "@/components/layout";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+
 import { loadAttentionData } from "./home/attention-data";
 import { loadActivityData } from "./home/activity-data";
 import { loadAutomationStatusData } from "./home/automation-status-data";
-import { AppLayout } from "@/components/layout";
 import { AutomationStatusSection } from "./home/AutomationStatusSection";
 import { AttentionSection } from "./home/AttentionSection";
+import { BestMatchesSection, DeadlinesSection } from "./home/BestMatchesSection";
 import { MetricsStrip } from "./home/MetricsStrip";
 import { RecentActivitySection } from "./home/RecentActivitySection";
 import { PipelineOverviewSection } from "./home/PipelineOverviewSection";
+import { WeeklyChartSection } from "./home/WeeklyChartSection";
 
 export const dynamic = "force-dynamic";
 
@@ -31,46 +39,86 @@ export default async function HomePage() {
 
   const greeting = now.getHours() < 12 ? "Good morning" : now.getHours() < 18 ? "Good afternoon" : "Good evening";
 
+  const unassessed = Math.max(0, overview.jobCount - overview.assessedCount);
+  const awaitingReview = attentionItems.filter((i) => i.type === "review-document").length;
+  const interviews = overview.countByStatus.get("INTERVIEW") ?? 0;
+  const applied = overview.countByStatus.get("APPLIED") ?? 0;
+  const nextDeadline = overview.deadlines[0];
+
+  const subtitle = [
+    `${overview.jobCount} jobs tracked`,
+    `${overview.readyCount} ready to apply`,
+    nextDeadline
+      ? `next deadline ${nextDeadline.dueAt.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
   return (
     <AppLayout currentLabel="Home">
-      <div className="space-y-6 max-w-[1100px]">
-        {/* Page Title */}
-        <div className="flex items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h1 className="text-page-title text-foreground">{greeting}</h1>
-            <p className="text-body text-muted-foreground">Control Center — {overview.jobCount} jobs, {overview.activeApplications} active applications</p>
-          </div>
+      {/* Page header (reference .ph) */}
+      <div className="mb-5 flex flex-wrap items-end gap-4">
+        <div className="min-w-0">
+          <h1 className="text-page-title text-foreground">{greeting}</h1>
+          <p className="mt-0.5 text-muted-foreground">{subtitle}.</p>
         </div>
-
-        {/* Automation Status */}
+        <span className="flex-1" />
         <AutomationStatusSection
           status={automationData.status}
           automationEnabled={automationData.automationEnabled}
           currentStep={automationData.currentStep}
           lastRun={automationData.lastRun}
         />
+        <Button asChild>
+          <Link href="/jobs">
+            <Compass className="size-4" aria-hidden /> Review new matches
+          </Link>
+        </Button>
+      </div>
 
-        {/* Needs Your Attention */}
-        <AttentionSection items={attentionItems} />
+      <MetricsStrip
+        items={[
+          { label: "Not yet assessed", value: unassessed, detail: `${overview.jobCount} jobs tracked`, href: "/jobs" },
+          {
+            label: "Ready to apply",
+            value: overview.readyCount,
+            detail: `${awaitingReview} documents to review`,
+            href: "/applications?stage=READY_TO_APPLY",
+          },
+          {
+            label: "Active applications",
+            value: overview.activeApplications,
+            detail: `${applied} applied, ${interviews} in interview`,
+            href: "/applications",
+          },
+          {
+            label: "Average fit",
+            value: overview.averageFit ?? "–",
+            detail: `Across ${overview.assessedCount} assessments`,
+          },
+        ]}
+      />
 
-        {/* Metrics Strip */}
-        <MetricsStrip
-          newMatches={overview.jobCount - overview.assessedCount}
-          cvsTailored={overview.assessedCount}
-          awaitingApproval={attentionItems.filter((i) => i.type === "review-document").length}
-          applied={overview.countByStatus.get("APPLIED") ?? 0}
-          interviews={overview.countByStatus.get("INTERVIEWING") ?? 0}
-          responses={overview.countByStatus.get("RESPONDED") ?? 0}
-        />
+      <div className="mb-3 grid gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <BestMatchesSection matches={overview.bestMatches} />
+        <DeadlinesSection deadlines={overview.deadlines} now={now} windowDays={DEADLINE_WINDOW_DAYS} />
+      </div>
 
-        {/* Recent AI Activity */}
-        <RecentActivitySection activities={activities} />
-
-        {/* Pipeline Overview */}
-        <PipelineOverviewSection
-          countByStatus={overview.countByStatus}
-          activeApplications={overview.activeApplications}
-        />
+      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <div className="grid min-w-0 gap-3">
+          <WeeklyChartSection weekly={overview.weekly} labels={overview.weekLabels} />
+          <AttentionSection items={attentionItems} />
+        </div>
+        <Card className="overflow-hidden">
+          <PipelineOverviewSection
+            countByStatus={overview.countByStatus}
+            activeApplications={overview.activeApplications}
+          />
+          <div className="border-t border-line-soft">
+            <RecentActivitySection activities={activities} />
+          </div>
+        </Card>
       </div>
     </AppLayout>
   );

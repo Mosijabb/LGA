@@ -85,7 +85,7 @@ export async function GET() {
         title: `${m.job.title} at ${m.job.company}`,
         description: `Fit score: ${m.score}`,
         timestamp: m.computedAt.toISOString(),
-        href: `/jobs/${m.job.id}`,
+        href: `/jobs?job=${m.job.id}`,
         metadata: { score: m.score },
       })),
       ...agentRuns.map((r) => ({
