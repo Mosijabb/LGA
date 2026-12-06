@@ -28,6 +28,11 @@ const patchSchema = z
       .array(z.enum(["FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP", "APPRENTICESHIP", "TEMPORARY", "OTHER"]))
       .max(7)
       .optional(),
+    excludedCompanies: z.array(z.string().trim().min(1).max(100)).max(50).optional(),
+    excludedKeywords: z.array(z.string().trim().min(1).max(60)).max(50).optional(),
+    salaryMin: z.number().int().min(0).optional().nullable(),
+    salaryMax: z.number().int().min(0).optional().nullable(),
+    currency: z.string().length(3).optional().nullable(),
   })
   .strict();
 
@@ -38,6 +43,11 @@ function serialize(settings: WorkspaceSettings) {
     locations: settings.locations,
     remotePreference: settings.remotePreference,
     employmentTypes: settings.employmentTypes,
+    excludedCompanies: settings.excludedCompanies,
+    excludedKeywords: settings.excludedKeywords,
+    salaryMin: settings.salaryMin ? Number(settings.salaryMin) : null,
+    salaryMax: settings.salaryMax ? Number(settings.salaryMax) : null,
+    currency: settings.currency,
   };
 }
 

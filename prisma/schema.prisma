@@ -599,16 +599,21 @@ model ApplicationDocument {
 /// Per-workspace preferences used by discovery, fit assessment and preparation.
 /// One row per workspace (created lazily with defaults).
 model WorkspaceSettings {
-  id             String   @id @default(cuid())
-  workspaceId    String   @unique
+  id                 String   @id @default(cuid())
+  workspaceId        String   @unique
   /// Jobs with a fit score at or above this value qualify for document preparation.
-  minFitScore    Int      @default(60)
-  keywords       String[]
-  locations      String[]
-  remotePreference String @default("ANY")
-  employmentTypes String[]
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  minFitScore        Int      @default(60)
+  keywords           String[]
+  locations          String[]
+  remotePreference   String   @default("ANY")
+  employmentTypes    String[]
+  excludedCompanies  String[] @default([])
+  excludedKeywords   String[] @default([])
+  salaryMin          Decimal? @db.Decimal(12, 2)
+  salaryMax          Decimal? @db.Decimal(12, 2)
+  currency           String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 }

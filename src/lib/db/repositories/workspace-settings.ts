@@ -18,6 +18,11 @@ export interface WorkspaceSettingsPatch {
   locations?: string[];
   remotePreference?: "REMOTE" | "HYBRID" | "ON_SITE" | "ANY";
   employmentTypes?: string[];
+  excludedCompanies?: string[];
+  excludedKeywords?: string[];
+  salaryMin?: number | null;
+  salaryMax?: number | null;
+  currency?: string | null;
 }
 
 /**
@@ -55,6 +60,11 @@ export async function updateWorkspaceSettings(
           locations: patch.locations ?? [],
           remotePreference: patch.remotePreference ?? "ANY",
           employmentTypes: patch.employmentTypes ?? [],
+          excludedCompanies: patch.excludedCompanies ?? [],
+          excludedKeywords: patch.excludedKeywords ?? [],
+          salaryMin: patch.salaryMin ?? null,
+          salaryMax: patch.salaryMax ?? null,
+          currency: patch.currency ?? null,
         },
         update: {
           ...(patch.minFitScore !== undefined ? { minFitScore: patch.minFitScore } : {}),
@@ -62,6 +72,11 @@ export async function updateWorkspaceSettings(
           ...(patch.locations !== undefined ? { locations: patch.locations } : {}),
           ...(patch.remotePreference !== undefined ? { remotePreference: patch.remotePreference } : {}),
           ...(patch.employmentTypes !== undefined ? { employmentTypes: patch.employmentTypes } : {}),
+          ...(patch.excludedCompanies !== undefined ? { excludedCompanies: patch.excludedCompanies } : {}),
+          ...(patch.excludedKeywords !== undefined ? { excludedKeywords: patch.excludedKeywords } : {}),
+          ...(patch.salaryMin !== undefined ? { salaryMin: patch.salaryMin } : {}),
+          ...(patch.salaryMax !== undefined ? { salaryMax: patch.salaryMax } : {}),
+          ...(patch.currency !== undefined ? { currency: patch.currency } : {}),
         },
       }),
     { operation: "updateWorkspaceSettings", workspaceId }
