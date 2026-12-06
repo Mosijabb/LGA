@@ -8,4 +8,5 @@ export * as identityRepository from "./identity";
 export * as agentRepository from "./agents";
 export * as executionRepository from "./executions";
 export * as jobRepository from "./jobs";
+export * as jobSourceRefRepository from "./job-source-ref";
 export * as auditRepository from "./audit";

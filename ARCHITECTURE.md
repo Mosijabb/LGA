@@ -173,6 +173,27 @@ An optional AI semantic pass can add a small, clamped delta
 (`lib/matching/engine.ts` `applySemanticDelta`) while the deterministic score
 stays authoritative and reproducible.
 
+`lib/matching/engine.ts` is a pure, deterministic, weighted scoring engine
+(skills, experience, education, research, seniority, location, employment,
+salary) that returns an inspectable breakdown. `POST /api/jobs/match` loads the
+active Master CV through the shared `loadMatchProfile` loader (a missing CV is a
+clear 400, never an empty-profile match), queries only the jobs being matched,
+records a `SearchRun` and hands scoring + batched writes to `executeMatchRun`.
+An optional AI semantic pass can add a small, clamped delta
+(`lib/matching/engine.ts` `applySemanticDelta`) while the deterministic score
+stays authoritative and reproducible.
+
+### MatchAnalysis vs MatchAssessment
+
+Two tables store match results with different purposes:
+
+| Table | Purpose | Cardinality |
+|-------|---------|-------------|
+| **MatchAnalysis** | *Latest* fit score per job (unique per `workspaceId + jobId`). Used for UI display, thresholds, and pipeline decisions. Updated in place on every re-assessment. | One per job per workspace |
+| **MatchAssessment** | *Append-only history* of every assessment. Every re-assessment appends a row with the exact inputs (`jobContentHash`, `masterCvVersion`, `scoringConfigVersion`, weights, breakdown) so the audit trail is complete and replayable. Never updated in place. | Many per job per workspace |
+
+The repository function `upsertMatchAnalysisWithHistory` (in `lib/db/repositories/match-analysis.ts`) updates **both** tables in a single transaction: it upserts the latest result in `MatchAnalysis` and appends the full assessment payload to `MatchAssessment`. This guarantees the current result and the audit trail are always consistent.
+
 ## Applications and documents
 
 `features/applications/prepare-application.ts` generates a tailored CV and cover

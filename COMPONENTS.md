@@ -33,12 +33,30 @@
 | `Popover` | Radix Popover props | — | Non-modal floating panel |
 | `ThemeToggle` | `className` | — | Light / dark / system via `next-themes` |
 
+### New primitives (Task 4A)
+
+| Component | Props | Variants | Notes |
+| --- | --- | --- | --- |
+| `DataTable` | `columns`, `data`, `sortable`, `selectable`, `onRowClick`, `emptyState` | — | Sticky header, keyboard navigation, row selection |
+| `SplitPane` | `left`, `right`, `defaultSplit`, `minSize` | — | Resizable list/detail pane |
+| `StatusBadge` | `variant`, `label` | success, warning, danger, info, neutral, in-progress | Semantic status pill with icon |
+| `ScoreBadge` | `score`, `maxScore`, `showBar` | excellent, strong, moderate, weak | Number + thin progress bar |
+| `StageBadge` | `stage`, `count` | new, ready-to-apply, applied, screening, interviewing, offer, rejected, archived | Pipeline stage with color token |
+| `Timeline` | `items`, `reverse` | — | Vertical activity feed |
+| `ActivityItem` | `icon`, `title`, `description`, `timestamp`, `href`, `metadata` | — | Single timeline row |
+| `AttentionItem` | `title`, `description`, `priority`, `action`, `timestamp` | high, medium, low | Actionable row with direct action button |
+| `DiffView` | `before`, `after`, `contextLines` | — | Before/after text comparison |
+| `InlineError` | `message`, `onRetry`, `retryLabel` | — | Error banner with retry action |
+| `Sheet` | `open`, `onOpenChange`, `children`, `side` | left, right | Side panel (Radix Sheet) |
+| `Tooltip` | `content`, `children`, `side` | — | Contextual help (Radix Tooltip) |
+| `KeyboardShortcutHint` | `shortcut`, `label` | — | Inline shortcut label (e.g., ⌘K) |
+
 ## `components/layout/`
 
 | Component | Props | Notes |
 | --- | --- | --- |
-| `AppShell` | `children`, `groups`, `header`, `className` | Responsive sidebar + header, mobile drawer |
-| `AppLayout` | `children`, `className` | Client wrapper that renders `AppShell` with the shared nav tree + theme toggle |
+| `AppShell` | `children`, `groups`, `header`, `brand`, `className` | Responsive sidebar (240px, collapsible to 56px) + header, mobile drawer |
+| `AppLayout` | `children`, `className`, `currentLabel` | Client wrapper that renders `AppShell` with the shared nav tree + theme toggle + automation status chip + command palette + attention indicator |
 | `Sidebar` | `groups`, `currentPath`, `onNavigate`, `collapsed`, `className` | Configuration-driven navigation |
 | `Header` | `title`, `breadcrumbs`, `actions`, `className` | Page header bar |
 | `PageHeader` | `title`, `description`, `breadcrumbs`, `actions`, `metadata`, `className` | Canonical page heading |
@@ -47,6 +65,9 @@
 
 `appNavGroups` (in `src/features/layout.ts`) is the single source of truth for
 the application navigation tree, shared by every page wrapped in `AppLayout`.
+
+Navigation (Task 4A): Home, Jobs, Applications, CV and Profile, Activity, Settings.
+Reports is a tab inside Applications. Sources is a section inside Settings.
 
 ## `components/forms/`
 
@@ -76,7 +97,7 @@ composed by pages in `app/`.
 
 | Feature | Description |
 | --- | --- |
-| `dashboard/` | `DashboardClient` — summary cards, quick actions, recent activity |
+| `dashboard/` | Legacy dashboard (superseded by Home Control Center) |
 | `cv-management/` | Master CV schemas (`schemas.ts`), completeness + structure (`structure.ts`), `master-from-import.ts`, and the `import/` pipeline (upload → extract → OCR-aware parse) |
 | `job-discovery/` | Deterministic fit assessment (`assess-job.ts`), source registry/sync (`source-registry.ts`, `source-sync.ts`, `curated-companies.ts`), `JobDetailPanel`, and client helpers (`job-actions.ts`) for assess/prepare |
 | `job-intelligence/` | AI match skill: prompts/schemas (`skills.ts`, `schemas.ts`), the server-only execution `runner.ts`, and the combined deterministic + semantic assessment (`assess-job-semantic.ts`) |
@@ -85,6 +106,12 @@ composed by pages in `app/`.
 | `structured/` | `classify.ts` — a small Zod + JSON-Schema example wired to the shared OpenRouter service |
 | `layout.ts` | `appNavGroups` — the single source of truth for the navigation tree |
 | `settings/`, `ai-playground/` | Reserved (currently empty); their former clients now live under `app/` |
+
+### New feature modules (Task 4A)
+
+| Feature | Description |
+| --- | --- |
+| `home/` | Control Center page components: `AutomationStatusSection`, `AttentionSection`, `MetricsStrip`, `RecentActivitySection`, `PipelineOverviewSection` |
 
 Prompts and schemas stay in `features/**` and are pure (unit-testable). The
 module that actually calls the model (`job-intelligence/runner.ts`) is
@@ -95,6 +122,30 @@ module that actually calls the model (`job-intelligence/runner.ts`) is
 `components/auth/` holds `SessionProvider` (client session context).
 `components/common/` and `components/data-display/` are reserved and currently
 empty.
+
+## New pages (Task 4A)
+
+| Page | Description |
+| --- | --- |
+| `/` (Home) | Control Center — automation status, attention items, metrics strip, recent AI activity, pipeline overview |
+| `/jobs` | Jobs list (full-width layout) — to be built |
+| `/applications` | Applications list with Reports tab (full-width layout) — to be updated |
+| `/cv` | CV and Profile (max 1100px) — to be updated |
+| `/activity` | Activity timeline — to be built |
+| `/settings` | Settings with Sources section (max 1100px) — to be updated |
+
+## Design tokens reference (Task 4A)
+
+- **Base font**: 14px (Inter variable)
+- **Table font**: 13px, tabular numbers
+- **Page title**: 20px semibold
+- **Radius**: max 8px (sm=4px, md=6px, lg=8px)
+- **Accent color**: `--primary` (purple)
+- **Status colors**: success, warning, danger, info, in-progress (all with light/dark tokens)
+- **Score bands**: excellent, strong, moderate, weak (tokens)
+- **Pipeline stages**: new, screening, interviewing, offer, rejected, archived (tokens)
+- **Borders over shadows**: `--border`, `--border-strong` preferred
+- **Spacing**: 4px base scale, compact paddings (p-1 to p-2)
 
 ## Naming conventions
 

@@ -21,12 +21,12 @@
  */
 import { createHash } from "node:crypto";
 
-import { prisma } from "@/lib/db/prisma";
+import { upsertJobSourceRef } from "@/lib/db/repositories/job-source-ref";
+import { upsertJobListing } from "@/lib/db/repositories/job-listing";
 import { getConnector } from "./connectors";
-import type { SearchQueryContext } from "./types";
+import { canonicalJobKey } from "./pure";
 import { estimateCost } from "@/lib/db/money";
-
-import { canonicalJobKey, normalizeUrl } from "./pure";
+import type { SearchQueryContext } from "./types";
 
 export interface IngestStats {
   discovered: number;
@@ -92,15 +92,6 @@ export async function runDiscovery(input: {
   let failed = 0;
   let processed = 0;
 
-  // Load already-ingested content hashes + (sourceId, externalId) for dedupe.
-  const existing = await prisma.jobListing.findMany({
-    where: { workspaceId: input.workspaceId },
-    select: { sourceId: true, externalId: true, contentHash: true, sourceUrl: true },
-  });
-  const knownUrl = new Set(existing.map((e) => normalizeUrl(e.sourceUrl)));
-  const knownExternal = new Set(existing.filter((e) => e.externalId).map((e) => `${e.sourceId}:${e.externalId}`));
-  const knownContent = new Set(existing.map((e) => e.contentHash));
-
   for (const source of input.sources) {
     const connector = getConnector(source.providerType);
     if (!connector) {
@@ -131,43 +122,60 @@ export async function runDiscovery(input: {
         const contentHash = createHash("sha256").update(`${key}|${job.title}|${job.company}`).digest("hex");
         fetched += 1;
         discovered += 1;
-        const isDuplicate =
-          (job.externalId && knownExternal.has(`${source.jobSourceId}:${job.externalId}`)) ||
-          knownUrl.has(normalizeUrl(job.sourceUrl)) ||
-          knownContent.has(contentHash);
 
-        if (isDuplicate) {
-          duplicates += 1;
-          sourceDuplicates += 1;
-          continue;
-        }
-
-        const sourceUrl = job.sourceUrl || key;
-        await prisma.jobListing.create({
-          data: {
-            workspaceId: input.workspaceId,
+        // Try to upsert the job listing (idempotent on sourceId+externalId).
+        // If the job already exists from another source, we get the existing listing
+        // and still link this source to it via JobSourceRef.
+        const upsertResult = await upsertJobListing(
+          input.workspaceId,
+          source.jobSourceId,
+          {
             sourceId: source.jobSourceId,
-            externalId: job.externalId,
-            sourceUrl,
+            externalId: job.externalId ?? null,
+            sourceUrl: job.sourceUrl || key,
             title: job.title,
             company: job.company,
-            location: job.location,
-            employmentType: job.employmentType,
-            salaryRaw: job.salaryRaw,
-            salaryMin: job.salaryMin != null ? String(job.salaryMin) : null,
-            salaryMax: job.salaryMax != null ? String(job.salaryMax) : null,
-            currency: job.currency,
-            isRemote: job.isRemote,
+            location: job.location ?? null,
+            employmentType: job.employmentType ?? null,
+            salaryRaw: job.salaryRaw ?? null,
+            salaryMin: job.salaryMin != null ? Number(job.salaryMin) : null,
+            salaryMax: job.salaryMax != null ? Number(job.salaryMax) : null,
+            currency: job.currency ?? null,
+            isRemote: job.isRemote ?? null,
             contentHash,
-            rawPayload: (job.raw ?? {}) as object,
+            rawPayload: (job.raw ?? {}) as Record<string, unknown>,
             status: "NEW",
-          },
+          }
+        );
+
+        if (!upsertResult.ok) {
+          throw upsertResult.error;
+        }
+
+        const { listing, created } = upsertResult.data;
+
+        // Always create/update a JobSourceRef linking this source to the job.
+        // This preserves provenance even when the job already existed.
+        const refResult = await upsertJobSourceRef({
+          workspaceId: input.workspaceId,
+          jobId: listing.id,
+          sourceId: source.jobSourceId,
+          externalId: job.externalId ?? null,
+          url: listing.sourceUrl,
+          rawPayload: (job.raw ?? {}) as Record<string, unknown>,
         });
-        knownUrl.add(normalizeUrl(sourceUrl));
-        knownContent.add(contentHash);
-        if (job.externalId) knownExternal.add(`${source.jobSourceId}:${job.externalId}`);
-        newListings += 1;
-        sourceNew += 1;
+
+        if (!refResult.ok) {
+          throw refResult.error;
+        }
+
+        if (created) {
+          newListings += 1;
+          sourceNew += 1;
+        } else {
+          duplicates += 1;
+          sourceDuplicates += 1;
+        }
       }
 
       results.push({

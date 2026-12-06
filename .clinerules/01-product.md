@@ -12,3 +12,5 @@ Product: LGA (Lagomium Job Agent). Single user first, SaaS later.
 - Performance budget: list pages load in under 1 s with 5,000 jobs (pagination, indexes, no N+1). No LLM call in a page render path.
 - Read only the files needed for the task. Do not scan the whole repo each time.
 - At the end of each task write a summary (changes, files, what is still broken, under 40 lines) to docs/progress/<task-name>.md.
+- Never run prisma migrate deploy or any migration against the production Neon database directly. Create a Neon branch (backup) first, test the migration on it, then apply. Tests and benchmarks must use a branch or local database, never production data.
+- Append-only history tables are never updated in place.

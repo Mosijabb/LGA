@@ -1,35 +1,29 @@
 import {
-  Bot,
   Briefcase,
   FileText,
   LayoutDashboard,
   Search,
   Settings,
-  Kanban,
-  BarChart2,
+  Activity,
 } from "lucide-react";
 
 import type { NavGroup } from "@/types/layout";
 
 /**
- * Navigation tree for the LGA application area. Ordered as the job-search
- * workflow runs: overview, discover, pipeline, track, prepare the CV, reports, agent, settings.
+ * Navigation tree for the LGA application area.
+ * Home (Control Center), Jobs, Applications, CV and Profile, Activity, Settings.
+ * Reports is a tab inside Applications. Sources is a section inside Settings.
  */
 export const appNavGroups: NavGroup[] = [
   {
     label: "Workspace",
     items: [
-      { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-      { label: "Discover Jobs", href: "/discover", icon: Search },
-      { label: "Application Pipeline", href: "/pipeline", icon: Kanban },
+      { label: "Home", href: "/", icon: LayoutDashboard },
+      { label: "Jobs", href: "/jobs", icon: Search },
       { label: "Applications", href: "/applications", icon: Briefcase },
-      { label: "Master CV", href: "/cv", icon: FileText },
-      { label: "Reports", href: "/reports", icon: BarChart2 },
+      { label: "CV and Profile", href: "/cv", icon: FileText },
+      { label: "Activity", href: "/activity", icon: Activity },
     ],
-  },
-  {
-    label: "Tools",
-    items: [{ label: "AI Agent", href: "/agent", icon: Bot }],
   },
   {
     label: "Account",

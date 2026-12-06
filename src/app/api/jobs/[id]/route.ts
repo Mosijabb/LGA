@@ -10,23 +10,61 @@ const patchSchema = z.object({
   status: z.nativeEnum(JobListingStatus).optional(),
 });
 
-export const GET = route(async ({ request, workspace }) => {
-  const id = new URL(request.url).pathname.split("/").filter(Boolean).pop();
-  if (!id) return fail(new Error("Job id required"), 400);
+export const GET = route(async ({ request, workspace, params }) => {
+  const id = params.id;
   const job = await prisma.jobListing.findFirst({
     where: { id, workspaceId: workspace.workspaceId },
     include: {
-      matches: { orderBy: { score: "desc" }, take: 1 },
-      applications: { take: 1 },
+      matches: { orderBy: { computedAt: "desc" }, take: 1 },
+      applications: { select: { id: true, status: true }, take: 1 },
       source: { select: { id: true, kind: true, name: true } },
+      sourceRefs: { select: { source: { select: { id: true, kind: true, name: true } } } },
     },
   });
+
   if (!job) return fail(new Error("Job not found"), 404);
-  return ok({ job });
+
+  const match = job.matches[0];
+  const application = job.applications[0];
+
+  return ok({
+    job: {
+      id: job.id,
+      title: job.title,
+      company: job.company,
+      location: job.location,
+      employmentType: job.employmentType,
+      salaryRaw: job.salaryRaw,
+      salaryMin: job.salaryMin?.toString() ?? null,
+      salaryMax: job.salaryMax?.toString() ?? null,
+      currency: job.currency,
+      isRemote: job.isRemote,
+      status: job.status,
+      firstSeenAt: job.firstSeenAt.toISOString(),
+      lastSeenAt: job.lastSeenAt.toISOString(),
+      sourceUrl: job.sourceUrl,
+      source: job.source ? { id: job.source.id, kind: job.source.kind, name: job.source.name } : null,
+      sources: job.sourceRefs.map((sr) => ({ id: sr.source.id, kind: sr.source.kind, name: sr.source.name })),
+      score: match?.score ?? null,
+      band: match?.band ?? null,
+      matchBreakdown: match?.breakdownJson ?? null,
+      matchEvidence: match?.evidenceJson ?? null,
+      matchMatched: match?.matchedJson ?? null,
+      matchMissing: match?.missingJson ?? null,
+      matchConcerns: match?.concernsJson ?? null,
+      matchReasons: match?.reasonsJson ?? null,
+      matchWeights: match?.weightsJson ?? null,
+      semanticDelta: match?.semanticDelta ?? null,
+      semanticJson: match?.semanticJson ?? null,
+      scoringConfigVersion: match?.scoringConfigVersion ?? null,
+      applicationId: application?.id ?? null,
+      applicationStatus: application?.status ?? null,
+    },
+  });
 });
 
-export const PATCH = route(async ({ request, workspace }) => {
-  const id = new URL(request.url).pathname.split("/").filter(Boolean).pop();
+export const PATCH = route(async ({ request, workspace, params }) => {
+  const id = params.id;
   if (!id) return fail(new Error("Job id required"), 400);
 
   const body = await request.json().catch(() => null);
@@ -41,7 +79,7 @@ export const PATCH = route(async ({ request, workspace }) => {
       ...(parsed.data.status !== undefined ? { status: parsed.data.status } : {}),
     },
     include: {
-      matches: { orderBy: { score: "desc" }, take: 1 },
+      matches: { orderBy: { computedAt: "desc" }, take: 1 },
       applications: { take: 1 },
       source: { select: { id: true, kind: true, name: true } },
     },
