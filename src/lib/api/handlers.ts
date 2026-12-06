@@ -52,11 +52,11 @@ export function fail(error: unknown, status?: number) {
 
 /** Wrap a route handler so errors are normalized and never leaked. */
 export function route(
-  handler: (ctx: ApiContext & { params?: Promise<Record<string, string>> | Promise<{ id: string }> }) => Promise<Response>
+  handler: (ctx: ApiContext & { params?: Promise<Record<string, string>> }) => Promise<Response>
 ) {
   return async (
     request: NextRequest,
-    { params }: { params?: Promise<Record<string, string>> | Promise<{ id: string }> } = {}
+    { params }: { params?: Promise<Record<string, string>> } = {}
   ) => {
     try {
       const authedResult = await authed(request);

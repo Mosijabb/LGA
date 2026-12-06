@@ -6,7 +6,7 @@ import { JobListingStatus } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
-async function requireId(params: Promise<Record<string, string>> | Promise<{ id: string }> | undefined): Promise<string> {
+async function requireId(params: Promise<Record<string, string>> | undefined): Promise<string> {
   const resolved = await params;
   const id = resolved?.id;
   if (!id) throw new Error("Missing job id");
