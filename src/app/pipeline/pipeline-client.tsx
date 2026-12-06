@@ -292,7 +292,7 @@ export function PipelineClient({ initialApplications, minFitScore }: PipelineCli
         </div>
 
         {selected ? (
-          <div className="lg:sticky lg:top-20 lg:self-start">
+          <div className="overflow-hidden rounded-[12px] border border-border bg-card shadow-[var(--shadow)] lg:sticky lg:top-20 lg:self-start">
             <ApplicationSidePanel
               key={selected.id}
               row={selected}

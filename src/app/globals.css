@@ -11,6 +11,8 @@
   --muted: #f1f2f6;
   --muted-foreground: #646c84;
   --border: #e4e6ee;
+  --input: #e4e6ee;
+  --ring: #4f46e5;
   --primary: #4f46e5;
   --primary-hover: #4338ca;
   --primary-foreground: #ffffff;
@@ -47,6 +49,8 @@
   --muted: #1e2130;
   --muted-foreground: #8a90a6;
   --border: #2a2e42;
+  --input: #2a2e42;
+  --ring: #7c74f0;
   --primary: #7c74f0;
   --primary-hover: #8b84f2;
   --primary-foreground: #0f111a;
@@ -83,6 +87,8 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
@@ -99,10 +105,18 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive-soft: var(--destructive-soft);
+  /* Surface tokens used by components (bg-surface, bg-sunken, border-line-soft, ...) */
+  --color-surface: var(--surface);
+  --color-surface-secondary: var(--sunken);
+  --color-sunken: var(--sunken);
+  --color-line-soft: var(--line-soft);
+  --color-text-2: var(--text-2);
+  --color-focus-ring: var(--ring);
+  --color-border-strong: var(--muted-foreground);
   --radius-sm: var(--radius-sm);
   --radius: var(--radius);
   --radius-lg: var(--radius-lg);
-  --font-sans: var(--font-inter);
+  --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -181,6 +195,67 @@
     height: 1px;
     overflow: hidden;
     clip: rect(0 0 0 0);
+  }
+}
+
+/* ---------- reference form controls ---------- */
+@layer components {
+  /* Native select styled as the reference .sel (34px, chevron, subtle shadow). */
+  .sel {
+    height: 34px;
+    border: 1px solid var(--border);
+    background-color: var(--surface);
+    border-radius: var(--radius-sm);
+    padding: 0 28px 0 10px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--foreground);
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23646c84' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 9px center;
+    box-shadow: var(--shadow);
+    cursor: pointer;
+  }
+  .sel:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  /* Segmented control (reference .seg). */
+  .seg {
+    display: inline-flex;
+    padding: 2px;
+    gap: 2px;
+    background: var(--sunken);
+    border-radius: var(--radius);
+  }
+  .seg > button,
+  .seg > a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 6px;
+    font-weight: 550;
+    font-size: 13px;
+    color: var(--text-2);
+    text-decoration: none;
+  }
+  .seg > [aria-pressed="true"],
+  .seg > [aria-current="page"] {
+    background: var(--surface);
+    color: var(--foreground);
+    box-shadow: 0 1px 2px rgba(20, 23, 43, 0.12);
+  }
+  @media (max-width: 860px) {
+    .sel {
+      min-height: 44px;
+    }
+    .seg > button,
+    .seg > a {
+      height: 40px;
+    }
   }
 }
 

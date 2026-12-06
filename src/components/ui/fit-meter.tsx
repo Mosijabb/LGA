@@ -46,14 +46,14 @@ export function FitMeter({ score, className }: FitMeterProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-2 text-sm font-semibold tabular-nums",
+        "inline-flex items-center gap-2 text-sm font-[620] tabular-nums",
         TONE_TEXT[tone],
         className
       )}
       aria-label={`Fit ${score}`}
     >
       <span>{score}</span>
-      <span aria-hidden className="h-1.5 w-9 overflow-hidden rounded-full bg-surface-secondary">
+      <span aria-hidden className="h-1.5 w-9 overflow-hidden rounded-full bg-border">
         <span className={cn("block h-full rounded-full", TONE_BAR[tone])} style={{ width: `${width}%` }} />
       </span>
     </span>

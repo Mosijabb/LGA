@@ -7,18 +7,23 @@
 // dense, filterable and sortable, and a row opens a side panel rather than a new
 // page. The board groups the same rows by stage. Status changes go through the
 // existing PATCH /api/applications route, so the backend is unchanged.
+//
+// Visual target: design/reference.html (filter bar, table card with fit meter and
+// pill badges, sticky detail panel that becomes a drawer on narrower screens).
 import Link from "next/link";
-import { useMemo, useState, useSyncExternalStore } from "react";
-import { Briefcase, LayoutGrid, List, Search } from "lucide-react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Briefcase, ChevronDown, LayoutGrid, List, Search } from "lucide-react";
 
 import { Header } from "@/components/layout/header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { FitMeter } from "@/components/ui/fit-meter";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/lib/feedback/toast";
 import { cn } from "@/lib/utils";
+import { CompanyLogo } from "@/features/applications/company-logo";
 
 import { APPLICATION_STATUSES, statusLabel } from "./status";
 import dynamic from "next/dynamic";
@@ -36,6 +41,7 @@ import {
   applyPipelineFilters,
   countByStage,
   nextActionFor,
+  type BadgeTone,
   type PipelineFilters,
   type PipelineRow,
   type SortKey,
@@ -53,10 +59,10 @@ export interface ApplicationsClientProps {
 type ViewMode = "table" | "board";
 
 const SORT_OPTIONS: Array<{ id: SortKey; label: string }> = [
-  { id: "updated", label: "Recently updated" },
-  { id: "fit", label: "Fit score" },
-  { id: "company", label: "Company" },
-  { id: "title", label: "Role" },
+  { id: "updated", label: "Sort: Recently updated" },
+  { id: "fit", label: "Sort: Fit score" },
+  { id: "company", label: "Sort: Company" },
+  { id: "title", label: "Sort: Role" },
 ];
 
 const FIT_OPTIONS: Array<{ id: string; label: string; value: number | null }> = [
@@ -65,6 +71,15 @@ const FIT_OPTIONS: Array<{ id: string; label: string; value: number | null }> = 
   { id: "75", label: "Fit 75+", value: 75 },
   { id: "90", label: "Fit 90+", value: 90 },
 ];
+
+/** Pill colours per tone (reference `.pill`), used by the inline stage control. */
+const PILL_TONE: Record<BadgeTone, string> = {
+  neutral: "bg-sunken text-text-2",
+  primary: "bg-primary-soft text-primary",
+  success: "bg-success-soft text-success",
+  warning: "bg-warning-soft text-warning",
+  danger: "bg-destructive-soft text-destructive",
+};
 
 /** Read a valid `?stage=` value from the address bar; anything unknown is ignored. */
 function stageFromUrl(): string | null {
@@ -96,6 +111,16 @@ export function ApplicationsClient({ initialApplications, minFitScore }: Applica
   const visible = useMemo(() => applyPipelineFilters(applications, filters, sort), [applications, filters, sort]);
   const counts = useMemo(() => countByStage(applications), [applications]);
   const selected = applications.find((a) => a.id === selectedId) ?? null;
+
+  // Escape closes the detail panel (it is a drawer below the xl breakpoint).
+  useEffect(() => {
+    if (!selectedId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedId(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedId]);
 
   function patchFilters(patch: Partial<PipelineFilters>) {
     setFilters((current) => ({ ...current, ...patch }));
@@ -131,44 +156,41 @@ export function ApplicationsClient({ initialApplications, minFitScore }: Applica
   const hasFilters =
     filters.search.trim() !== "" || filters.status !== "ALL" || filters.minFit !== null || filters.documents !== "ALL";
 
+  // The table always reserves the detail column on wide screens (empty state until a
+  // row is picked). The board only gets it once a card is selected.
+  const showPanelColumn = view === "table" || selected !== null;
 
   return (
-    <div className="space-y-4">
+    <div>
       <Header
         title="Applications"
         description="Track every opportunity from discovery to offer."
         actions={
-          <div className="flex items-center gap-1 rounded-md border border-border bg-surface p-0.5" role="group" aria-label="View">
-            <Button
-              size="sm"
-              variant={view === "table" ? "secondary" : "ghost"}
-              aria-pressed={view === "table"}
-              onClick={() => setView("table")}
-            >
+          <div className="seg" role="group" aria-label="View">
+            <button type="button" aria-pressed={view === "table"} onClick={() => setView("table")}>
               <List className="size-4" aria-hidden /> Table
-            </Button>
-            <Button
-              size="sm"
-              variant={view === "board" ? "secondary" : "ghost"}
-              aria-pressed={view === "board"}
-              onClick={() => setView("board")}
-            >
+            </button>
+            <button type="button" aria-pressed={view === "board"} onClick={() => setView("board")}>
               <LayoutGrid className="size-4" aria-hidden /> Pipeline
-            </Button>
+            </button>
           </div>
         }
       />
 
-      <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Filter applications">
-        <div className="relative min-w-[14rem] flex-1 sm:max-w-xs">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+      {/* Filter bar */}
+      <div className="mb-3 flex flex-wrap items-center gap-2" role="toolbar" aria-label="Filter applications">
+        <div className="relative w-full sm:w-64">
+          <Search
+            className="pointer-events-none absolute left-[11px] top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
           <Input
             type="search"
             aria-label="Search role or company"
             placeholder="Search role or company"
             value={filters.search}
             onChange={(e) => patchFilters({ search: e.target.value })}
-            className="h-9 pl-9"
+            className="h-[34px] bg-card pl-[34px] text-[13.5px] shadow-[var(--shadow)]"
           />
         </div>
         <FilterSelect
@@ -204,31 +226,43 @@ export function ApplicationsClient({ initialApplications, minFitScore }: Applica
             Clear filters
           </Button>
         ) : null}
+        <span className="ml-auto text-[13px] tabular-nums text-muted-foreground" aria-live="polite">
+          {visible.length} of {applications.length} applications
+        </span>
       </div>
 
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by stage">
-        {APPLICATION_STATUSES.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            aria-pressed={filters.status === s.id}
-            onClick={() => patchFilters({ status: filters.status === s.id ? "ALL" : s.id })}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
-              filters.status === s.id
-                ? "border-primary/30 bg-primary/10 text-primary"
-                : "border-border bg-surface text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {s.label}
-            <span className="tabular-nums text-foreground">{counts[s.id] ?? 0}</span>
-          </button>
-        ))}
+      {/* Stage chips with counts */}
+      <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter by stage">
+        {APPLICATION_STATUSES.map((s) => {
+          const active = filters.status === s.id;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => patchFilters({ status: active ? "ALL" : s.id })}
+              className={cn(
+                "inline-flex h-7 items-center gap-1.5 rounded-[6px] border px-2.5 text-[12.5px] font-medium transition-colors",
+                active
+                  ? "border-primary-line bg-primary-soft text-primary"
+                  : "border-border bg-card text-text-2 hover:bg-sunken"
+              )}
+            >
+              {s.label}
+              <span className={cn("tabular-nums", active ? "text-primary" : "text-muted-foreground")}>
+                {counts[s.id] ?? 0}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-
-      <div className={cn("grid gap-4", selected && "lg:grid-cols-[minmax(0,1fr)_22rem]")}>
+      <div
+        className={cn(
+          "grid items-start gap-3",
+          showPanelColumn && "xl:grid-cols-[minmax(0,1fr)_410px]"
+        )}
+      >
         <div className="min-w-0">
           {applications.length === 0 ? (
             <EmptyState
@@ -242,16 +276,15 @@ export function ApplicationsClient({ initialApplications, minFitScore }: Applica
               }
             />
           ) : visible.length === 0 ? (
-            <EmptyState
-              icon={<Search className="size-6" aria-hidden />}
-              title="No applications match these filters"
-              description="Adjust or clear the filters to see more."
-              action={
-                <Button variant="outline" onClick={resetFilters}>
+            <Card className="px-5 py-12 text-center text-muted-foreground">
+              <b className="mb-1 block text-[14.5px] font-semibold text-foreground">No applications match these filters</b>
+              Adjust or clear the filters to see more.
+              <div className="mt-4">
+                <Button variant="default" size="sm" onClick={resetFilters}>
                   Clear filters
                 </Button>
-              }
-            />
+              </div>
+            </Card>
           ) : view === "table" ? (
             <ApplicationTable
               rows={visible}
@@ -266,8 +299,29 @@ export function ApplicationsClient({ initialApplications, minFitScore }: Applica
           )}
         </div>
 
+        {/* Scrim for the drawer below xl */}
         {selected ? (
-          <div className="lg:sticky lg:top-20 lg:self-start">
+          <div
+            aria-hidden
+            className="fixed inset-0 z-40 bg-[rgba(20,23,43,0.38)] xl:hidden"
+            onClick={() => setSelectedId(null)}
+          />
+        ) : null}
+
+        {/* Detail panel: sticky column on xl, slide-in drawer below */}
+        <aside
+          aria-label="Application details"
+          className={cn(
+            "overflow-auto overscroll-contain border-border bg-card",
+            // drawer (below xl)
+            "fixed inset-y-0 right-0 z-50 w-[min(460px,100%)] border-l shadow-[var(--shadow-pop)] transition-transform duration-[250ms] ease-[cubic-bezier(.2,.7,.2,1)]",
+            selected ? "translate-x-0" : "translate-x-[102%]",
+            // column (xl and up)
+            "xl:sticky xl:top-[68px] xl:z-auto xl:max-h-[calc(100vh-84px)] xl:w-auto xl:translate-x-0 xl:rounded-[12px] xl:border xl:shadow-[var(--shadow)] xl:transition-none",
+            !showPanelColumn && "xl:hidden"
+          )}
+        >
+          {selected ? (
             <ApplicationSidePanel
               key={selected.id}
               row={selected}
@@ -277,13 +331,17 @@ export function ApplicationsClient({ initialApplications, minFitScore }: Applica
               onClose={() => setSelectedId(null)}
               onStatusChange={(row, status) => changeStatus(row as ApplicationRowView, status)}
             />
-          </div>
-        ) : null}
+          ) : (
+            <div className="px-5 py-12 text-center text-muted-foreground">
+              <b className="mb-1 block text-[14.5px] font-semibold text-foreground">No application selected</b>
+              Pick a row to see its fit, documents and next action.
+            </div>
+          )}
+        </aside>
       </div>
     </div>
   );
 }
-
 
 function FilterSelect({
   label,
@@ -298,24 +356,18 @@ function FilterSelect({
 }) {
   const id = `filter-${label.toLowerCase()}`;
   return (
-    <label htmlFor={id} className="sr-only">
-      {label}
-      <select
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={cn(
-          "h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-        )}
-      >
+    <>
+      <label htmlFor={id} className="sr-only">
+        {label}
+      </label>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="sel">
         {options.map((o) => (
           <option key={o.id} value={o.id}>
             {o.label}
           </option>
         ))}
       </select>
-    </label>
+    </>
   );
 }
 
@@ -334,95 +386,122 @@ function ApplicationTable({
   onSelect: (row: ApplicationRowView) => void;
   onStatusChange: (row: ApplicationRowView, status: string) => void;
 }) {
+  const th = "h-9 whitespace-nowrap border-b border-border bg-muted/40 px-3.5 text-left text-[12.5px] font-[550] text-muted-foreground";
+  const td = "h-[58px] border-b border-line-soft px-3.5 align-middle";
   return (
-    <div className="overflow-x-auto rounded-md border border-border bg-surface">
-      <table className="w-full min-w-[44rem] text-sm">
-        <caption className="sr-only">Applications, {rows.length} shown</caption>
-        <thead>
-          <tr className="border-b border-border text-left text-xs text-muted-foreground">
-            <th scope="col" className="px-3 py-2 font-medium">Role</th>
-            <th scope="col" className="px-3 py-2 font-medium">Company</th>
-            <th scope="col" className="px-3 py-2 text-right font-medium">Fit</th>
-            <th scope="col" className="px-3 py-2 font-medium">Documents</th>
-            <th scope="col" className="px-3 py-2 font-medium">Stage</th>
-            <th scope="col" className="px-3 py-2 font-medium">Next action</th>
-            <th scope="col" className="px-3 py-2 text-right font-medium">Updated</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => {
-            const active = row.id === selectedId;
-            const complete = row.documentKinds.includes("TAILORED_CV") && row.documentKinds.includes("COVER_LETTER");
-            return (
-              <tr
-                key={row.id}
-                aria-selected={active}
-                className={cn(
-                  "border-b border-border last:border-b-0 transition-colors hover:bg-surface-secondary",
-                  active && "bg-primary/5"
-                )}
-              >
-                <td className="px-3 py-2">
-                  <button
-                    type="button"
-                    onClick={() => onSelect(row)}
-                    className="max-w-[18rem] truncate rounded-sm text-left font-medium text-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                  >
-                    {row.jobTitle}
-                  </button>
-                </td>
-                <td className="px-3 py-2 text-muted-foreground">{row.jobCompany}</td>
-                <td className="px-3 py-2">
-                  <div className="flex justify-end">
-                    <FitMeter score={row.fitScore} />
-                  </div>
-                </td>
-                <td className="px-3 py-2">
-                  {complete ? (
-                    <Badge variant="success">CV + letter</Badge>
-                  ) : row.documentKinds.length > 0 ? (
-                    <Badge variant="warning">Partial</Badge>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">None</span>
+    <Card className="overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[40rem] border-collapse">
+          <caption className="sr-only">Applications, {rows.length} shown</caption>
+          <thead>
+            <tr>
+              <th scope="col" className={th}>Role</th>
+              <th scope="col" className={th}>Fit</th>
+              <th scope="col" className={cn(th, "hidden 2xl:table-cell")}>Location</th>
+              <th scope="col" className={th}>Documents</th>
+              <th scope="col" className={th}>Stage</th>
+              <th scope="col" className={cn(th, "hidden 2xl:table-cell")}>Next action</th>
+              <th scope="col" className={cn(th, "text-right")}>Updated</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const active = row.id === selectedId;
+              const complete = row.documentKinds.includes("TAILORED_CV") && row.documentKinds.includes("COVER_LETTER");
+              const tone = STATUS_TONE[row.status] ?? "neutral";
+              return (
+                <tr
+                  key={row.id}
+                  tabIndex={0}
+                  aria-selected={active}
+                  onClick={() => onSelect(row)}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onSelect(row);
+                    }
+                  }}
+                  className={cn(
+                    "cursor-pointer transition-colors duration-[120ms] [&:last-child>td]:border-b-0",
+                    "focus-visible:outline-offset-[-2px]",
+                    active
+                      ? "bg-primary-soft shadow-[inset_3px_0_0_var(--primary)]"
+                      : "hover:bg-primary-soft/40"
                   )}
-                </td>
-                <td className="px-3 py-2">
-                  <label className="sr-only" htmlFor={`stage-${row.id}`}>
-                    Stage for {row.jobTitle}
-                  </label>
-                  <select
-                    id={`stage-${row.id}`}
-                    value={row.status}
-                    disabled={busyId === row.id}
-                    onChange={(e) => onStatusChange(row, e.target.value)}
-                    className={cn(
-                      "h-8 max-w-[11rem] rounded-md border border-border bg-background px-2 text-xs text-foreground",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
-                      "disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <td className={td}>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <CompanyLogo name={row.jobCompany} />
+                      <div className="min-w-0">
+                        <div className="max-w-[22rem] truncate font-[580] text-foreground">{row.jobTitle}</div>
+                        <div className="truncate text-[12.5px] text-muted-foreground">{row.jobCompany}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className={td}>
+                    <FitMeter score={row.fitScore} className="min-w-[70px]" />
+                  </td>
+                  <td className={cn(td, "hidden whitespace-nowrap text-[13px] text-text-2 2xl:table-cell")}>
+                    {row.jobLocation ?? <span className="text-muted-foreground">Not listed</span>}
+                  </td>
+                  <td className={td}>
+                    {complete ? (
+                      <Badge variant="success">CV + letter</Badge>
+                    ) : row.documentKinds.length > 0 ? (
+                      <Badge variant="warning">Partial</Badge>
+                    ) : (
+                      <span className="text-[12.5px] text-muted-foreground">None</span>
                     )}
-                  >
-                    {APPLICATION_STATUSES.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.label}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-                <td className="max-w-[16rem] px-3 py-2 text-xs text-muted-foreground">
-                  <span className="line-clamp-1">{nextActionFor(row, minFitScore)}</span>
-                </td>
-                <td className="whitespace-nowrap px-3 py-2 text-right text-xs tabular-nums text-muted-foreground">
-                  {new Date(row.updatedAt).toLocaleDateString()}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+                  </td>
+                  <td className={td}>
+                    <label className="sr-only" htmlFor={`stage-${row.id}`}>
+                      Stage for {row.jobTitle}
+                    </label>
+                    <span className="relative inline-flex">
+                      <select
+                        id={`stage-${row.id}`}
+                        value={row.status}
+                        disabled={busyId === row.id}
+                        onClick={(e) => e.stopPropagation()}
+                        onKeyDown={(e) => e.stopPropagation()}
+                        onChange={(e) => onStatusChange(row, e.target.value)}
+                        className={cn(
+                          "h-[22px] max-w-[11rem] cursor-pointer appearance-none truncate rounded-full border-0 py-0 pl-2 pr-6 text-[12px] font-[550]",
+                          "disabled:cursor-not-allowed disabled:opacity-50",
+                          PILL_TONE[tone]
+                        )}
+                      >
+                        {APPLICATION_STATUSES.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.label}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        aria-hidden
+                        className={cn(
+                          "pointer-events-none absolute right-1.5 top-1/2 size-3 -translate-y-1/2",
+                          PILL_TONE[tone].split(" ")[1]
+                        )}
+                      />
+                    </span>
+                  </td>
+                  <td className={cn(td, "hidden max-w-[16rem] text-[12.5px] text-muted-foreground 2xl:table-cell")}>
+                    <span className="line-clamp-1">{nextActionFor(row, minFitScore)}</span>
+                  </td>
+                  <td className={cn(td, "whitespace-nowrap text-right text-[13px] tabular-nums text-muted-foreground")}>
+                    {new Date(row.updatedAt).toLocaleDateString()}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Card>
   );
 }
-
 
 function PipelineBoard({
   rows,
@@ -434,20 +513,20 @@ function PipelineBoard({
   onSelect: (row: ApplicationRowView) => void;
 }) {
   return (
-    <div className="flex gap-3 overflow-x-auto pb-2" aria-label="Pipeline stages">
+    <div className="flex items-start gap-3 overflow-x-auto pb-2" aria-label="Pipeline stages">
       {PIPELINE_STAGES.map((stage) => {
         const stageRows = rows.filter((r) => r.status === stage);
         return (
           <section
             key={stage}
             aria-label={`${statusLabel(stage)}, ${stageRows.length}`}
-            className="flex w-60 shrink-0 flex-col gap-2 rounded-md bg-surface-secondary p-2"
+            className="flex min-h-60 w-[228px] shrink-0 flex-col rounded-[12px] bg-sunken p-2"
           >
-            <header className="flex items-center justify-between px-1">
-              <Badge variant={STATUS_TONE[stage] ?? "neutral"}>{statusLabel(stage)}</Badge>
-              <span className="text-xs tabular-nums text-muted-foreground">{stageRows.length}</span>
-            </header>
-            <ul className="flex flex-col gap-1.5">
+            <h3 className="flex items-center gap-2 px-1.5 pb-2.5 pt-1.5 text-[13px] font-[620] text-foreground">
+              {statusLabel(stage)}
+              <span className="font-medium tabular-nums text-muted-foreground">{stageRows.length}</span>
+            </h3>
+            <ul className="flex flex-col gap-2">
               {stageRows.map((row) => (
                 <li key={row.id}>
                   <button
@@ -455,21 +534,27 @@ function PipelineBoard({
                     aria-pressed={row.id === selectedId}
                     onClick={() => onSelect(row)}
                     className={cn(
-                      "w-full rounded-md border border-border bg-surface px-2.5 py-2 text-left transition-colors",
-                      "hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
-                      row.id === selectedId && "border-primary/40 bg-primary/5"
+                      "w-full rounded-[8px] border bg-card p-3 text-left shadow-[var(--shadow)] transition-colors",
+                      row.id === selectedId
+                        ? "border-primary-line shadow-[inset_3px_0_0_var(--primary)]"
+                        : "border-border hover:bg-sunken/40"
                     )}
                   >
-                    <span className="block truncate text-sm font-medium text-foreground">{row.jobTitle}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{row.jobCompany}</span>
-                    <span className="mt-1 block text-xs tabular-nums text-muted-foreground">
+                    <span className="flex items-start gap-2.5">
+                      <CompanyLogo name={row.jobCompany} size="sm" />
+                      <span className="min-w-0">
+                        <span className="block text-[13.5px] font-[580] leading-[1.35] text-foreground">{row.jobTitle}</span>
+                        <span className="block truncate text-[12.5px] text-muted-foreground">{row.jobCompany}</span>
+                      </span>
+                    </span>
+                    <span className="mt-2.5 block">
                       <FitMeter score={row.fitScore} />
                     </span>
                   </button>
                 </li>
               ))}
               {stageRows.length === 0 ? (
-                <li className="px-1 py-2 text-xs text-muted-foreground">Nothing here</li>
+                <li className="px-2 py-[18px] text-center text-[12.5px] text-muted-foreground">No applications in this stage.</li>
               ) : null}
             </ul>
           </section>
@@ -478,5 +563,3 @@ function PipelineBoard({
     </div>
   );
 }
-
-

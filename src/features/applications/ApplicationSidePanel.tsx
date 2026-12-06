@@ -5,13 +5,16 @@
 // ---------------------------------------------------------------------------
 // Shows one application's essentials next to the list, so the user can triage
 // without leaving the table. Full documents and history stay on the detail page.
+// Layout follows the reference detail panel: head, meta grid, action bar, then
+// sections (fit verdict, next action).
 import Link from "next/link";
-import { ExternalLink, Maximize2, X } from "lucide-react";
+import { CalendarDays, ExternalLink, FileText, MapPin, Maximize2, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { fitTone } from "@/components/ui/fit-meter";
 
+import { CompanyLogo } from "./company-logo";
 import { STATUS_TONE, nextActionFor, statusLabel, type PipelineRow } from "./pipeline";
 
 export interface ApplicationSidePanelProps {
@@ -23,6 +26,18 @@ export interface ApplicationSidePanelProps {
   statusOptions: ReadonlyArray<{ id: string; label: string }>;
 }
 
+const RING_COLOR = {
+  success: "var(--success)",
+  primary: "var(--primary)",
+  warning: "var(--warning)",
+} as const;
+
+const VERDICT = {
+  success: "Strong fit",
+  primary: "Good fit",
+  warning: "Partial fit",
+} as const;
+
 export function ApplicationSidePanel({
   row,
   minFitScore,
@@ -33,62 +48,106 @@ export function ApplicationSidePanel({
 }: ApplicationSidePanelProps) {
   const hasCv = row.documentKinds.includes("TAILORED_CV");
   const hasLetter = row.documentKinds.includes("COVER_LETTER");
+  const documents = hasCv && hasLetter ? "CV and cover letter" : hasCv || hasLetter ? "Partial documents" : "No documents yet";
+  const tone = row.fitScore !== null ? fitTone(row.fitScore) : null;
 
   return (
-    <aside
-      aria-label="Application details"
-      className="flex h-full flex-col gap-4 border-l border-border bg-surface p-4"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 space-y-1">
-          <h2 className="truncate text-base font-semibold text-foreground">{row.jobTitle}</h2>
-          <p className="truncate text-sm text-muted-foreground">
-            {row.jobCompany}
-            {row.jobLocation ? ` · ${row.jobLocation}` : ""}
-          </p>
+    <div aria-label="Application details" role="region">
+      {/* Head */}
+      <div className="border-b border-line-soft px-[18px] pb-3.5 pt-[18px]">
+        <div className="flex items-start gap-3">
+          <CompanyLogo name={row.jobCompany} />
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[16px] font-[640] leading-[1.3] tracking-[-0.01em] text-foreground">{row.jobTitle}</h2>
+            <p className="text-[13px] text-muted-foreground">{row.jobCompany}</p>
+          </div>
+          <button
+            type="button"
+            aria-label="Close details"
+            onClick={onClose}
+            className="-mr-1.5 -mt-1 grid size-8 flex-none place-items-center rounded-[6px] text-muted-foreground transition-colors hover:bg-sunken"
+          >
+            <X className="size-4" aria-hidden />
+          </button>
         </div>
-        <Button variant="ghost" size="icon" aria-label="Close details" onClick={onClose} className="shrink-0">
-          <X className="size-4" aria-hidden />
+        <div className="mt-3.5 grid grid-cols-2 gap-x-3.5 gap-y-2.5 text-[13px] text-text-2">
+          <div className="flex min-w-0 items-center gap-[7px]">
+            <MapPin className="size-4 flex-none text-muted-foreground" aria-hidden />
+            <span className="truncate">{row.jobLocation ?? "Location not listed"}</span>
+          </div>
+          <div className="flex items-center gap-[7px]">
+            <Badge variant={STATUS_TONE[row.status] ?? "neutral"}>
+              <i aria-hidden className="size-1.5 rounded-full bg-current" />
+              {statusLabel(row.status)}
+            </Badge>
+          </div>
+          <div className="flex min-w-0 items-center gap-[7px]">
+            <FileText className="size-4 flex-none text-muted-foreground" aria-hidden />
+            <span className="truncate">{documents}</span>
+          </div>
+          <div className="flex min-w-0 items-center gap-[7px]">
+            <CalendarDays className="size-4 flex-none text-muted-foreground" aria-hidden />
+            <span className="truncate">Updated {new Date(row.updatedAt).toLocaleDateString()}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Actions */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-line-soft bg-muted/50 px-[18px] py-3">
+        <Button asChild>
+          <Link href={`/applications/${row.id}`}>
+            <Maximize2 className="size-4" aria-hidden /> Open full details
+          </Link>
+        </Button>
+        <Button asChild variant="default">
+          <Link href={`/applications/${row.id}#documents`}>
+            <ExternalLink className="size-4" aria-hidden /> Documents and history
+          </Link>
         </Button>
       </div>
 
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-        <div>
-          <dt className="text-xs text-muted-foreground">Fit score</dt>
-          <dd className="font-semibold tabular-nums text-foreground">
-            {row.fitScore ?? "Not assessed"}
-            {row.fitScore !== null ? (
-              <span className="ml-1 text-xs font-normal text-muted-foreground">
-                {row.fitScore >= minFitScore ? "· above threshold" : `· below ${minFitScore}`}
-              </span>
-            ) : null}
-          </dd>
+      {/* Fit verdict */}
+      <section className="border-b border-line-soft px-[18px] py-4">
+        <div className="flex items-center gap-3.5">
+          <div
+            className="grid size-16 flex-none place-items-center rounded-full"
+            style={{
+              background:
+                tone && row.fitScore !== null
+                  ? `conic-gradient(${RING_COLOR[tone]} ${Math.min(100, Math.max(0, row.fitScore))}%, var(--border) 0)`
+                  : "var(--border)",
+            }}
+            aria-hidden
+          >
+            <span className="grid size-[50px] place-items-center rounded-full bg-card text-[18px] font-[680] tracking-[-0.02em] text-foreground">
+              {row.fitScore ?? "–"}
+            </span>
+          </div>
+          <div className="min-w-0">
+            <p className="text-[14.5px] font-semibold text-foreground">
+              {tone ? VERDICT[tone] : "Not assessed"}
+              <span className="sr-only">, fit score {row.fitScore ?? "not available"}</span>
+            </p>
+            <p className="text-[13px] text-muted-foreground">
+              {row.fitScore === null
+                ? "Assess this role against your Master CV to get a score."
+                : row.fitScore >= minFitScore
+                  ? `Above your threshold of ${minFitScore}.`
+                  : `Below your threshold of ${minFitScore}.`}
+            </p>
+          </div>
         </div>
-        <div>
-          <dt className="text-xs text-muted-foreground">Stage</dt>
-          <dd>
-            <Badge variant={STATUS_TONE[row.status] ?? "neutral"}>{statusLabel(row.status)}</Badge>
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted-foreground">Documents</dt>
-          <dd className="text-foreground">
-            {hasCv && hasLetter ? "CV and cover letter" : hasCv || hasLetter ? "Partial" : "None yet"}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted-foreground">Last updated</dt>
-          <dd className="text-foreground">{new Date(row.updatedAt).toLocaleDateString()}</dd>
-        </div>
-      </dl>
+      </section>
 
-      <div className="rounded-md border border-border bg-surface-secondary px-3 py-2">
-        <p className="text-xs font-medium text-muted-foreground">Next action</p>
-        <p className="text-sm text-foreground">{nextActionFor(row, minFitScore)}</p>
-      </div>
+      {/* Next action */}
+      <section className="border-b border-line-soft px-[18px] py-4">
+        <h3 className="mb-2.5 text-[12.5px] font-semibold text-muted-foreground">Next action</h3>
+        <p className="text-[13.5px] text-text-2">{nextActionFor(row, minFitScore)}</p>
+      </section>
 
-      <div className="space-y-1.5">
-        <label htmlFor="panel-status" className="text-xs font-medium text-muted-foreground">
+      {/* Stage */}
+      <section className="px-[18px] py-4">
+        <label htmlFor="panel-status" className="mb-2.5 block text-[12.5px] font-semibold text-muted-foreground">
           Move to stage
         </label>
         <select
@@ -96,11 +155,7 @@ export function ApplicationSidePanel({
           value={row.status}
           disabled={busy}
           onChange={(event) => onStatusChange(row, event.target.value)}
-          className={cn(
-            "h-9 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
-            "disabled:cursor-not-allowed disabled:opacity-50"
-          )}
+          className="sel w-full"
         >
           {statusOptions.map((s) => (
             <option key={s.id} value={s.id}>
@@ -108,20 +163,7 @@ export function ApplicationSidePanel({
             </option>
           ))}
         </select>
-      </div>
-
-      <div className="mt-auto flex flex-col gap-2">
-        <Button asChild>
-          <Link href={`/applications/${row.id}`}>
-            <Maximize2 className="size-4" aria-hidden /> Open full details
-          </Link>
-        </Button>
-        <Button asChild variant="outline">
-          <Link href={`/applications/${row.id}#documents`}>
-            <ExternalLink className="size-4" aria-hidden /> Documents and history
-          </Link>
-        </Button>
-      </div>
-    </aside>
+      </section>
+    </div>
   );
 }
