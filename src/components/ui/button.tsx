@@ -11,34 +11,39 @@ import { cn } from "@/lib/utils";
  * Button variants, built with class-variance-authority so the style matrix
  * stays in one place and never drifts between call sites.
  *
- * @remarks
- * Colour utilities reference the semantic design tokens defined in
- * `globals.css` (`primary`, `danger`, ...). No arbitrary colour values.
+ * Matches reference design:
+ * - Height 34px (h-8.5), radius 6px (rounded-[6px])
+ * - Primary: indigo background, white text, hover darker indigo
+ * - Default: white background, border, hover sunken
+ * - Ghost: transparent, hover sunken
+ * - Icon size: 34x34
  */
 const buttonVariants = cva(
   // base
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium " +
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[6px] text-label font-medium " +
     "transition-[color,background-color,border-color,box-shadow,opacity] duration-150 " +
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background " +
-    "disabled:pointer-events-none disabled:opacity-50 " +
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background " +
+    "disabled:pointer-events-none disabled:opacity-45 " +
     "dark:ring-offset-background",
   {
     variants: {
       variant: {
-        primary: "bg-primary text-primary-foreground hover:bg-primary-hover shadow-subtle",
+        primary: "bg-primary text-primary-foreground hover:bg-primary-hover shadow-[var(--shadow)] border border-primary",
+        default:
+          "bg-card text-foreground hover:bg-sunken border border-border shadow-[var(--shadow)]",
         secondary:
-          "bg-surface-secondary text-foreground hover:bg-surface-elevated border border-border",
+          "bg-card text-foreground hover:bg-sunken border border-border shadow-[var(--shadow)]",
         outline:
-          "border border-border bg-transparent text-foreground hover:bg-surface-secondary",
-        ghost: "bg-transparent text-foreground hover:bg-surface-secondary",
-        danger: "bg-danger text-danger-foreground hover:bg-danger/90 shadow-subtle",
+          "border border-border bg-transparent text-foreground hover:bg-sunken",
+        ghost: "bg-transparent text-[var(--text-2)] hover:bg-sunken border border-transparent shadow-none",
+        danger: "text-destructive bg-transparent hover:bg-sunken border border-transparent shadow-none",
         link: "bg-transparent text-primary underline-offset-4 hover:underline",
       },
       size: {
-        sm: "h-8 px-3 text-xs",
-        md: "h-10 px-4 text-sm",
+        sm: "h-7.5 px-2.5 text-body-small",
+        md: "h-[34px] px-[13px] text-label",
         lg: "h-11 px-6 text-base",
-        icon: "h-10 w-10",
+        icon: "h-[34px] w-[34px]",
       },
     },
     defaultVariants: {

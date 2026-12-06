@@ -18,9 +18,9 @@ export function Header({
   className,
 }: HeaderProps) {
   return (
-    <header
+    <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background px-4 py-3 sm:px-6",
+        "flex flex-wrap items-center justify-between gap-3 py-3",
         className
       )}
     >
@@ -33,7 +33,7 @@ export function Header({
                   {index > 0 ? <span aria-hidden>/</span> : null}
                   <a
                     href={crumb.href}
-                    className="rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    className="rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     {crumb.label}
                   </a>
@@ -54,7 +54,7 @@ export function Header({
       {actions ? (
         <div className="flex flex-wrap items-center gap-2">{actions}</div>
       ) : null}
-    </header>
+    </div>
   );
 }
 

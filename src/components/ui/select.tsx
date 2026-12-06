@@ -9,8 +9,10 @@ import { cn } from "@/lib/utils";
 /**
  * Native-feeling select built on the Radix Select primitive.
  *
- * The trigger keeps a stable `h-10` height to match `Input`. Options are
- * portalled so `overflow: hidden` on parents cannot clip the dropdown.
+ * Matches reference design:
+ * - Height 34px (h-[34px]), radius 6px (rounded-[6px])
+ * - Shadow, border, white background
+ * - Custom chevron icon
  */
 const Select = SelectPrimitive.Root;
 const SelectGroup = SelectPrimitive.Group;
@@ -25,11 +27,11 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-10 w-full items-center justify-between gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm",
+      "flex h-[34px] w-full items-center justify-between gap-2 rounded-[6px] border border-border bg-card px-3 py-2 text-label font-medium",
       "placeholder:text-muted-foreground",
-      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-1",
-      "disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-surface-secondary",
-      error && "border-danger ring-2 ring-danger/30",
+      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
+      "disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-muted",
+      error && "border-destructive ring-2 ring-destructive/30",
       className
     )}
     aria-invalid={error ? true : undefined}
@@ -51,7 +53,7 @@ const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        "relative z-modal max-h-96 min-w-[8rem] overflow-hidden rounded-md border border-border bg-surface-elevated shadow-modal",
+        "relative z-modal max-h-96 min-w-[8rem] overflow-hidden rounded-[8px] border border-border bg-card shadow-[var(--shadow-pop)]",
         "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
         position === "popper" &&
           "data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1",
@@ -84,8 +86,8 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex w-full cursor-default select-none items-center gap-2 rounded-sm py-2 pl-2 pr-8 text-sm outline-none",
-      "focus:bg-surface-secondary focus:text-foreground",
+      "relative flex w-full cursor-default select-none items-center gap-2 rounded-[4px] py-1.5 pl-2 pr-8 text-label outline-none",
+      "focus:bg-sunken focus:text-foreground",
       "data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className
     )}

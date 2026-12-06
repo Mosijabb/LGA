@@ -50,11 +50,11 @@ export function DataTableBody<T>({
     return (
       <tbody>
         {Array.from({ length: 5 }).map((_, i) => (
-          <tr key={i} className="border-b border-border">
-            {selectable && <td className="px-3 py-3 w-10" />}
+          <tr key={i} className="border-b border-line-soft">
+            {selectable && <td className="px-[14px] h-[58px] w-10" />}
             {columns.map((col) => (
-              <td key={String(col.accessorKey)} className="px-3 py-3">
-                <div className="h-4 w-full bg-surface-secondary animate-pulse rounded" />
+              <td key={String(col.accessorKey)} className="px-[14px] h-[58px]">
+                <div className="h-4 w-full bg-muted animate-pulse rounded-[4px]" />
               </td>
             ))}
           </tr>
@@ -67,7 +67,7 @@ export function DataTableBody<T>({
     return (
       <tbody>
         <tr>
-          <td colSpan={columns.length + (selectable ? 1 : 0)} className="px-3 py-8 text-center text-sm text-muted-foreground">
+          <td colSpan={columns.length + (selectable ? 1 : 0)} className="px-[14px] py-12 text-center text-body-small text-muted-foreground">
             {emptyMessage || "No data"}
           </td>
         </tr>
@@ -84,14 +84,21 @@ export function DataTableBody<T>({
           <tr
             key={key}
             onClick={() => onRowClick?.(row)}
+            tabIndex={onRowClick ? 0 : undefined}
+            onKeyDown={(e) => {
+              if (onRowClick && (e.key === "Enter" || e.key === " ")) {
+                e.preventDefault();
+                onRowClick(row);
+              }
+            }}
             className={cn(
-              "border-b border-border last:border-b-0 transition-colors",
-              onRowClick && "cursor-pointer hover:bg-surface-secondary",
-              selected && "bg-primary/5"
+              "border-b border-line-soft last:border-b-0 transition-colors duration-120",
+              onRowClick && "cursor-pointer hover:bg-[#fafbff]",
+              selected && "bg-primary-soft"
             )}
           >
             {selectable && (
-              <td className="px-3 py-3 w-10">
+              <td className="px-[14px] h-[58px] w-10">
                 <Checkbox
                   checked={selected}
                   onChange={(e) => handleRowSelect(row, e as unknown as React.ChangeEvent<HTMLInputElement>)}
@@ -102,7 +109,7 @@ export function DataTableBody<T>({
             {columns.map((column) => (
               <td
                 key={String(column.accessorKey)}
-                className={cn("px-3 py-3 text-sm", column.className)}
+                className={cn("px-[14px] h-[58px] text-body-small vertical-align-middle", column.className)}
                 style={{ width: column.width, minWidth: column.minWidth, maxWidth: column.maxWidth }}
               >
                 {column.cell

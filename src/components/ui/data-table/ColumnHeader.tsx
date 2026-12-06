@@ -39,8 +39,8 @@ export function ColumnHeader<T>({
     <th
       scope="col"
       className={cn(
-        "px-3 py-2 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider",
-        "border-b border-border bg-surface-secondary",
+        "px-[14px] h-[36px] text-left text-[12.5px] font-medium text-muted-foreground",
+        "border-b border-border bg-[#fafbfc]",
         "select-none",
         column.enableSorting && "cursor-pointer hover:text-foreground",
         column.headerClassName
@@ -48,7 +48,7 @@ export function ColumnHeader<T>({
       style={{ width: column.width, minWidth: column.minWidth, maxWidth: column.maxWidth }}
       onClick={handleClick}
     >
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1.5 h-full">
         <span>{column.header}</span>
         {column.enableSorting && sorted && <SortIndicator direction={direction} />}
         {column.enableFiltering && (

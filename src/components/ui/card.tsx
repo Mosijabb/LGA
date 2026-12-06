@@ -7,9 +7,10 @@ import { cn } from "@/lib/utils";
 /**
  * Surface container with three slots.
  *
- * Uses CSS modules-free composition: pass `variant` for the two most common
- * surfaces (`card` for panels, `muted` for inset grouping) and compose the
- * rest with `className`.
+ * Matches reference design:
+ * - White background, 1px border, 12px radius, subtle shadow
+ * - Card header: padding 14px 16px 12px
+ * - Card title: 14px weight 620
  */
 const Card = React.forwardRef<
   HTMLDivElement,
@@ -18,8 +19,8 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "rounded-lg border border-border bg-surface shadow-subtle",
-      variant === "muted" && "border-transparent bg-surface-secondary shadow-none",
+      "rounded-[12px] border border-border bg-card shadow-[var(--shadow)]",
+      variant === "muted" && "border-transparent bg-muted shadow-none",
       className
     )}
     {...props}
@@ -31,7 +32,7 @@ const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDiv
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn("flex flex-col gap-1.5 p-6", className)}
+      className={cn("flex items-center gap-2 px-4 pt-3.5 pb-3", className)}
       {...props}
     />
   )
@@ -42,7 +43,7 @@ const CardTitle = React.forwardRef<HTMLHeadingElement, React.HTMLAttributes<HTML
   ({ className, ...props }, ref) => (
     <h3
       ref={ref}
-      className={cn("text-base font-semibold leading-6 tracking-tight", className)}
+      className={cn("text-section-heading text-card-foreground", className)}
       {...props}
     />
   )
@@ -53,7 +54,7 @@ const CardDescription = React.forwardRef<HTMLParagraphElement, React.HTMLAttribu
   ({ className, ...props }, ref) => (
     <p
       ref={ref}
-      className={cn("text-sm text-muted-foreground", className)}
+      className={cn("text-body-small text-muted-foreground", className)}
       {...props}
     />
   )
@@ -62,7 +63,7 @@ CardDescription.displayName = "CardDescription";
 
 const CardBody = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn("px-6 py-4", className)} {...props} />
+    <div ref={ref} className={cn("px-4 pb-4", className)} {...props} />
   )
 );
 CardBody.displayName = "CardBody";
@@ -71,7 +72,7 @@ const CardFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDiv
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn("flex items-center gap-3 border-t border-border px-6 py-4", className)}
+      className={cn("flex items-center gap-3 border-t border-line-soft px-4 py-3 bg-muted/50", className)}
       {...props}
     />
   )

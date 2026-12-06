@@ -8,20 +8,22 @@ import { cn } from "@/lib/utils";
 /**
  * Small status pill.
  *
- * Colours are mapped to semantic tokens, so a `variant="success"` badge flips
- * correctly in dark mode without any component-level branching.
+ * Matches reference design:
+ * - Height 22px, 12px text, pill shape (rounded-full)
+ * - Soft color variants (primary-soft, success-soft, warning-soft, destructive-soft)
+ * - Neutral variant uses sunken background
  */
 const badgeVariants = cva(
-  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
+  "inline-flex items-center gap-1.5 h-[22px] rounded-full px-2 text-[12px] font-medium whitespace-nowrap",
   {
     variants: {
       variant: {
-        neutral: "bg-surface-secondary text-muted-foreground border border-border",
-        primary: "bg-primary/10 text-primary border border-primary/20",
-        success: "bg-success/15 text-success border border-success/25",
-        warning: "bg-warning/15 text-warning border border-warning/25",
-        danger: "bg-danger/15 text-danger border border-danger/25",
-        outline: "text-muted-foreground border border-border",
+        neutral: "bg-sunken text-[var(--text-2)]",
+        primary: "bg-primary-soft text-primary",
+        success: "bg-success-soft text-success",
+        warning: "bg-warning-soft text-warning",
+        danger: "bg-destructive-soft text-destructive",
+        outline: "text-muted-foreground border border-border bg-transparent",
       },
     },
     defaultVariants: {
@@ -37,11 +39,10 @@ export interface BadgeProps
 /**
  * Status / category pill.
  *
- * Renders a `<div>`; use `<span>` semantics by passing `as` or replacing the
- * root element when the badge must be inline content.
+ * Renders a `<span>` for inline semantics.
  */
 export function Badge({ className, variant = "neutral", ...props }: BadgeProps) {
-  return <div className={cn(badgeVariants({ variant }), className)} {...props} />;
+  return <span className={cn(badgeVariants({ variant }), className)} {...props} />;
 }
 
 Badge.displayName = "Badge";

@@ -3,25 +3,23 @@
 import { AppShell } from "@/components/layout";
 import { appNavGroups } from "@/features/layout";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
-import { Briefcase, Command, Bell, Pause, Play, AlertTriangle } from "lucide-react";
+import { Command, Bell, Pause, Play, AlertTriangle } from "lucide-react";
 import Link from "next/link";
 
-/** Product mark shown in the sidebar and, compactly, in the mobile header. */
-function Brand({ compact = false }: { compact?: boolean }) {
+/** Product mark shown in the sidebar. */
+function Brand() {
   return (
     <Link
       href="/"
-      className="flex min-w-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+      className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
     >
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-subtle">
-        <Briefcase aria-hidden className="size-4" />
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-[8px] bg-gradient-to-br from-indigo-500 to-indigo-700 text-white font-bold text-[13px] leading-none tracking-[-0.02em] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18)]">
+        L
       </span>
-      {compact ? null : (
-        <span className="min-w-0">
-          <span className="block truncate text-sm font-semibold leading-tight text-foreground">LGA</span>
-          <span className="block truncate text-xs text-muted-foreground">Job Agent</span>
-        </span>
-      )}
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-semibold leading-tight text-foreground">LGA</span>
+        <span className="block truncate text-xs text-muted-foreground">Job search workspace</span>
+      </span>
     </Link>
   );
 }
@@ -34,9 +32,9 @@ function AutomationStatusChip() {
   const lastRun = "Completed 2h ago • 12 new matches";
 
   const statusConfig = {
-    active: { label: "Active", icon: Play, className: "bg-success/15 text-success border-success/25" },
-    paused: { label: "Paused", icon: Pause, className: "bg-warning/15 text-warning border-warning/25" },
-    "needs-attention": { label: "Needs attention", icon: AlertTriangle, className: "bg-danger/15 text-danger border-danger/25" },
+    active: { label: "Active", icon: Play, className: "bg-success-soft text-success border-success/25" },
+    paused: { label: "Paused", icon: Pause, className: "bg-warning-soft text-warning border-warning/25" },
+    "needs-attention": { label: "Needs attention", icon: AlertTriangle, className: "bg-destructive-soft text-destructive border-destructive/25" },
   };
 
   const cfg = statusConfig[status];
@@ -61,16 +59,16 @@ function AutomationStatusChip() {
   );
 }
 
-/** Command palette trigger (Cmd+K). */
+/** Command palette trigger (Cmd+K) - now handled by AppShell top bar search. */
 function CommandPaletteTrigger() {
   return (
     <button
       type="button"
-      className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-surface-secondary text-xs text-muted-foreground hover:bg-surface-elevated hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+      className="flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-border bg-muted text-xs text-muted-foreground hover:bg-sunken hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       aria-label="Open command palette (⌘K)"
     >
       <Command className="size-3.5" aria-hidden />
-      <kbd className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-surface border border-border">⌘K</kbd>
+      <kbd className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-muted border border-border">⌘K</kbd>
       <span className="hidden sm:inline">Command palette</span>
     </button>
   );
@@ -85,11 +83,11 @@ function AttentionIndicator() {
   return (
     <button
       type="button"
-      className="relative flex items-center justify-center size-9 rounded-md bg-danger/10 text-danger hover:bg-danger/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+      className="relative flex items-center justify-center size-9 rounded-[6px] bg-destructive/10 text-destructive hover:bg-destructive/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       aria-label={`Notifications: ${count} items need attention`}
     >
       <Bell className="size-4" aria-hidden />
-      <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1.5 text-[10px] font-medium text-danger-foreground">
+      <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 text-[10px] font-medium text-destructive-foreground">
         {count > 9 ? "9+" : count}
       </span>
     </button>
@@ -110,28 +108,15 @@ export function AppLayout({
     <AppShell
       groups={appNavGroups}
       brand={<Brand />}
-      header={
-        <div className="flex h-10 w-full items-center justify-between gap-3 px-4 border-b border-border bg-surface">
-          <div className="flex items-center gap-3">
-            <div className="lg:hidden">
-              <Brand compact />
-            </div>
-            <div className="hidden min-w-0 items-center gap-2 text-sm text-muted-foreground lg:flex">
-              <span className="font-medium text-foreground">LGA</span>
-              <span aria-hidden>/</span>
-              <span className="truncate font-medium text-foreground">{currentLabel}</span>
-            </div>
-          </div>
-          <div className="ml-auto flex items-center gap-2">
-            <AutomationStatusChip />
-            <CommandPaletteTrigger />
-            <AttentionIndicator />
-            <ThemeToggle />
-          </div>
-        </div>
-      }
+      header={currentLabel}
       className={className}
     >
+      <div className="flex items-center justify-between gap-3 px-0">
+        <AutomationStatusChip />
+        <CommandPaletteTrigger />
+        <AttentionIndicator />
+        <ThemeToggle />
+      </div>
       {children}
     </AppShell>
   );

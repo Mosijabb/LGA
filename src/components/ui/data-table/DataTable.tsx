@@ -54,12 +54,12 @@ export function DataTable<T>({
   }, [data, onSelectionChange, rowKey]);
 
   return (
-    <div className={cn("rounded-lg border border-border bg-surface overflow-hidden", className)}>
+    <div className={cn("rounded-[12px] border border-border bg-card overflow-hidden", className)}>
       {showColumnVisibility && (
-        <div className="flex items-center justify-between px-3 py-2 border-b border-border bg-surface-secondary">
+        <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-muted">
           <div className="flex items-center gap-2">
             <Columns className="size-4 text-muted-foreground" />
-            <span className="text-sm font-medium text-foreground">Columns</span>
+            <span className="text-label font-medium text-foreground">Columns</span>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -73,7 +73,7 @@ export function DataTable<T>({
                 });
                 setColumnVisibility(newVisibility);
               }}
-              className="text-xs text-primary hover:underline"
+              className="text-body-small text-primary hover:underline"
             >
               {columns.every((c) => columnVisibility[String(c.accessorKey)] !== false) ? "Hide all" : "Show all"}
             </button>
@@ -86,7 +86,7 @@ export function DataTable<T>({
             <thead>
               <tr>
                 {selectable && (
-                  <th scope="col" className="px-3 py-2 w-10 border-b border-border bg-surface-secondary">
+                  <th scope="col" className="px-[14px] h-[36px] w-10 border-b border-border bg-[#fafbfc]">
                     <Checkbox
                       checked={
                         selectedIds && selectedIds.length === data.length && data.length > 0
