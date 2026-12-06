@@ -147,8 +147,7 @@ export function SidebarItem({
         href={item.href}
         className={className}
         aria-current={isActive ? "page" : undefined}
-        onClick={(e) => {
-          e.preventDefault();
+        onClick={() => {
           onNavigate?.(item.href);
         }}
       >

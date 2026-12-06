@@ -33,6 +33,28 @@ export function AppShell({
 
   const closeDrawer = () => setDrawerOpen(false);
 
+  const getPageLabel = (path: string): string => {
+    const pathMap: Record<string, string> = {
+      "/": "Home",
+      "/jobs": "Jobs",
+      "/applications": "Applications",
+      "/pipeline": "Pipeline",
+      "/discover": "Discover",
+      "/cv": "CV and Profile",
+      "/activity": "Activity",
+      "/settings": "Settings",
+    };
+    // Exact match first
+    if (pathMap[path]) return pathMap[path];
+    // Prefix match for nested routes (e.g., /settings/preferences -> Settings)
+    for (const [key, label] of Object.entries(pathMap)) {
+      if (key !== "/" && path.startsWith(`${key}/`)) return label;
+    }
+    return "Overview";
+  };
+
+  const pageLabel = getPageLabel(pathname);
+
   // Escape closes the mobile drawer.
   useEffect(() => {
     if (!drawerOpen) return;
@@ -117,11 +139,7 @@ export function AppShell({
               LGA
             </Link>
             <span aria-hidden="true">/</span>
-            {header ? (
-              <span className="truncate font-medium text-foreground">{header}</span>
-            ) : (
-              <span className="truncate font-medium text-foreground">Overview</span>
-            )}
+            <span className="truncate font-medium text-foreground">{header ?? pageLabel}</span>
           </nav>
 
           {/* Search input with Ctrl K hint */}
