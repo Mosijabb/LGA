@@ -66,8 +66,10 @@ export const GET = route(async ({ request, workspace }) => {
 
   const orderBy: Record<string, "asc" | "desc"> = {};
   if (query.sortBy === "score") {
-    // We'll handle score sorting specially since it's in a relation
-    orderBy.matches = { _count: query.sortDir || "desc" }; // placeholder, will adjust
+    // MatchAnalysis is a list relation (matches MatchAnalysis[]) despite the unique constraint
+    // on (workspaceId, jobId). Prisma does not support orderBy on to-many relation fields.
+    // We fall back to a deterministic secondary sort and do score sorting in memory.
+    orderBy.firstSeenAt = query.sortDir || "desc";
   } else {
     orderBy[query.sortBy || "firstSeenAt"] = query.sortDir || "desc";
   }
@@ -81,14 +83,15 @@ export const GET = route(async ({ request, workspace }) => {
         source: { select: { id: true, kind: true, name: true } },
         sourceRefs: { select: { source: { select: { id: true, kind: true, name: true } } }, take: 5 },
       },
-      orderBy: query.sortBy === "score" ? { matches: { _count: query.sortDir || "desc" } } : orderBy,
+      orderBy: orderBy,
       skip: query.offset,
       take: query.limit,
     }),
     prisma.jobListing.count({ where }),
   ]);
 
-  // For score sorting, we need to do it in memory since it's a relation
+  // For score sorting, we need to do it in memory since it's a list relation
+  // (Prisma does not support orderBy on to-many relation fields)
   let sortedJobs = jobs;
   if (query.sortBy === "score") {
     sortedJobs = [...jobs].sort((a, b) => {

@@ -2,9 +2,10 @@ import { z } from "zod";
 
 import { route, ok, fail } from "@/lib/api/handlers";
 import {
-  listIntegrationConnections,
   upsertIntegrationConnection,
   markConnectionSync,
+  getIntegrationConnectionSecret,
+  listIntegrationConnections,
 } from "@/lib/db/repositories/providers";
 import { decryptSecret } from "@/lib/security/crypto";
 import { getConnector } from "@/lib/search/connectors";
@@ -103,7 +104,8 @@ export const POST = route(async ({ request, workspace }) => {
       const connector = getConnector(c.providerType);
       if (!connector) continue;
       try {
-        const secret = c.secretCiphertext ? decryptSecret(c.secretCiphertext) : null;
+        const sealed = await getIntegrationConnectionSecret(workspace.workspaceId, c.id);
+        const secret = sealed?.secretCiphertext ? decryptSecret(sealed.secretCiphertext) : null;
         const result = await connector.test({
           providerType: c.providerType,
           endpoint: c.endpoint ?? undefined,

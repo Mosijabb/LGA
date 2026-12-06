@@ -23,13 +23,13 @@ export function Pagination({ pageIndex, pageSize, totalCount, onPageChange, onPa
         Showing {start}–{end} of {totalCount}
       </div>
       <div className="flex items-center gap-2">
-        <Select value={pageSize} onValueChange={(v) => onPageSizeChange(Number(v))}>
+        <Select value={String(pageSize)} onValueChange={(v) => onPageSizeChange(Number(v))}>
           <SelectTrigger className="h-8 w-[80px]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             {[10, 25, 50, 100].map((size) => (
-              <SelectItem key={size} value={size}>
+              <SelectItem key={size} value={String(size)}>
                 {size} per page
               </SelectItem>
             ))}

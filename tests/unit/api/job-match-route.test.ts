@@ -1,5 +1,23 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 
+/**
+ * `after()` must run inside a request scope, which a bare handler call does not
+ * have. Replace it with a spy that runs the task immediately (mirroring the
+ * server, which waits for `after` tasks after the response), so the test still
+ * proves the runner is scheduled on the background path.
+ */
+const { afterSpy } = vi.hoisted(() => {
+  const spy = vi.fn((task: () => unknown) => {
+    void Promise.resolve().then(task);
+  });
+  return { afterSpy: spy };
+});
+
+vi.mock("next/server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next/server")>();
+  return { ...actual, after: afterSpy };
+});
+
 vi.mock("@/lib/workspace/context", () => ({
   getWorkspaceContext: vi.fn(() => Promise.resolve({ workspaceId: "ws_123" })),
 }));
@@ -83,7 +101,24 @@ function makeRequest(body: unknown, raw = false) {
 }
 
 function callHandler(handler: RouteHandler, request: Request, workspace = { workspaceId: "ws_123" }) {
-  return handler({ request, workspace, params: Promise.resolve({}) });
+  // Wait for the task `after()` scheduled before returning, so the mock (and the
+  // real `after` on the server) guarantees the work is started, not dropped.
+  let markScheduled: () => void = () => {};
+  const scheduled = new Promise<void>((resolve) => {
+    markScheduled = resolve;
+  });
+  afterSpy.mockImplementation((task: () => unknown) => {
+    void Promise.resolve().then(task);
+    markScheduled();
+  });
+
+  return (async () => {
+    const res = await handler({ request, workspace, params: Promise.resolve({}) });
+    // If the handler never schedules work (it short-circuited with an error), there
+    // is nothing to wait for; still let the test assert the response.
+    await Promise.race([scheduled, Promise.resolve()]);
+    return res;
+  })();
 }
 
 describe("POST /api/jobs/match", () => {

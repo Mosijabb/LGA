@@ -1,18 +1,15 @@
 "use client";
 
-import { ChevronUp, ChevronDown, FilterX, Search } from "lucide-react";
+import { ChevronUp, ChevronDown, FilterX } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ColumnDef } from "./types";
 
 interface ColumnHeaderProps<T> {
   column: ColumnDef<T>;
   sorted: boolean;
   direction: "asc" | "desc";
-  onSort: (key: string) => void;
-  onFilter: (key: string, value: string | string[]) => void;
+  onSort: (sortBy: { key: string; direction: "asc" | "desc" } | null) => void;
+  onFilter: (filters: Record<string, string | string[]>) => void;
 }
 
 function SortIndicator({ direction }: { direction: "asc" | "desc" }) {
@@ -27,7 +24,15 @@ export function ColumnHeader<T>({
   onFilter,
 }: ColumnHeaderProps<T>) {
   const handleClick = () => {
-    if (column.enableSorting) onSort(column.accessorKey as string);
+    if (column.enableSorting) {
+      const newDirection = sorted && direction === "asc" ? "desc" : "asc";
+      onSort({ key: String(column.accessorKey), direction: newDirection });
+    }
+  };
+
+  const handleFilterClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onFilter({ [String(column.accessorKey)]: [] });
   };
 
   return (
@@ -49,10 +54,7 @@ export function ColumnHeader<T>({
         {column.enableFiltering && (
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onFilter(column.accessorKey as string, []);
-            }}
+            onClick={handleFilterClick}
             className="ml-auto p-0.5 text-muted-foreground hover:text-foreground"
             aria-label={`Filter ${column.header}`}
           >

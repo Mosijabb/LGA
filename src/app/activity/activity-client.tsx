@@ -60,10 +60,10 @@ const STATUS_OPTIONS = [
   { value: "ARCHIVED", label: "Archived" },
 ] as const;
 
-export function ActivityClient({ workspaceId }: ActivityClientProps) {
+export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProps) {
   const [activities, setActivities] = useState<ActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [_error, setError] = useState<string | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(50);
   const [totalCount, setTotalCount] = useState(0);
@@ -118,7 +118,7 @@ export function ActivityClient({ workspaceId }: ActivityClientProps) {
     {
       accessorKey: "timestamp",
       header: "When",
-      cell: (_, row: ActivityItem) => (
+      cell: (_: unknown, row: ActivityItem) => (
         <time className="text-sm font-mono tabular-nums text-foreground" dateTime={row.timestamp}>
           {formatDateTime(row.timestamp)}
         </time>
@@ -128,7 +128,7 @@ export function ActivityClient({ workspaceId }: ActivityClientProps) {
     {
       accessorKey: "type",
       header: "Type",
-      cell: (_, row: ActivityItem) => {
+      cell: (_: unknown, row: ActivityItem) => {
         const icons = {
           application: <Briefcase className="size-4" />,
           document: <FileText className="size-4" />,
@@ -148,7 +148,7 @@ export function ActivityClient({ workspaceId }: ActivityClientProps) {
     {
       accessorKey: "title",
       header: "What happened",
-      cell: (_, row: ActivityItem) => (
+      cell: (_: unknown, row: ActivityItem) => (
         <div className="max-w-[300px]">
           <p className="font-medium text-foreground truncate">{row.title}</p>
           <p className="text-xs text-muted-foreground truncate">{row.description}</p>
@@ -160,7 +160,7 @@ export function ActivityClient({ workspaceId }: ActivityClientProps) {
     {
       accessorKey: "jobTitle",
       header: "Job",
-      cell: (_, row: ActivityItem) => (
+      cell: (_: unknown, row: ActivityItem) => (
         <div className="max-w-[200px]">
           <p className="font-medium text-foreground truncate">{row.jobTitle}</p>
           <p className="text-xs text-muted-foreground truncate">{row.company}{row.location ? ` \u00b7 ${row.location}` : ""}</p>
@@ -173,7 +173,7 @@ export function ActivityClient({ workspaceId }: ActivityClientProps) {
     {
       accessorKey: "status",
       header: "Status",
-      cell: (_, row: ActivityItem) => (
+      cell: (_: unknown, row: ActivityItem) => (
         <Badge variant={getStatusVariant(row.status)} className="text-xs">
           {row.status?.replace(/_/g, " ") || "\u2014"}
         </Badge>
@@ -186,7 +186,7 @@ export function ActivityClient({ workspaceId }: ActivityClientProps) {
     {
       accessorKey: "fitScore",
       header: "Fit",
-      cell: (_, row: ActivityItem) => (
+      cell: (_: unknown, row: ActivityItem) => (
         row.fitScore !== undefined && row.fitScore !== null ? (
           <span className="inline-flex items-center gap-1 font-mono tabular-nums font-medium">
             <span className={`text-${getScoreColor(row.fitScore)}`}>{row.fitScore}</span>
@@ -200,7 +200,7 @@ export function ActivityClient({ workspaceId }: ActivityClientProps) {
     {
       accessorKey: "nextAction",
       header: "Next action",
-      cell: (_, row: ActivityItem) => (
+      cell: (_: unknown, row: ActivityItem) => (
         <span className="text-sm text-muted-foreground max-w-[200px] truncate block">
           {row.nextAction || "No action needed"}
         </span>
@@ -210,7 +210,7 @@ export function ActivityClient({ workspaceId }: ActivityClientProps) {
     {
       accessorKey: "actions",
       header: "Actions",
-      cell: (_, row: ActivityItem) => (
+      cell: (_: unknown, row: ActivityItem) => (
         <div className="flex items-center gap-1">
           <Link href={row.href} className="text-primary hover:underline text-sm">
             View
@@ -372,7 +372,7 @@ export function ActivityClient({ workspaceId }: ActivityClientProps) {
               onPageChange={setPageIndex}
               onPageSizeChange={setPageSize}
               onSortChange={setSortBy}
-              onFilterChange={setFilters}
+              onFilterChange={(newFilters) => setFilters((prev) => ({ ...prev, ...newFilters } as typeof prev))}
               onRowClick={(row) => window.location.href = row.href}
               selectable={false}
             />
@@ -408,7 +408,7 @@ function getStatusVariant(status?: string) {
   if (["OFFER", "READY_TO_APPLY", "SHORTLISTED", "ASSESSED", "SUCCEEDED", "COMPLETED"].includes(s)) return "success";
   if (["AWAITING_ASSESSMENT", "AWAITING_APPROVAL", "PREPARING_APPLICATION", "INTERVIEW", "RUNNING", "PENDING", "QUEUED"].includes(s)) return "warning";
   if (["REJECTED", "WITHDRAWN", "FAILED", "ARCHIVED", "CANCELLED"].includes(s)) return "danger";
-  if (["APPLIED", "DISCOVERED", "INTERVIEWING", "RUNNING"].includes(s)) return "info";
+  if (["APPLIED", "DISCOVERED", "INTERVIEWING", "RUNNING"].includes(s)) return "primary";
   return "neutral";
 }
 

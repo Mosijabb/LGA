@@ -42,10 +42,10 @@ function computeDiff(original: string, modified: string): {
     if (i < origLines.length && j < modLines.length && origLine === modLine) {
       result.push({ type: "equal", originalLine: origLine, modifiedLine: modLine, lineNumber: i + 1 });
       i++; j++;
-    } else if (j < modLines.length && (i >= origLines.length || !origLines.slice(i).includes(modLine))) {
+    } else if (j < modLines.length && (i >= origLines.length || !origLines.slice(i).includes(modLine ?? ""))) {
       result.push({ type: "insert", modifiedLine: modLine, lineNumber: j + 1 });
       j++;
-    } else if (i < origLines.length && (j >= modLines.length || !modLines.slice(j).includes(origLine))) {
+    } else if (i < origLines.length && (j >= modLines.length || !modLines.slice(j).includes(origLine ?? ""))) {
       result.push({ type: "delete", originalLine: origLine, lineNumber: i + 1 });
       i++;
     } else {
@@ -57,7 +57,7 @@ function computeDiff(original: string, modified: string): {
   return result;
 }
 
-export function DiffView({ original, modified, contextLines = 3, className }: DiffViewProps) {
+export function DiffView({ original, modified, contextLines: _contextLines = 3, className }: DiffViewProps) {
   const diffs = useMemo(() => computeDiff(original, modified), [original, modified]);
 
   return (
@@ -108,14 +108,6 @@ export function DiffView({ original, modified, contextLines = 3, className }: Di
   );
 }
 
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-}
 
 export function InlineDiff({ original, modified, className }: { original: string; modified: string; className?: string }) {
   const origWords = original.split(/(\s+)/);

@@ -15,10 +15,10 @@ const SCORE_BANDS = [
   { min: 75, max: 89, label: "Strong", color: "bg-primary", textColor: "text-primary-foreground" },
   { min: 50, max: 74, label: "Moderate", color: "bg-warning", textColor: "text-warning-foreground" },
   { min: 0, max: 49, label: "Weak", color: "bg-danger", textColor: "text-danger-foreground" },
-];
+] as const;
 
 function getBand(score: number) {
-  return SCORE_BANDS.find((b) => score >= b.min && score <= b.max) || SCORE_BANDS[3];
+  return SCORE_BANDS.find((b) => score >= b.min && score <= b.max) ?? SCORE_BANDS[3];
 }
 
 export function ScoreBadge({ score, maxScore = 100, showBar = true, className, size = "md" }: ScoreBadgeProps) {

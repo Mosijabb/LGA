@@ -12,6 +12,7 @@ vi.mock("@/lib/db/repositories/providers", () => ({
     hasSecret: Boolean(input.secret),
   })),
   markConnectionSync: vi.fn(async () => ({})),
+  getIntegrationConnectionSecret: vi.fn(async () => ({ secretCiphertext: null, secretHint: null })),
 }));
 
 vi.mock("@/lib/security/crypto", () => ({
@@ -43,11 +44,16 @@ vi.mock("@/lib/api/handlers", () => ({
 type RouteHandler = (ctx: { request: Request; workspace: { workspaceId: string } }) => Promise<Response>;
 
 import { POST } from "@/app/api/settings/quick-setup/route";
-import { listIntegrationConnections, markConnectionSync } from "@/lib/db/repositories/providers";
+import {
+  listIntegrationConnections,
+  markConnectionSync,
+  getIntegrationConnectionSecret,
+} from "@/lib/db/repositories/providers";
 import { getConnector } from "@/lib/search/connectors";
 
 const mockList = vi.mocked(listIntegrationConnections);
 const mockMark = vi.mocked(markConnectionSync);
+const mockGetSecret = vi.mocked(getIntegrationConnectionSecret);
 const mockConnector = vi.mocked(getConnector);
 
 function makeRequest(body: unknown) {
@@ -76,6 +82,7 @@ describe("POST /api/settings/quick-setup", () => {
     mockList.mockResolvedValueOnce([
       { id: "c1", providerType: "himalayas", name: "himalayas", enabled: true, config: {} },
     ] as never);
+    mockGetSecret.mockResolvedValueOnce({ secretCiphertext: null, secretHint: null });
     const connector = {
       providerType: "himalayas",
       name: "himalayas",
@@ -96,6 +103,7 @@ describe("POST /api/settings/quick-setup", () => {
     mockList.mockResolvedValueOnce([
       { id: "c2", providerType: "lever", name: "lever", enabled: true, config: {} },
     ] as never);
+    mockGetSecret.mockResolvedValueOnce({ secretCiphertext: null, secretHint: null });
     const connector = {
       providerType: "lever",
       name: "lever",

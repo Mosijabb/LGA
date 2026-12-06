@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { after } from "next/server";
 
 import { prisma } from "@/lib/db/prisma";
 import { ok, route } from "@/lib/api/handlers";
@@ -75,22 +76,26 @@ export const POST = route(async ({ request, workspace }) => {
     },
   });
 
-  void executeDiscoveryRun({
-    workspaceId: workspace.workspaceId,
-    runId: run.id,
-    profileId,
-    sourceIds,
-    // Ad-hoc terms override the profile for this run only.
-    adHoc: {
-      query: data.query ?? null,
-      keywords: data.keywords ?? [],
-      locations: data.locations ?? [],
-      remote: data.remote ?? null,
-      employmentTypes: data.employmentTypes ?? [],
-    },
-  }).catch((error) => {
-    console.error("[search.run] background failure", error);
-  });
+  // The run is durable: the HTTP response only reports the QUEUED id. Drive the
+  // run to completion after the response so Vercel keeps the function alive
+  // instead of terminating it (next/server's `after`).
+  after(() =>
+    executeDiscoveryRun({
+      workspaceId: workspace.workspaceId,
+      runId: run.id,
+      profileId,
+      // Ad-hoc terms override the profile for this run only.
+      adHoc: {
+        query: data.query ?? null,
+        keywords: data.keywords ?? [],
+        locations: data.locations ?? [],
+        remote: data.remote ?? null,
+        employmentTypes: data.employmentTypes ?? [],
+      },
+    }).catch((error) => {
+      console.error("[search.run] background failure", error);
+    })
+  );
 
   return ok({ runId: run.id, status: "QUEUED", sourceCount: sources.length, profileId });
 });

@@ -13,6 +13,7 @@
 // A missing Master CV is a clear 400 here — the route never returns an
 // empty-profile match.
 import { z } from "zod";
+import { after } from "next/server";
 
 import { route, ok, fail } from "@/lib/api/handlers";
 import { appErrors } from "@/lib/errors/app-error";
@@ -70,8 +71,9 @@ export const POST = route(async ({ request, workspace }) => {
     jobIds.push(...list.data.listings.map((listing) => listing.id));
   }
 
-  // 3. Persist a durable run (QUEUED) and start the work in the background. The
-  //    response returns immediately; the runner scores and writes in batches.
+  // 3. Persist a durable run (QUEUED) and hand the scoring to the background
+  //    pattern. The response returns immediately; `after` drives the runner to
+  //    completion after the response so Vercel keeps the function alive.
   const run = await prisma.searchRun.create({
     data: {
       workspaceId: workspace.workspaceId,
@@ -83,14 +85,16 @@ export const POST = route(async ({ request, workspace }) => {
     select: { id: true },
   });
 
-  void executeMatchRun({
-    workspaceId: workspace.workspaceId,
-    runId: run.id,
-    profileId: parsed.data.profileId ?? null,
-    jobIds,
-  }).catch((error) => {
-    logger.error("match.run_background_failed", { runId: run.id, error: String(error) });
-  });
+  after(() =>
+    executeMatchRun({
+      workspaceId: workspace.workspaceId,
+      runId: run.id,
+      profileId: parsed.data.profileId ?? null,
+      jobIds,
+    }).catch((error) => {
+      logger.error("match.run_background_failed", { runId: run.id, error: String(error) });
+    })
+  );
 
   return ok({ runId: run.id, status: "QUEUED", jobCount: jobIds.length }, { status: 202 });
 });

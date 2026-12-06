@@ -1,15 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Target, MapPin, Briefcase, Globe, Shield, Save, RefreshCw, DollarSign, X } from "lucide-react";
+import { Target, MapPin, Briefcase, Globe, Shield, Save, DollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardHeader, CardTitle, CardDescription, CardBody, CardFooter } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
+import { Card, CardHeader, CardTitle, CardBody } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/lib/feedback/toast";
-import { cn } from "@/lib/utils";
 import { Header } from "@/components/layout/header";
 
 interface PreferencesClientProps {
@@ -137,6 +135,7 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
               <Target className="size-3" />
               <span>Jobs scoring at or above this threshold are prepared automatically</span>
             </div>
+              </div>
           </CardHeader>
           <CardBody>
             <div className="flex flex-wrap items-end gap-4">
@@ -173,6 +172,7 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                   <Target className="size-3" />
                   <span>Comma-separated. Used to filter job titles and descriptions.</span>
                 </div>
+              </div>
               </CardHeader>
               <CardBody>
                 <div className="space-y-2">
@@ -196,6 +196,7 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                   <MapPin className="size-3" />
                   <span>Comma-separated. e.g. Remote, Berlin, London</span>
                 </div>
+              </div>
               </CardHeader>
               <CardBody>
                 <div className="space-y-2">
@@ -222,9 +223,10 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                   <Globe className="size-3" />
                   <span>Preferred work arrangement</span>
                 </div>
+              </div>
               </CardHeader>
               <CardBody>
-                <Select value={remotePreference} onValueChange={setRemotePreference}>
+                <Select value={remotePreference} onValueChange={(v: string) => setRemotePreference(v as "REMOTE" | "HYBRID" | "ON_SITE" | "ANY")}>
                   <SelectTrigger className="h-9 w-full">
                     <SelectValue />
                   </SelectTrigger>
@@ -245,6 +247,7 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                   <Briefcase className="size-3" />
                   <span>Select all that apply</span>
                 </div>
+              </div>
               </CardHeader>
               <CardBody>
                 <fieldset className="space-y-2">
@@ -287,6 +290,7 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                   <DollarSign className="size-3" />
                   <span>Optional. Used to filter jobs by salary range.</span>
                 </div>
+              </div>
               </CardHeader>
               <CardBody className="space-y-4">
                 <div className="grid gap-4 md:grid-cols-2">
@@ -339,6 +343,7 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                   <Shield className="size-3" />
                   <span>Companies you never want to see in results</span>
                 </div>
+              </div>
               </CardHeader>
               <CardBody>
                 <div className="space-y-2">
@@ -398,6 +403,7 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                   <Shield className="size-3" />
                   <span>Keywords that will exclude a job from results</span>
                 </div>
+              </div>
               </CardHeader>
               <CardBody>
                 <div className="space-y-2">
@@ -457,6 +463,3 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
   );
 }
 
-function formatDateTime(dateStr: string): string {
-  return new Date(dateStr).toLocaleString();
-}

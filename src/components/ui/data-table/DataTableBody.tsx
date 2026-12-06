@@ -29,7 +29,7 @@ export function DataTableBody<T>({
 }: DataTableBodyProps<T>) {
   const getRowKey = (row: T) => {
     if (typeof rowKey === "function") return rowKey(row);
-    return String((row as Record<string, unknown>)[rowKey]);
+    return String((row as Record<string, unknown>)[String(rowKey)]);
   };
 
   const isSelected = (row: T) => {
@@ -46,15 +46,6 @@ export function DataTableBody<T>({
     onSelectionChange(newSelected);
   };
 
-  const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!onSelectionChange) return;
-    if (e.target.checked) {
-      onSelectionChange(data.map(getRowKey));
-    } else {
-      onSelectionChange([]);
-    }
-  };
-
   if (loading) {
     return (
       <tbody>
@@ -62,7 +53,7 @@ export function DataTableBody<T>({
           <tr key={i} className="border-b border-border">
             {selectable && <td className="px-3 py-3 w-10" />}
             {columns.map((col) => (
-              <td key={col.accessorKey as string} className="px-3 py-3">
+              <td key={String(col.accessorKey)} className="px-3 py-3">
                 <div className="h-4 w-full bg-surface-secondary animate-pulse rounded" />
               </td>
             ))}
@@ -110,13 +101,13 @@ export function DataTableBody<T>({
             )}
             {columns.map((column) => (
               <td
-                key={column.accessorKey as string}
+                key={String(column.accessorKey)}
                 className={cn("px-3 py-3 text-sm", column.className)}
                 style={{ width: column.width, minWidth: column.minWidth, maxWidth: column.maxWidth }}
               >
                 {column.cell
-                  ? column.cell((row as Record<string, unknown>)[column.accessorKey as string], row)
-                  : String((row as Record<string, unknown>)[column.accessorKey as string] ?? "")}
+                  ? column.cell((row as Record<string, unknown>)[String(column.accessorKey)], row)
+                  : String((row as Record<string, unknown>)[String(column.accessorKey)] ?? "")}
               </td>
             ))}
           </tr>

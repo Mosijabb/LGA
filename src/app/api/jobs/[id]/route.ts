@@ -6,12 +6,19 @@ import { JobListingStatus } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
+async function requireId(params: Promise<Record<string, string>> | Promise<{ id: string }> | undefined): Promise<string> {
+  const resolved = await params;
+  const id = resolved?.id;
+  if (!id) throw new Error("Missing job id");
+  return id;
+}
+
 const patchSchema = z.object({
   status: z.nativeEnum(JobListingStatus).optional(),
 });
 
-export const GET = route(async ({ request, workspace, params }) => {
-  const id = params.id;
+export const GET = route(async ({ request: _request, workspace, params }) => {
+  const id = await requireId(params);
   const job = await prisma.jobListing.findFirst({
     where: { id, workspaceId: workspace.workspaceId },
     include: {
@@ -64,8 +71,7 @@ export const GET = route(async ({ request, workspace, params }) => {
 });
 
 export const PATCH = route(async ({ request, workspace, params }) => {
-  const id = params.id;
-  if (!id) return fail(new Error("Job id required"), 400);
+  const id = await requireId(params);
 
   const body = await request.json().catch(() => null);
   const parsed = patchSchema.safeParse(body ?? {});

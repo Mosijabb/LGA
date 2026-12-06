@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { ChevronUp, ChevronDown, FilterX, Columns, X } from "lucide-react";
+import { Columns } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { ColumnDef, DataTableProps } from "./types";
+import { Checkbox } from "@/components/ui/checkbox";
+import { DataTableProps } from "./types";
 import { ColumnHeader } from "./ColumnHeader";
 import { FilterRow } from "./FilterRow";
 import { DataTableBody } from "./DataTableBody";
@@ -33,22 +33,21 @@ export function DataTable<T>({
   className,
 }: DataTableProps<T>) {
   const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>({});
-  const [showColumnMenu, setShowColumnMenu] = useState(false);
 
   useEffect(() => {
     const initial: Record<string, boolean> = {};
     columns.forEach((col) => {
-      initial[col.accessorKey as string] = true;
+      initial[String(col.accessorKey)] = true;
     });
     setColumnVisibility(initial);
   }, [columns]);
 
-  const visibleColumns = columns.filter((col) => columnVisibility[col.accessorKey as string] !== false);
+  const visibleColumns = columns.filter((col) => columnVisibility[String(col.accessorKey)] !== false);
 
-  const handleSelectAll = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSelectAll = useCallback((checked: boolean) => {
     if (!onSelectionChange) return;
-    if (e.target.checked) {
-      onSelectionChange(data.map((row) => (typeof rowKey === "function" ? rowKey(row) : String((row as Record<string, unknown>)[rowKey]))));
+    if (checked) {
+      onSelectionChange(data.map((row) => (typeof rowKey === "function" ? rowKey(row) : String((row as Record<string, unknown>)[String(rowKey)]))));
     } else {
       onSelectionChange([]);
     }
@@ -66,21 +65,18 @@ export function DataTable<T>({
             <button
               type="button"
               onClick={() => {
-                const allVisible = columns.every((c) => columnVisibility[c.accessorKey as string] !== false);
+                const allVisible = columns.every((c) => columnVisibility[String(c.accessorKey)] !== false);
                 const next = !allVisible;
                 const newVisibility: Record<string, boolean> = {};
                 columns.forEach((c) => {
-                  newVisibility[c.accessorKey as string] = next;
+                  newVisibility[String(c.accessorKey)] = next;
                 });
                 setColumnVisibility(newVisibility);
               }}
               className="text-xs text-primary hover:underline"
             >
-              {columns.every((c) => columnVisibility[c.accessorKey as string] !== false) ? "Hide all" : "Show all"}
+              {columns.every((c) => columnVisibility[String(c.accessorKey)] !== false) ? "Hide all" : "Show all"}
             </button>
-            <Button variant="ghost" size="icon" onClick={() => setShowColumnMenu(false)} aria-label="Close column menu">
-              <X className="size-4" />
-            </Button>
           </div>
         </div>
       )}
@@ -92,16 +88,21 @@ export function DataTable<T>({
                 {selectable && (
                   <th scope="col" className="px-3 py-2 w-10 border-b border-border bg-surface-secondary">
                     <Checkbox
-                      checked={selectedIds && selectedIds.length === data.length && data.length > 0}
-                      indeterminate={selectedIds && selectedIds.length > 0 && selectedIds.length < data.length}
-                      onChange={handleSelectAll}
+                      checked={
+                        selectedIds && selectedIds.length === data.length && data.length > 0
+                          ? true
+                          : selectedIds && selectedIds.length > 0 && selectedIds.length < data.length
+                          ? "indeterminate"
+                          : false
+                      }
+                      onCheckedChange={handleSelectAll}
                       aria-label="Select all rows"
                     />
                   </th>
                 )}
                 {visibleColumns.map((column) => (
                   <ColumnHeader<T>
-                    key={column.accessorKey as string}
+                    key={String(column.accessorKey)}
                     column={column}
                     sorted={sortBy?.key === column.accessorKey}
                     direction={sortBy?.direction || "asc"}

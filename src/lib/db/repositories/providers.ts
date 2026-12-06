@@ -236,3 +236,23 @@ export async function markConnectionSync(id: string, status: string, error?: str
     throw toDbError(error, { operation: "markConnectionSync" });
   }
 }
+
+/**
+ * Returns the sealed secret (ciphertext + hint) for a connection owned by the workspace.
+ * For server-side testing only — never exposed to clients.
+ */
+export async function getIntegrationConnectionSecret(
+  workspaceId: string,
+  connectionId: string
+): Promise<{ secretCiphertext: string | null; secretHint: string | null } | null> {
+  try {
+    const row = await prisma.integrationConnection.findFirst({
+      where: { id: connectionId, workspaceId },
+      select: { secretCiphertext: true, secretHint: true },
+    });
+    if (!row) return null;
+    return { secretCiphertext: row.secretCiphertext, secretHint: row.secretHint };
+  } catch (error) {
+    throw toDbError(error, { operation: "getIntegrationConnectionSecret" });
+  }
+}
