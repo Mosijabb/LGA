@@ -1,0 +1,50 @@
+# LGA: to-dos and good-to-know
+
+_Last updated: 2026-12-07. Exact commands are in [SHIP_CHECKLIST.md](SHIP_CHECKLIST.md); the reasons behind decisions are in [docs/DECISIONS.md](docs/DECISIONS.md)._
+
+## To-do (in order)
+
+- [ ] **Review and merge** branch `remediation/2026-12-07` into `main` (`git diff main...remediation/2026-12-07`), then push.
+- [ ] **Vercel env vars, for Production and Preview:**
+  - `DATABASE_URL`, `DIRECT_URL`
+  - `LGA_SESSION_SECRET` (`openssl rand -hex 32`, at least 32 characters)
+  - `LGA_ENCRYPTION_KEY` (`openssl rand -base64 32`, at least 32 characters, and different from the session secret)
+
+  Production now **refuses to boot** if these are missing or invalid.
+- [ ] **Migration 0008** (`application_document_workspace_index`, one additive `CREATE INDEX`): run `npm run db:deploy` against a **Neon branch first**, then main. The build does *not* run migrations.
+- [ ] **Before `AI_API_ENABLED=true`:** create an Upstash Redis database and set `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`. Without them, production AI routes return 503 (fails closed).
+- [ ] Set a **credit limit** on the OpenRouter key.
+- [ ] Deploy, then run the post-deploy checks in SHIP_CHECKLIST.md.
+- [ ] Optional: `docker rmi postgres:16-alpine` (the throwaway test DB image).
+
+## Product gaps (from CLAUDE.md "Known open items")
+
+- [ ] Job Preferences **exclusions and salary** are saved, but discovery and matching don't apply them yet.
+- [ ] `/matches` and `/job-sources` are not in the nav (Jobs, Discover and Settings cover them). Decide whether to keep them or remove them.
+
+## Known, accepted, not blocking
+
+- About 550 hard-coded size values remain (mostly font sizes). Only no-visual-change token swaps were made; the list is in DESIGN.md.
+- A pre-existing Pipeline inset-bar visual bug, and hard-coded "MJ" initials in the shell (the accessible name is fixed). Both are documented.
+- Integration and e2e tests need a Postgres and are skipped in the default `vitest run`. Run them against a local Docker DB (see README).
+
+## Good to know
+
+- **Never point tests or scripts at Neon by accident.** `.env` holds the Neon URLs, and Prisma lets an exported env var win, so always export a dummy or scratch `DATABASE_URL` and `DIRECT_URL` for tests.
+- **Layout:** signed-in pages live in the route group `src/app/(app)/` (the shell persists across navigation). `/login` is outside it. URLs did not change. The rename map is in `~/projects/LGA-route-group-moves.txt`.
+- **Source of truth for design:** `src/app/globals.css` (identical to `design/reference.html`). DESIGN, COMPONENTS and `.clinerules` were rewritten to match it.
+- **Dark-mode primary colour** changed from `#7c74f0` to `#918bf3` for WCAG contrast.
+- **Security:**
+  - Server-side fetches of user-supplied RSS URLs go through `src/lib/net/safe-fetch.ts`, which blocks private and internal addresses, pins the connection to the checked IP, and re-checks every redirect.
+  - Sessions need a current workspace membership.
+  - Agent recovery skips executions younger than 5 minutes.
+  - There is one `fail()` helper, and it always hides internal messages.
+  - All query and path params are validated with zod.
+- **Workplace filter** is now Remote / Not remote / Not specified, because jobs only store a remote flag.
+- **Rate limiter:** Upstash when configured; in-memory otherwise, with a production warning.
+- **E2E** includes axe accessibility checks (light and dark).
+- `CLAUDE.md` says "commit after each task". That was intentionally not followed during the review-first remediation.
+
+## Overlap with other projects
+
+LGA is the most complete of the four job-search apps in `~/projects`. Recommended as the **one to keep and consolidate into**; see `~/projects/PORTFOLIO_OVERLAP.md`.
