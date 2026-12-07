@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FitMeter } from "@/components/ui/fit-meter";
 import { FilterBar, FilterSearch, FilterSelect } from "@/components/ui/filter-controls";
-import { DetailAside, DetailPlaceholder, detailGridClass } from "@/components/layout/detail-aside";
+import { DetailAside, detailGridClass } from "@/components/layout/detail-aside";
 import { CompanyLogo } from "@/features/applications/company-logo";
 import { toast } from "@/lib/feedback/toast";
 import { cn } from "@/lib/utils";
@@ -443,7 +443,8 @@ export function DiscoverClient({
             </span>
           </FilterBar>
 
-          <div className={detailGridClass()}>
+          {/* The detail column only appears once a job is selected. */}
+          <div className={detailGridClass(selected !== null)}>
             <div className="min-w-0">
               <Card className="overflow-hidden">
                 <div className="overflow-x-auto">
@@ -554,9 +555,7 @@ export function DiscoverClient({
               open={selected !== null}
               onClose={closePanel}
               label="Job details"
-              placeholder={
-                <DetailPlaceholder title="No job selected">Pick a role to see its fit and next step.</DetailPlaceholder>
-              }
+              hideColumnWhenClosed
             >
               {selected ? (
                 <JobDetailPanel

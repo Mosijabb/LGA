@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { toast } from "@/lib/feedback/toast";
-import { DetailAside, DetailPlaceholder, detailGridClass } from "@/components/layout/detail-aside";
+import { DetailAside, detailGridClass } from "@/components/layout/detail-aside";
 import { ApplicationTable } from "@/features/applications/ApplicationTable";
 import { PipelineBoard } from "@/features/applications/PipelineBoard";
 import { ApplicationsToolbar } from "@/features/applications/ApplicationsToolbar";
@@ -117,9 +117,9 @@ export function ApplicationsClient({ initialApplications, minFitScore }: Applica
     }
   }
 
-  // The table always reserves the detail column on wide screens (empty state until a
-  // row is picked). The board only gets it once a card is selected.
-  const showPanelColumn = view === "table" || selected !== null;
+  // The detail column only appears once a row or card is selected, so the table
+  // and the board keep the full width until then.
+  const showPanelColumn = selected !== null;
 
   return (
     <div>
@@ -190,12 +190,7 @@ export function ApplicationsClient({ initialApplications, minFitScore }: Applica
           open={selected !== null}
           onClose={closePanel}
           label="Application details"
-          hideColumnWhenClosed={!showPanelColumn}
-          placeholder={
-            <DetailPlaceholder title="No application selected">
-              Pick a row to see its fit, documents and next action.
-            </DetailPlaceholder>
-          }
+          hideColumnWhenClosed
         >
           {selected ? (
             <ApplicationSidePanel
