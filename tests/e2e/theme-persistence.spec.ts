@@ -1,12 +1,14 @@
 import { expect, test } from "@playwright/test";
 
+import { openApp } from "./helpers";
+
 /**
  * E2E tests for theme persistence.
  * Verifies light/dark/system theme switching persists across page loads.
  */
 test.describe("Theme persistence", () => {
   test("theme toggle switches between light and dark", async ({ page }) => {
-    await page.goto("/");
+    await openApp(page, "/");
 
     // Initial state should be light (or system)
     const html = page.locator("html");
@@ -28,7 +30,7 @@ test.describe("Theme persistence", () => {
   });
 
   test("light theme can be selected", async ({ page }) => {
-    await page.goto("/");
+    await openApp(page, "/");
 
     const themeButton = page.getByRole("button", { name: /theme \(currently/i });
     await themeButton.click();

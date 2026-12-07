@@ -1,42 +1,36 @@
 import { expect, test } from "@playwright/test";
 
-/**
- * E2E tests for mobile sidebar navigation.
- * Verifies the sidebar collapses to a slide-in drawer on mobile.
- */
+import { openApp } from "./helpers";
+
+/** The sidebar becomes a slide-in drawer on phones. */
 test.describe("Mobile sidebar", () => {
   test.use({ viewport: { width: 375, height: 667 } });
 
-  test("sidebar opens as slide-in drawer on mobile", async ({ page }) => {
-    await page.goto("/dashboard");
+  test("opens and closes as a drawer", async ({ page }) => {
+    await openApp(page, "/");
 
-    // Hamburger menu should be visible on mobile
     const menuButton = page.getByRole("button", { name: /open navigation/i });
     await expect(menuButton).toBeVisible();
-
-    // Clicking opens the drawer
     await menuButton.click();
+
     const drawer = page.getByRole("dialog", { name: /navigation/i });
     await expect(drawer).toBeVisible();
 
-    // Close button works
-    const closeButton = page.getByRole("button", { name: /close navigation/i });
-    await expect(closeButton).toBeVisible();
-    await closeButton.click();
+    await page.getByRole("button", { name: /close navigation/i }).click();
     await expect(drawer).not.toBeVisible();
   });
 
-  test("sidebar shows navigation links on mobile", async ({ page }) => {
-    await page.goto("/dashboard");
-    const menuButton = page.getByRole("button", { name: /open navigation/i });
-    await menuButton.click();
+  test("lists the main pages and navigates", async ({ page }) => {
+    await openApp(page, "/");
+    await page.getByRole("button", { name: /open navigation/i }).click();
 
-    // Scope to the drawer: the page itself also renders quick-action links with
-    // the same names, so an unscoped query matches two elements.
     const drawer = page.getByRole("dialog", { name: /navigation/i });
-    // Navigation labels match the current app tree in src/features/layout.ts.
-    await expect(drawer.getByRole("link", { name: /^overview$/i })).toBeVisible();
-    await expect(drawer.getByRole("link", { name: /discover jobs/i })).toBeVisible();
-    await expect(drawer.getByRole("link", { name: /settings/i })).toBeVisible();
+    for (const name of ["Home", "Discover", "Jobs", "Applications", "Pipeline", "Activity", "Reports", "CV and Profile", "Settings"]) {
+      await expect(drawer.getByRole("link", { name, exact: true })).toBeVisible();
+    }
+
+    await drawer.getByRole("link", { name: "Jobs", exact: true }).click();
+    await expect(page).toHaveURL(/\/jobs$/);
+    await expect(drawer).not.toBeVisible();
   });
 });
