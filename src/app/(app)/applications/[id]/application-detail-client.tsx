@@ -5,7 +5,9 @@
 // ---------------------------------------------------------------------------
 // Shows why a job scored as it did, every status change, and the latest version
 // of the tailored CV and cover letter. Documents can be edited (saved as a new
-// version) and downloaded. Nothing is submitted: applying is a manual step.
+// version) and downloaded as PDF or Markdown. Each document shows the result of
+// the document checks (facts against the Master CV, prohibited phrases, markup
+// artefacts). Nothing is submitted: applying is a manual step.
 import { useState } from "react";
 import { Section } from "@/components/layout/section";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { fitTone } from "@/components/ui/fit-meter";
 import { STATUS_TONE } from "@/features/applications/pipeline";
-import { Download, ExternalLink, FileText, Pencil } from "lucide-react";
+import { AlertCircle, AlertTriangle, Download, ExternalLink, FileText, Pencil } from "lucide-react";
 import { toast } from "@/lib/feedback/toast";
 import { APPLICATION_STATUSES, statusLabel } from "../applications-client";
 
@@ -42,7 +44,15 @@ export interface ApplicationDetailView {
     title: string;
     content: string;
     updatedAt: string;
+    /** Document checks against the current Master CV (null for unknown kinds). */
+    checks: DocumentChecksView | null;
   }>;
+}
+
+export interface DocumentChecksView {
+  ok: boolean;
+  errors: string[];
+  warnings: string[];
 }
 
 const KIND_LABEL: Record<string, string> = {
@@ -111,12 +121,28 @@ export function ApplicationDetailClient({ initial }: { initial: ApplicationDetai
       });
       const body = await res.json().catch(() => null);
       if (!res.ok) throw new Error(body?.error?.message ?? "Failed to save the document.");
-      const saved = body.data.document as { id: string; kind: string; version: number; title: string; content: string; updatedAt: string };
+      const saved = body.data.document as {
+        id: string;
+        kind: string;
+        version: number;
+        title: string;
+        content: string;
+        updatedAt: string;
+        checks: DocumentChecksView | null;
+      };
       setDetail((prev) => ({
         ...prev,
         documents: prev.documents.map((d) =>
           d.kind === saved.kind
-            ? { ...d, id: saved.id, version: saved.version, versionCount: saved.version, content: saved.content, updatedAt: saved.updatedAt }
+            ? {
+                ...d,
+                id: saved.id,
+                version: saved.version,
+                versionCount: saved.version,
+                content: saved.content,
+                updatedAt: saved.updatedAt,
+                checks: saved.checks,
+              }
             : d
         ),
       }));
@@ -151,11 +177,17 @@ export function ApplicationDetailClient({ initial }: { initial: ApplicationDetai
                       <Badge variant="neutral">
                         v{doc.version} of {doc.versionCount}
                       </Badge>
+                      <ChecksBadge checks={doc.checks} />
                     </div>
                     <div className="flex items-center gap-2">
                       <Button asChild variant="default" size="sm">
+                        <a href={`/api/applications/${detail.id}/documents/${doc.id}/download?format=pdf`}>
+                          <Download className="size-3.5" aria-hidden /> PDF
+                        </a>
+                      </Button>
+                      <Button asChild variant="default" size="sm">
                         <a href={`/api/applications/${detail.id}/documents/${doc.id}/download`}>
-                          <Download className="size-3.5" aria-hidden /> Download
+                          <Download className="size-3.5" aria-hidden /> Markdown
                         </a>
                       </Button>
                       {editing === doc.id ? null : (
@@ -166,6 +198,7 @@ export function ApplicationDetailClient({ initial }: { initial: ApplicationDetai
                     </div>
                   </div>
                   <div className="p-3.5">
+                    <ChecksList checks={doc.checks} />
                     {editing === doc.id ? (
                       <div className="space-y-3">
                         <Label htmlFor={`doc-${doc.id}`}>Document (Markdown)</Label>
@@ -309,6 +342,41 @@ export function ApplicationDetailClient({ initial }: { initial: ApplicationDetai
 
 const RING = { success: "var(--success)", primary: "var(--primary)", warning: "var(--warning)" } as const;
 const VERDICT = { success: "Strong fit", primary: "Good fit", warning: "Partial fit" } as const;
+
+function checksLabel(checks: DocumentChecksView): string {
+  if (checks.errors.length > 0) {
+    return `${checks.errors.length} ${checks.errors.length === 1 ? "check" : "checks"} failed`;
+  }
+  if (checks.warnings.length > 0) return `${checks.warnings.length} to review`;
+  return "Checks passed";
+}
+
+function ChecksBadge({ checks }: { checks: DocumentChecksView | null }) {
+  if (!checks) return null;
+  const variant = checks.errors.length > 0 ? "danger" : checks.warnings.length > 0 ? "warning" : "success";
+  return <Badge variant={variant}>{checksLabel(checks)}</Badge>;
+}
+
+/** Failed checks and warnings for one document; nothing when all checks pass. */
+function ChecksList({ checks }: { checks: DocumentChecksView | null }) {
+  if (!checks || (checks.errors.length === 0 && checks.warnings.length === 0)) return null;
+  return (
+    <ul aria-label="Document checks" className="mb-3 space-y-1 rounded-sm border border-line-soft px-3 py-2 text-[13px]">
+      {checks.errors.map((message, i) => (
+        <li key={`e-${i}`} className="flex items-start gap-1.5 text-destructive">
+          <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span>{message}</span>
+        </li>
+      ))}
+      {checks.warnings.map((message, i) => (
+        <li key={`w-${i}`} className="flex items-start gap-1.5 text-warning">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span>{message}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function FitList({ title, items, empty }: { title: string; items: string[]; empty: string }) {
   return (
