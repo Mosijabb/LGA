@@ -17,17 +17,33 @@ CSV report, and an OpenRouter agent runtime with usage and cost logging.
 
 | Severity | Area | Finding | Status |
 |---|---|---|---|
-| High | Release | `remediation/2026-12-07` (security plus ship-readiness work) is not merged into `main` or deployed yet | Open (owner) |
+| High | Release | Remediation and audit work is merged into `main` and pushed (2026-12-07). Not deployed yet. | Open (owner: deploy) |
 | High | Config | Production refuses to boot without `DATABASE_URL`, `DIRECT_URL`, `LGA_SESSION_SECRET`, `LGA_ENCRYPTION_KEY` in Vercel | Open (owner) |
 | High | DB | Migration 0008 (one additive index) is not applied to Neon yet. Apply it on a Neon branch first. | Open (owner) |
 | Medium | AI | `AI_API_ENABLED=true` needs Upstash Redis. Without it, AI routes return 503 (fails closed). The OpenRouter key has no credit limit yet. | Open (owner) |
-| Medium | Product | Job Preferences exclusions and salary are saved but not applied by discovery or matching | Open |
-| Low | Product | `/matches` and `/job-sources` are not in the nav. Keep or remove? | Open |
-| Low | Design | About 550 hard-coded size values remain. Pipeline inset-bar bug. Hard-coded "MJ" initials. | Accepted |
+| Medium | Product | Job Preferences exclusions and salary were saved but not applied by discovery or matching | Fixed (ship pass) |
+| High | Product | Editing the Master CV always failed (404), and the Master CV card never showed an imported profile | Fixed (ship pass) |
+| Medium | Product | Home "documents to review" queried a document kind that is never stored, so it was always empty | Fixed (ship pass) |
+| Low | Product | `/matches` and `/job-sources` were not in the nav | Fixed: they redirect to Jobs and Settings → Job sources |
+| Low | Design | Pipeline inset-bar bug. Hard-coded "MJ" initials. | Fixed (ship pass) |
+| Low | Design | About 550 hard-coded size values remain | Accepted |
 | Low | Tooling | `package.json#prisma` is deprecated (Prisma 7 wants `prisma.config.ts`). Build warning only. | Open (new, minor) |
 | Info | Move | No hard-coded old absolute paths in the repo. Docs point to `~/projects/LGA-route-group-moves.txt` and `~/projects/PORTFOLIO_OVERLAP.md`; both still exist. | OK |
 
-## Changes made in this pass
+## Ship pass (2026-12-07, after this audit)
+
+Fixes and a UI/UX pass on `main`, one commit per task (see `git log`):
+
+- Exclusions and salary from Job preferences are applied: discovery skips excluded companies and title words (counted per source), automatic preparation never prepares an excluded job, the salary range feeds the fit score, and excluded or underpaid jobs get a concern.
+- CV & Profile: the Master CV card shows the structured profile; editing the objective saves through `PATCH /api/cv/master`.
+- Shell: the signed-in user's initials, name, email and workspace in the account menu.
+- Home: readable attention and activity items, follow-up due labels, best matches limited to the fit threshold.
+- Settings: two tabs (Job preferences, Job sources); one validated preferences form with an unsaved-changes bar; `/settings`, `/matches` and `/job-sources` redirect.
+- Sign-in page redesign; Jobs shows one stage badge; Pipeline accent bar; Activity fits a laptop screen; consistent dates.
+
+Verified on a throwaway Docker Postgres (never Neon): tsc, eslint, vitest (613 passed / 50 skipped), integration (49 passed / 1 skipped), `npm run build`, and Playwright with axe (40 passed / 24 skipped) against `next start`.
+
+## Changes made in the audit pass
 
 - Created branch `audit/2026-12-07`. Added this report.
 - Nothing was broken by the move, so no code changes were needed.
@@ -61,13 +77,13 @@ LGA stays the **single job-search product**. The other three apps (`job agent ve
 
 ## To-do
 
-- [ ] Review and merge `remediation/2026-12-07` and `audit/2026-12-07` into `main`, then push
+- [x] Review and merge `remediation/2026-12-07` and `audit/2026-12-07` into `main`, then push
 - [ ] Set the Vercel env vars for Production and Preview (`DATABASE_URL`, `DIRECT_URL`, `LGA_SESSION_SECRET`, `LGA_ENCRYPTION_KEY`)
 - [ ] Apply migration 0008 with `npm run db:deploy`: Neon branch first, then main
 - [ ] Deploy and run the post-deploy checks in SHIP_CHECKLIST.md
 - [ ] Before `AI_API_ENABLED=true`: set up Upstash Redis and set an OpenRouter credit limit
-- [ ] Apply Job Preferences exclusions and salary in discovery and matching
-- [ ] Decide on `/matches` and `/job-sources` (add to the nav or remove)
+- [x] Apply Job Preferences exclusions and salary in discovery and matching
+- [x] Decide on `/matches` and `/job-sources` (they redirect)
 - [ ] Port features from the three sibling apps (see the plan above), then archive them
 - [ ] Later: move Prisma config from `package.json` to `prisma.config.ts` (before Prisma 7)
 - [ ] Optional: `docker rmi postgres:16-alpine`

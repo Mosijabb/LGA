@@ -1,5 +1,31 @@
 # Changelog
 
+## [Unreleased] — ship pass (2026-12-07)
+
+### Fixed
+- Editing the Master CV always failed: the page sent the Master CV id to the
+  legacy upload route (404). The career objective now saves through
+  `PATCH /api/cv/master` (with a revision).
+- The Master CV card said "No content extracted yet" for every CV built from an
+  import; it now shows the structured profile.
+- Home "documents to review" looked for document kind `CV`, which is never
+  stored (`TAILORED_CV`); it now lists applications awaiting approval.
+- Raw values on Home (`follow_up`, `ASSESSED` → `AWAITING_APPROVAL`, US dates).
+- Hard-coded "MJ" initials; the shell shows the signed-in user.
+- Pipeline: the active card's accent bar was hidden by the base shadow.
+
+### Added
+- Job preferences exclusions and salary are applied: discovery skips excluded
+  companies and title words, automatic preparation never prepares an excluded
+  job, the salary range feeds the fit score, and concerns explain both.
+
+### Changed
+- Settings: tabs for Job preferences and Job sources (own routes); one
+  validated preferences form with an unsaved-changes bar. `/settings`,
+  `/matches` and `/job-sources` redirect.
+- Sign-in page redesign; Jobs shows one stage badge; Activity fits a laptop
+  screen; consistent "Dec 7, 2026" dates.
+
 ## [Unreleased] — ship readiness (2026-12-07)
 
 ### Security

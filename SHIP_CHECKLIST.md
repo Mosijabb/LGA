@@ -87,7 +87,7 @@ existing migration, then deploy 0008.
 
 ## 4. Pre-deploy verification (all green locally on 2026-12-07)
 
-Results of the last run: tsc clean, eslint clean, vitest 590 passed / 50
+Results of the last run (ship pass): tsc clean, eslint clean, vitest 613 passed / 50
 skipped (DB suites skip without a database), build OK, integration 49 passed /
 1 skipped (live-API opt-in) on PostgreSQL 16, Playwright 40 passed / 24
 skipped (project-specific skips) including the axe pass, against
@@ -140,8 +140,8 @@ Vercel function logs for `Environment warnings` at cold start.
 - ~550 arbitrary Tailwind size values: no exact-equivalent tokens exist (14px
   root makes the rem spacing scale non-px-exact; role text utilities set
   line-height). Documented in `DESIGN.md` → Known deviations.
-- Pipeline board: the active card's inset accent bar is hidden by the base
-  shadow (pre-existing; fixing it is a visible change). `DESIGN.md`.
-- The account-menu initials are hard-coded ("MJ"); cosmetic, single-user app.
+- `package.json#prisma` is deprecated in favour of `prisma.config.ts` (build
+  warning only). With a config file the Prisma CLI stops loading `.env`
+  itself, so the move is left for the Prisma 7 upgrade.
 - Hybrid vs on-site cannot be derived from stored listings (`isRemote` only);
   the UI now offers Remote / Not remote / Not specified. `docs/DECISIONS.md`.

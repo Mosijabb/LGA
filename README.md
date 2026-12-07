@@ -39,14 +39,15 @@ workflow runs end to end and production requires sign-in.
 
 **Known limits**
 
-- Excluded companies/keywords and the salary range are saved in Job Preferences
-  but not yet applied by discovery or matching (the page says so).
+- Exclusions apply to discovery (matching jobs are skipped) and to automatic
+  preparation; jobs saved before an exclusion was added keep their score with
+  a warning. The salary range feeds the fit score; it is not sent to sources
+  as a filter (most postings have no salary).
 - Listings only record whether a job is remote (or that the source did not
   say), so the Jobs filter offers Remote / Not remote / Not specified, and
   Discover can only ask sources for remote jobs. A Hybrid/On-site preference
   is used by matching, not as a filter.
-- `/matches` (fit assessments) and `/job-sources` still exist but are not in the
-  navigation; Jobs, Discover and Settings cover them.
+- `/matches` redirects to Jobs and `/job-sources` to Settings → Job sources.
 
 ## Technology stack
 

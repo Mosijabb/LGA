@@ -4,7 +4,7 @@ _Last updated: 2026-12-07. Exact commands are in [SHIP_CHECKLIST.md](SHIP_CHECKL
 
 ## To-do (in order)
 
-- [ ] **Review and merge** branch `remediation/2026-12-07` into `main` (`git diff main...remediation/2026-12-07`), then push.
+- [x] **Review and merge** branch `remediation/2026-12-07` into `main`, then push (done 2026-12-07; `main` is on GitHub).
 - [ ] **Vercel env vars, for Production and Preview:**
   - `DATABASE_URL`, `DIRECT_URL`
   - `LGA_SESSION_SECRET` (`openssl rand -hex 32`, at least 32 characters)
@@ -17,15 +17,16 @@ _Last updated: 2026-12-07. Exact commands are in [SHIP_CHECKLIST.md](SHIP_CHECKL
 - [ ] Deploy, then run the post-deploy checks in SHIP_CHECKLIST.md.
 - [ ] Optional: `docker rmi postgres:16-alpine` (the throwaway test DB image).
 
-## Product gaps (from CLAUDE.md "Known open items")
+## Product gaps
 
-- [ ] Job Preferences **exclusions and salary** are saved, but discovery and matching don't apply them yet.
-- [ ] `/matches` and `/job-sources` are not in the nav (Jobs, Discover and Settings cover them). Decide whether to keep them or remove them.
+- [x] Job Preferences **exclusions and salary** are applied (2026-12-07): discovery skips excluded companies and title words, automatic preparation never prepares an excluded job, and the salary range feeds the fit score.
+- [x] `/matches` redirects to Jobs and `/job-sources` to Settings → Job sources (2026-12-07).
 
 ## Known, accepted, not blocking
 
 - About 550 hard-coded size values remain (mostly font sizes). Only no-visual-change token swaps were made; the list is in DESIGN.md.
-- A pre-existing Pipeline inset-bar visual bug, and hard-coded "MJ" initials in the shell (the accessible name is fixed). Both are documented.
+- Fixed 2026-12-07: the Pipeline inset-bar bug, and the hard-coded "MJ" initials (the shell now shows the signed-in user).
+- `package.json#prisma` deprecation warning: left for the Prisma 7 upgrade (a `prisma.config.ts` stops the CLI loading `.env` itself).
 - Integration and e2e tests need a Postgres and are skipped in the default `vitest run`. Run them against a local Docker DB (see README).
 
 ## Good to know

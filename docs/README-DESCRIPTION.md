@@ -87,12 +87,12 @@ pages under `src/app/`:
 | `/dashboard` | Overview / metrics strip |
 | `/discover` | Run discovery across sources, review, assess, prepare jobs |
 | `/jobs` | Job listings browse/search/filter/sort (`src/app/(app)/jobs/_components`) |
-| `/matches` | Fit results / matching workspace |
+| `/matches` | Redirects to `/jobs` (fit details live in the Jobs detail panel) |
 | `/pipeline` | Application pipeline kanban with stages |
 | `/applications` | Applications list + side panel |
 | `/cv` | Master CV import / build / versions / review |
-| `/job-sources` | Manage job sources (connections) |
-| `/settings` | Fit threshold, job sources, preferences, automation, models, matching, notifications (tabs) |
+| `/job-sources` | Redirects to `/settings/sources` |
+| `/settings` | Redirects to `/settings/preferences`; tabs: Job preferences (`/settings/preferences`) and Job sources (`/settings/sources`) |
 | `/reports` | Reports + export |
 | `/activity` | Activity feed |
 | `/agent`, `/workflow`, `/playground` | Agent / workflow demo / AI playground |
