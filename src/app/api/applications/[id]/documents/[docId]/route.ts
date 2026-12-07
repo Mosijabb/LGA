@@ -3,12 +3,15 @@
 // ---------------------------------------------------------------------------
 //   GET   -> one stored document version (workspace-scoped), with content
 //   PATCH -> save a manual edit as a NEW version (documents are immutable)
+// Both include `checks`: the document validator's result against the current
+// Master CV (see validate-document.ts), or null for an unknown document kind.
 // Editing never overwrites a prior version, so the original generation is kept.
 import { z } from "zod";
 
 import { prisma } from "@/lib/db/prisma";
 import { ok, fail, route } from "@/lib/api/handlers";
 import { appErrors } from "@/lib/errors/app-error";
+import { checkStoredDocument, loadMasterCvText } from "@/features/applications/document-checks";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -25,7 +28,13 @@ const editSchema = z.object({
 async function loadDocument(workspaceId: string, applicationId: string, docId: string) {
   return prisma.applicationDocument.findFirst({
     where: { id: docId, applicationId, workspaceId },
+    include: { application: { select: { job: { select: { title: true, company: true, location: true } } } } },
   });
+}
+
+/** Validator results for a document version against the current Master CV. */
+async function documentChecks(workspaceId: string, doc: { kind: string; content: string }, job: { title: string; company: string; location: string | null }) {
+  return checkStoredDocument(doc, await loadMasterCvText(workspaceId), job);
 }
 
 export const GET = route(async ({ workspace, params }) => {
@@ -42,6 +51,7 @@ export const GET = route(async ({ workspace, params }) => {
       format: doc.format,
       content: doc.content,
       updatedAt: doc.updatedAt,
+      checks: await documentChecks(workspace.workspaceId, doc, doc.application.job),
     },
   });
 });
@@ -85,6 +95,7 @@ export const PATCH = route(async ({ request, workspace, params }) => {
       format: created.format,
       content: created.content,
       updatedAt: created.updatedAt,
+      checks: await documentChecks(workspace.workspaceId, created, source.application.job),
     },
   }, { status: 201 });
 });

@@ -5,6 +5,7 @@ import { CompanyLogo } from "@/features/applications/company-logo";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db/prisma";
 import { getPageWorkspaceContext } from "@/lib/workspace/page-context";
+import { checkStoredDocument, loadMasterCvText } from "@/features/applications/document-checks";
 import { ApplicationDetailClient, type ApplicationDetailView } from "./application-detail-client";
 
 export const dynamic = "force-dynamic";
@@ -27,9 +28,10 @@ async function loadDetail(applicationId: string): Promise<ApplicationDetailView 
   });
   if (!application) return null;
 
-  const assessment = await prisma.matchAnalysis.findFirst({
-    where: { workspaceId, jobId: application.jobId },
-  });
+  const [assessment, masterText] = await Promise.all([
+    prisma.matchAnalysis.findFirst({ where: { workspaceId, jobId: application.jobId } }),
+    loadMasterCvText(workspaceId),
+  ]);
 
   const latest = new Map<string, (typeof application.documents)[number]>();
   for (const doc of application.documents) {
@@ -83,6 +85,7 @@ async function loadDetail(applicationId: string): Promise<ApplicationDetailView 
       title: d.title,
       content: d.content,
       updatedAt: d.updatedAt.toISOString(),
+      checks: checkStoredDocument(d, masterText, application.job),
     })),
   };
 }
