@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { fitTone } from "@/components/ui/fit-meter";
 import { CompanyLogo } from "@/features/applications/company-logo";
+import { statusLabel } from "@/app/applications/status";
 
 import type { DiscoverJobView } from "@/app/discover/discover-client";
 
@@ -79,7 +80,7 @@ export function JobDetailPanel({
             <FileText className="size-4 flex-none text-muted-foreground" aria-hidden />
             {job.applicationId ? (
               <Badge variant={job.applicationStatus === "READY_TO_APPLY" ? "success" : "primary"}>
-                {(job.applicationStatus ?? "").replace(/_/g, " ").toLowerCase()}
+                {statusLabel(job.applicationStatus ?? "")}
               </Badge>
             ) : (
               <span>No application</span>

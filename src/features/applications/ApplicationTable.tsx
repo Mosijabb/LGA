@@ -137,7 +137,7 @@ export function ApplicationTable<T extends PipelineRow>({
                     <div className="flex min-w-0 items-center gap-3">
                       <CompanyLogo name={row.jobCompany} />
                       <div className="min-w-0">
-                        <div className="max-w-[22rem] truncate font-[580] text-foreground">{row.jobTitle}</div>
+                        <div className="max-w-[36rem] truncate font-[580] text-foreground" title={row.jobTitle}>{row.jobTitle}</div>
                         <div className="truncate text-[12.5px] text-muted-foreground">{row.jobCompany}</div>
                       </div>
                     </div>
@@ -164,7 +164,7 @@ export function ApplicationTable<T extends PipelineRow>({
                     <span className="line-clamp-1">{nextActionFor(row, minFitScore)}</span>
                   </td>
                   <td className={cn(td, "whitespace-nowrap text-right text-[13px] tabular-nums text-muted-foreground")}>
-                    {new Date(row.updatedAt).toLocaleDateString()}
+                    {new Date(row.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
                   </td>
                 </tr>
               );

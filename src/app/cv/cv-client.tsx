@@ -207,6 +207,7 @@ export function CvClient({ initialUploads, initialMasterCv, initialImports, maxU
         </Card>
       ) : null}
 
+      {uploads.length > 0 ? (
       <Section card flush title="Uploaded documents" description="Earlier CV files uploaded before the import pipeline.">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[36rem] border-collapse">
@@ -255,6 +256,7 @@ export function CvClient({ initialUploads, initialMasterCv, initialImports, maxU
           </table>
         </div>
       </Section>
+      ) : null}
     </div>
   );
 }

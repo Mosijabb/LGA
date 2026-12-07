@@ -29,7 +29,7 @@ function kindLabel(kind: string): string {
 }
 
 /** Compact automation status for the page header actions. */
-export function AutomationStatusSection({ status, automationEnabled, currentStep, lastRun }: AutomationStatusSectionProps) {
+export function AutomationStatusSection({ status, currentStep, lastRun }: AutomationStatusSectionProps) {
   const cfg = STATUS[status];
   const Icon = cfg.icon;
   const lastRunTone = lastRun?.status === "SUCCEEDED" || lastRun?.status === "COMPLETED"
@@ -54,14 +54,8 @@ export function AutomationStatusSection({ status, automationEnabled, currentStep
         </span>
       ) : null}
       <Button variant="default" asChild>
-        <Link href="/settings">
-          {automationEnabled ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
-          {automationEnabled ? "Pause automation" : "Enable automation"}
-        </Link>
-      </Button>
-      <Button variant="default" asChild>
         <Link href="/discover">
-          <RefreshCw className="size-4" aria-hidden /> Run now
+          <RefreshCw className="size-4" aria-hidden /> Run discovery
         </Link>
       </Button>
     </div>

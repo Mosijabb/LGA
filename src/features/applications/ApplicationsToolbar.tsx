@@ -67,12 +67,6 @@ export function ApplicationsToolbar({
           />
         </div>
         <FilterSelect
-          label="Stage"
-          value={filters.status}
-          onChange={(v) => patchFilters({ status: v })}
-          options={[{ id: "ALL", label: "All stages" }, ...APPLICATION_STATUSES.map((s) => ({ id: s.id, label: s.label }))]}
-        />
-        <FilterSelect
           label="Fit"
           value={filters.minFit === null ? "any" : String(filters.minFit)}
           onChange={(v) => patchFilters({ minFit: FIT_OPTIONS.find((o) => o.id === v)?.value ?? null })}
@@ -106,7 +100,23 @@ export function ApplicationsToolbar({
 
       {/* Stage chips with counts */}
       <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter by stage">
-        {APPLICATION_STATUSES.map((s) => {
+        <button
+          type="button"
+          aria-pressed={filters.status === "ALL"}
+          onClick={() => patchFilters({ status: "ALL" })}
+          className={cn(
+            "inline-flex h-7 items-center gap-1.5 rounded-[6px] border px-2.5 text-[12.5px] font-medium transition-colors",
+            filters.status === "ALL"
+              ? "border-primary-line bg-primary-soft text-primary"
+              : "border-border bg-card text-text-2 hover:bg-sunken"
+          )}
+        >
+          All stages
+          <span className={cn("tabular-nums", filters.status === "ALL" ? "text-primary" : "text-muted-foreground")}>
+            {totalCount}
+          </span>
+        </button>
+        {APPLICATION_STATUSES.filter((s) => (counts[s.id] ?? 0) > 0 || filters.status === s.id).map((s) => {
           const active = filters.status === s.id;
           return (
             <button

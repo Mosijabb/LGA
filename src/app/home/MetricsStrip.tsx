@@ -12,7 +12,7 @@ export interface Kpi {
 /** Four KPI cards (reference `.kpis`). */
 export function MetricsStrip({ items }: { items: Kpi[] }) {
   return (
-    <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="mb-3 grid grid-cols-2 gap-3 xl:grid-cols-4">
       {items.map((k) => {
         const body = (
           <>

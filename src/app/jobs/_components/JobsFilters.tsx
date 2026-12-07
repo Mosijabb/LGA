@@ -203,7 +203,7 @@ export function JobsFilters({
           <Input
             id="jobs-search"
             type="search"
-            placeholder="Search role, company, location"
+            placeholder="Search jobs"
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
             className="h-[34px] bg-card pl-[34px] text-[13.5px] shadow-[var(--shadow)]"

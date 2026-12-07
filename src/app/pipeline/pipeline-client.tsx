@@ -13,7 +13,7 @@ import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { Briefcase, LayoutGrid, List } from "lucide-react";
 
 import { Header } from "@/components/layout/header";
-import { DetailAside, DetailPlaceholder, detailGridClass } from "@/components/layout/detail-aside";
+import { DetailAside, detailGridClass } from "@/components/layout/detail-aside";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -105,9 +105,8 @@ export function PipelineClient({ initialApplications, minFitScore }: PipelineCli
     }
   }
 
-  // The table reserves the detail column on wide screens; the board only gets it
-  // once a card is selected, so the columns keep their width.
-  const showPanelColumn = view === "table" || selected !== null;
+  // The detail column only appears once a card or row is selected.
+  const showPanelColumn = selected !== null;
 
   return (
     <div>
@@ -186,12 +185,7 @@ export function PipelineClient({ initialApplications, minFitScore }: PipelineCli
           open={selected !== null}
           onClose={closePanel}
           label="Application details"
-          hideColumnWhenClosed={!showPanelColumn}
-          placeholder={
-            <DetailPlaceholder title="No application selected">
-              Pick a row to see its fit, documents and next action.
-            </DetailPlaceholder>
-          }
+          hideColumnWhenClosed
         >
           {selected ? (
             <ApplicationSidePanel

@@ -13,8 +13,7 @@ import { FitMeter } from "@/components/ui/fit-meter";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { DataTable } from "@/components/ui/data-table";
 import { CompanyLogo } from "@/features/applications/company-logo";
-import { formatDateTime } from "@/lib/utils";
-import { JOB_STATUS_OPTIONS, JobsFilters, type DiscoveryRunStatus } from "./_components/JobsFilters";
+import { JobsFilters, type DiscoveryRunStatus } from "./_components/JobsFilters";
 
 // Code-split: the panel only loads once a job is selected.
 const JobDetailPanel = dynamic(() => import("./_components/JobDetailPanel").then((m) => m.JobDetailPanel), {
@@ -46,6 +45,8 @@ export interface JobListingItem {
 
 export interface JobsClientProps {
   minFitScore: number;
+  /** Search text from `?q=` (the top bar search). */
+  initialQuery?: string;
   sources: { id: string; name: string; kind: string }[];
   employmentTypes: string[];
   locations: string[];
@@ -80,7 +81,7 @@ const subscribeToUrl = (onChange: () => void) => {
   return () => window.removeEventListener("popstate", onChange);
 };
 
-export function JobsClient({ minFitScore, sources, employmentTypes, locations }: JobsClientProps) {
+export function JobsClient({ minFitScore, initialQuery = "", sources, employmentTypes, locations }: JobsClientProps) {
   const [jobs, setJobs] = useState<JobListingItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [_error, setError] = useState<string | null>(null);
@@ -113,8 +114,9 @@ export function JobsClient({ minFitScore, sources, employmentTypes, locations }:
     sortBy: string;
     sortDir: string;
   }>({
-    query: "",
-    minScore: minFitScore,
+    query: initialQuery,
+    // Show every job by default (best fit first); the threshold is a filter you opt into.
+    minScore: 0,
     maxScore: 100,
     status: "",
     location: "",
@@ -135,8 +137,9 @@ export function JobsClient({ minFitScore, sources, employmentTypes, locations }:
     try {
       const params = new URLSearchParams();
       if (filters.query) params.set("q", filters.query);
-      if (filters.minScore !== undefined) params.set("minScore", String(filters.minScore));
-      if (filters.maxScore !== undefined) params.set("maxScore", String(filters.maxScore));
+      // A score bound also excludes unscored jobs, so only send bounds that narrow.
+      if (filters.minScore > 0) params.set("minScore", String(filters.minScore));
+      if (filters.maxScore < 100) params.set("maxScore", String(filters.maxScore));
       if (filters.status.length > 0) params.set("status", String(filters.status));
       if (filters.location) params.set("location", filters.location);
       if (filters.remote) params.set("remote", filters.remote);
@@ -184,7 +187,7 @@ export function JobsClient({ minFitScore, sources, employmentTypes, locations }:
   const hasActiveFilters = useMemo(() =>
     Boolean(
       filters.query ||
-      filters.minScore !== minFitScore ||
+      filters.minScore !== 0 ||
       filters.maxScore !== 100 ||
       filters.status.length > 0 ||
       filters.location ||
@@ -195,11 +198,11 @@ export function JobsClient({ minFitScore, sources, employmentTypes, locations }:
       filters.dateFoundTo ||
       filters.hasApplication
     )
-  , [filters, minFitScore]);
+  , [filters]);
 
   const onClearFilters = () => setFilters({
     query: "",
-    minScore: minFitScore,
+    minScore: 0,
     maxScore: 100,
     status: "",
     location: "",
@@ -293,8 +296,6 @@ export function JobsClient({ minFitScore, sources, employmentTypes, locations }:
           ) : null}
         </div>
       ),
-      enableFiltering: true,
-      filterOptions: JOB_STATUS_OPTIONS.map((s) => ({ value: s.value, label: s.label })),
       minWidth: "130px",
     },
     {
@@ -302,11 +303,11 @@ export function JobsClient({ minFitScore, sources, employmentTypes, locations }:
       header: "Found",
       cell: (_value: unknown, row: JobListingItem) => (
         <time className="whitespace-nowrap text-[13px] tabular-nums text-text-2" dateTime={row.firstSeenAt}>
-          {formatDateTime(row.firstSeenAt)}
+          {new Date(row.firstSeenAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
         </time>
       ),
       enableSorting: true,
-      minWidth: "150px",
+      minWidth: "110px",
     },
     {
       accessorKey: "source",

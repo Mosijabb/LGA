@@ -3,7 +3,8 @@
 // Reference-styled pipeline board (`.board`, `.col`, `.pc`). Shared by
 // /applications (board view) and /pipeline. Cards select a row; when
 // `onStatusChange` is given each card also gets a stage select.
-import { ListChecks } from "lucide-react";
+import { useState } from "react";
+import { Eye, EyeOff, ListChecks } from "lucide-react";
 
 import { FitMeter } from "@/components/ui/fit-meter";
 import { cn } from "@/lib/utils";
@@ -11,6 +12,9 @@ import { APPLICATION_STATUSES, statusLabel } from "@/app/applications/status";
 
 import { CompanyLogo } from "./company-logo";
 import { PIPELINE_STAGES, STATUS_TONE, nextActionFor, type PipelineRow } from "./pipeline";
+
+/** Funnel stages that stay visible even when empty, so the board keeps its shape. */
+const CORE_STAGES = new Set(["READY_TO_APPLY", "APPLIED", "INTERVIEW", "OFFER"]);
 
 const DOT: Record<string, string> = {
   neutral: "bg-muted-foreground",
@@ -40,23 +44,29 @@ export function PipelineBoard<T extends PipelineRow>({
   onStatusChange?: (row: T, status: string) => void;
   busyId?: string | null;
 }) {
+  const [showEmpty, setShowEmpty] = useState(false);
+  const isEmpty = (stage: string) => !rows.some((r) => r.status === stage);
+  const hiddenCount = PIPELINE_STAGES.filter((s) => isEmpty(s) && !CORE_STAGES.has(s)).length;
+  const stages = PIPELINE_STAGES.filter((s) => showEmpty || !isEmpty(s) || CORE_STAGES.has(s));
+
   return (
+    <div>
     <div className="flex items-start gap-3 overflow-x-auto pb-2" aria-label="Pipeline stages">
-      {PIPELINE_STAGES.map((stage) => {
+      {stages.map((stage) => {
         const stageRows = rows.filter((r) => r.status === stage);
         const count = counts?.[stage] ?? stageRows.length;
         return (
           <section
             key={stage}
             aria-label={`${statusLabel(stage)}, ${count}`}
-            className="flex min-h-60 w-[228px] shrink-0 flex-col rounded-[12px] bg-sunken p-2"
+            className="flex max-h-[calc(100dvh-260px)] min-h-60 w-[248px] shrink-0 flex-col rounded-[12px] bg-sunken p-2"
           >
             <h3 className="flex items-center gap-2 px-1.5 pb-2.5 pt-1.5 text-[13px] font-[620] text-foreground">
               <i aria-hidden className={cn("size-1.5 rounded-full", DOT[STATUS_TONE[stage] ?? "neutral"])} />
               {statusLabel(stage)}
               <span className="font-medium tabular-nums text-muted-foreground">{count}</span>
             </h3>
-            <ul className="flex flex-col gap-2">
+            <ul className="relative -mr-1 flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain pr-1">
               {stageRows.map((row) => {
                 const active = row.id === selectedId;
                 return (
@@ -105,7 +115,7 @@ export function PipelineBoard<T extends PipelineRow>({
                           value={row.status}
                           disabled={busyId === row.id}
                           onChange={(e) => onStatusChange(row, e.target.value)}
-                          className="mt-2.5 h-[30px] w-full rounded-[6px] border border-border bg-background px-1.5 text-[12.5px] text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                          className="sel mt-2.5 h-[30px] w-full text-[12.5px] shadow-none"
                         >
                           {APPLICATION_STATUSES.map((s) => (
                             <option key={s.id} value={s.id}>
@@ -127,6 +137,18 @@ export function PipelineBoard<T extends PipelineRow>({
           </section>
         );
       })}
+    </div>
+    {hiddenCount > 0 ? (
+      <button
+        type="button"
+        onClick={() => setShowEmpty((v) => !v)}
+        aria-pressed={showEmpty}
+        className="mt-2 inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-[13px] text-muted-foreground transition-colors hover:bg-sunken hover:text-foreground"
+      >
+        {showEmpty ? <EyeOff className="size-3.5" aria-hidden /> : <Eye className="size-3.5" aria-hidden />}
+        {showEmpty ? "Hide empty stages" : `Show ${hiddenCount} empty ${hiddenCount === 1 ? "stage" : "stages"}`}
+      </button>
+    ) : null}
     </div>
   );
 }

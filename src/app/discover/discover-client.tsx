@@ -21,6 +21,7 @@ import { FitMeter } from "@/components/ui/fit-meter";
 import { FilterBar, FilterSearch, FilterSelect } from "@/components/ui/filter-controls";
 import { DetailAside, detailGridClass } from "@/components/layout/detail-aside";
 import { CompanyLogo } from "@/features/applications/company-logo";
+import { statusLabel } from "@/app/applications/status";
 import { toast } from "@/lib/feedback/toast";
 import { cn } from "@/lib/utils";
 import { assessJob, prepareJob } from "@/features/job-discovery/job-actions";
@@ -504,7 +505,7 @@ export function DiscoverClient({
                             <td className={td}>
                               {job.applicationId ? (
                                 <Badge variant={job.applicationStatus === "READY_TO_APPLY" ? "success" : "primary"}>
-                                  {(job.applicationStatus ?? "").replace(/_/g, " ").toLowerCase()}
+                                  {statusLabel(job.applicationStatus ?? "")}
                                 </Badge>
                               ) : (
                                 <span className="text-[12.5px] text-muted-foreground">Not tracked</span>

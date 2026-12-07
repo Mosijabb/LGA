@@ -7,7 +7,9 @@ import { JobsClient } from "./jobs-client";
 
 export const dynamic = "force-dynamic";
 
-export default async function JobsRoute() {
+export default async function JobsRoute({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const params = await searchParams;
+  const initialQuery = typeof params.q === "string" ? params.q : "";
   const ctx = await getWorkspaceContext(new Request("http://localhost", { headers: await headers() }));
   const settings = await getOrCreateWorkspaceSettings(ctx.workspaceId);
   const minFitScore = settings.ok ? settings.data.minFitScore : 60;
@@ -36,6 +38,9 @@ export default async function JobsRoute() {
   return (
     <AppLayout currentLabel="Jobs">
       <JobsClient
+        // Remount when the global search changes the query, so the filter resets to it.
+        key={initialQuery}
+        initialQuery={initialQuery}
         minFitScore={minFitScore}
         sources={sources}
         employmentTypes={employmentTypes.map((j) => j.employmentType).filter(Boolean) as string[]}
