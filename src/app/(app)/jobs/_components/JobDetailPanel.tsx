@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { fitTone } from "@/components/ui/fit-meter";
 import { CompanyLogo } from "@/features/applications/company-logo";
 import { statusLabel } from "@/app/(app)/applications/status";
+import { INTERVIEW_CHANCE_KEY } from "@/lib/matching/types";
 
 import type { JobListingItem } from "../jobs-client";
 
@@ -108,7 +109,10 @@ export function JobDetailPanel({
   }
 
   const tone = job.score !== null ? fitTone(job.score) : null;
-  const breakdown = numbers(detail?.matchBreakdown);
+  const allScores = numbers(detail?.matchBreakdown);
+  // The interview chance rides in the breakdown JSON but is not a fit criterion.
+  const breakdown = allScores.filter(([key]) => key !== INTERVIEW_CHANCE_KEY);
+  const interviewChance = allScores.find(([key]) => key === INTERVIEW_CHANCE_KEY)?.[1] ?? null;
   const reasons = strings(detail?.matchReasons);
   const matched = strings(detail?.matchMatched);
   const missing = strings(detail?.matchMissing);
@@ -194,6 +198,15 @@ export function JobDetailPanel({
                   ? `Scored on ${breakdown.length} criteria. Your threshold is ${minFitScore}.`
                   : `Your threshold is ${minFitScore}.`}
             </p>
+            {interviewChance !== null ? (
+              <p
+                className="mt-0.5 text-[13px] text-muted-foreground"
+                title="A rough estimate from fit, location, how fresh the ad is and the type of hiring. Not a prediction."
+              >
+                Interview chance (estimate):{" "}
+                <span className="font-semibold tabular-nums text-foreground">~{interviewChance}%</span>
+              </p>
+            ) : null}
           </div>
         </div>
       </section>

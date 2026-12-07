@@ -20,13 +20,27 @@
  *  location (0.10)        location/country/remote fit
  *  employment (0.05)      employment type fit
  *  salary (0.05)          salary-range compatibility when known
+ *
+ # Hard requirements (gates.ts)
+ * After weighting, unmet hard requirements cap or lower the score: a required
+ * language the profile lacks at a professional level, a software-engineering
+ * role for a non-software profile, "PhD required" without a PhD, and an
+ * entry-level role for a very experienced profile. Each is listed as a concern.
+ *
+ # Interview chance (interview-chance.ts)
+ * A separate 5-98 estimate stored in `breakdown.interviewChance`; it is not a
+ * fit criterion and does not change the score.
  */
-import type {
-  CandidateProfileInput,
-  DimensionResult,
-  JobInput,
-  MatchResult,
-  SeniorityNorm,
+import { applyGates, evaluateGates } from "./gates";
+import { estimateInterviewChance } from "./interview-chance";
+import {
+  INTERVIEW_CHANCE_KEY,
+  type CandidateProfileInput,
+  type DimensionResult,
+  type GateFinding,
+  type JobInput,
+  type MatchResult,
+  type SeniorityNorm,
 } from "./types";
 
 export interface MatchingWeights {
@@ -467,14 +481,17 @@ export function scoreMatch(
   });
 
   const score01 = dimensions.reduce((acc, d) => acc + d.contribution, 0);
-  const score = Math.round(clamp01(score01) * 100);
+  const weightedScore = Math.round(clamp01(score01) * 100);
+  const gates = evaluateGates(profile, job);
+  const score = applyGates(weightedScore, gates);
 
   const breakdown: Record<string, number> = {};
   for (const d of dimensions) {
     breakdown[d.key] = Math.round(d.score * 100);
   }
+  breakdown[INTERVIEW_CHANCE_KEY] = estimateInterviewChance(score, profile, job).chance;
 
-  const reasons = buildReasons(dimensions, score, profile, job);
+  const reasons = buildReasons(dimensions, score, profile, job, gates);
   const missing = dedupe(
     dimensions.flatMap((d) => (d.key === "skills" ? d.evidence.filter((e) => /Not evidenced/.test(e)).map(extractAfterColon) : []))
   );
@@ -490,9 +507,10 @@ export function scoreMatch(
       )
     ),
     missing,
-    concerns: buildConcerns(dimensions, profile, job),
+    concerns: [...gates.map((g) => g.detail), ...buildConcerns(dimensions, profile, job)],
     dimensions,
     weights: { ...normalizedWeights },
+    ...(gates.length > 0 ? { gates, ungatedScore: weightedScore } : {}),
   };
 }
 
@@ -519,12 +537,18 @@ function buildReasons(
   dimensions: DimensionResult[],
   score: number,
   _profile: CandidateProfileInput,
-  job: JobInput
+  job: JobInput,
+  gates: GateFinding[] = []
 ): string[] {
   const sorted = [...dimensions].sort((a, b) => b.contribution - a.contribution);
   const top = sorted.find((d) => d.score >= 0.8 && d.contribution > 0);
   const weak = sorted.filter((d) => d.score < 0.4).sort((a, b) => a.score - b.score);
   const reasons: string[] = [];
+  if (gates.length > 0) {
+    reasons.push(
+      `A hard requirement is not met (${gates.map((g) => GATE_LABEL[g.key]).join(", ")}), so the score is lowered regardless of the skills match.`
+    );
+  }
   if (top) {
     reasons.push(`Strongest fit: ${top.label.toLowerCase()} (${Math.round(top.score * 100)}%).`);
   }
@@ -545,6 +569,13 @@ function buildReasons(
   }
   return reasons;
 }
+
+const GATE_LABEL: Record<GateFinding["key"], string> = {
+  language: "language",
+  software: "software engineering",
+  phd: "PhD",
+  experience: "experience level",
+};
 
 function buildConcerns(
   dimensions: DimensionResult[],
@@ -581,7 +612,9 @@ function buildConcerns(
  */
 export function applySemanticDelta(base: MatchResult, delta: number, bound = 8): MatchResult {
   const clamped = Math.max(-bound, Math.min(bound, Math.round(delta)));
-  const score = Math.max(0, Math.min(100, base.score + clamped));
+  // A hard-requirement cap still holds after the semantic pass.
+  const caps = (base.gates ?? []).map((g) => g.cap).filter((c): c is number => c !== null);
+  const score = Math.max(0, Math.min(100, ...caps, base.score + clamped));
   return {
     ...base,
     score,

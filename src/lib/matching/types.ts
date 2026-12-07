@@ -16,6 +16,9 @@ export type RemoteNorm = "remote" | "hybrid" | "onsite" | "unknown";
 /** Seniority hints. */
 export type SeniorityNorm = "intern" | "junior" | "mid" | "senior" | "lead" | "principal" | "head" | "unknown";
 
+/** Language proficiency as the Master CV records it. */
+export type LanguageProficiency = "native" | "fluent" | "conversational" | "basic";
+
 /**
  * User profile as the matcher consumes it. Derived from the master CV; contains
  * only facts that exist (skills, experience, education, research, preferences).
@@ -49,6 +52,10 @@ export interface CandidateProfileInput {
   employmentTypes: EmploymentTypeNorm[];
   /** Minimum years of experience the candidate expects for a role. */
   minYearsExperience: number | null;
+  /** Languages from the Master CV (hard-requirement gates). Absent = unknown. */
+  languages?: Array<{ language: string; proficiency: LanguageProficiency }>;
+  /** Every degree title from the Master CV (e.g. to tell whether a PhD is held). */
+  degrees?: string[];
 }
 
 /** A normalized job posting as the matcher consumes it. */
@@ -90,13 +97,31 @@ export interface DimensionResult {
   evidence: string[];
 }
 
+/**
+ * A hard requirement the profile does not meet (see gates.ts). It caps the
+ * score (`cap`) or lowers it by a fixed `penalty`.
+ */
+export interface GateFinding {
+  key: "language" | "software" | "phd" | "experience";
+  cap: number | null;
+  penalty: number;
+  /** Plain-language explanation shown as a concern. */
+  detail: string;
+}
+
+/** Breakdown key that carries the interview-chance estimate (not a fit criterion). */
+export const INTERVIEW_CHANCE_KEY = "interviewChance";
+
 /** Full match result, stored and displayed. */
 export interface MatchResult {
   /** Overall 0-100 integer score. */
   score: number;
   /** Strong | Good | Possible | Poor. */
   band: "STRONG" | "GOOD" | "POSSIBLE" | "POOR";
-  /** Dimension breakdown 0-100 per dimension. */
+  /**
+   * Dimension breakdown 0-100 per dimension, plus `interviewChance`
+   * (`INTERVIEW_CHANCE_KEY`), a 5-98 estimate that is not a fit criterion.
+   */
   breakdown: Record<string, number>;
   /** Human-readable reasons in priority order. */
   reasons: string[];
@@ -112,4 +137,8 @@ export interface MatchResult {
   weights: Record<string, number>;
   /** Optional bounded delta from an AI semantic pass (0 when none). */
   semanticDelta?: number;
+  /** Hard requirements not met (already applied to `score`). */
+  gates?: GateFinding[];
+  /** Weighted score before gates, when gates changed it. */
+  ungatedScore?: number;
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { cityMatchKey, foldDiacritics, jobFingerprint, normalizeCompanyName, titleCore } from "@/lib/search/fingerprint";
+import { jobFingerprint } from "@/lib/search/fingerprint";
+import { cityMatchKey, foldDiacritics, normalizeCompanyName, titleCore } from "@/lib/search/normalize";
 
 // Cases ported from Job Radar's tests/test_dedup_city.py.
 describe("cityMatchKey", () => {

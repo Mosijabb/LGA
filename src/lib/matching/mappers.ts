@@ -5,7 +5,7 @@
  */
 import type { JobListing, MasterCv } from "@prisma/client";
 
-import type { CandidateProfileInput, EmploymentTypeNorm, JobInput, RemoteNorm, SeniorityNorm } from "./types";
+import type { CandidateProfileInput, EmploymentTypeNorm, JobInput, LanguageProficiency, RemoteNorm, SeniorityNorm } from "./types";
 
 /** Normalize a Prisma enum-ish employment string to the engine's form. */
 export function normalizeEmploymentType(raw: string | null | undefined): EmploymentTypeNorm | null {
@@ -146,6 +146,8 @@ export function masterCvToProfile(
       currency: p.currency ?? null,
       employmentTypes: Array.isArray(p.employmentTypes) ? (p.employmentTypes as EmploymentTypeNorm[]) : [],
       minYearsExperience: p.minYearsExperience ?? null,
+      languages: Array.isArray(p.languages) ? languagesFrom(p.languages) : languagesFrom((master.contentJson as Record<string, unknown> | null)?.languages),
+      degrees: Array.isArray(p.degrees) ? p.degrees.map(String) : degreesFrom((master.contentJson as Record<string, unknown> | null)?.education),
     };
   }
 
@@ -200,7 +202,30 @@ export function masterCvToProfile(
     currency,
     employmentTypes,
     minYearsExperience: typeof preferences.minYearsExperience === "number" ? preferences.minYearsExperience : null,
+    languages: languagesFrom(content.languages),
+    degrees: degreesFrom(education),
   };
+}
+
+const PROFICIENCIES = new Set<LanguageProficiency>(["native", "fluent", "conversational", "basic"]);
+
+/** Master CV `languages` -> `{ language, proficiency }` (unknown levels read as conversational, the schema default). */
+function languagesFrom(value: unknown): NonNullable<CandidateProfileInput["languages"]> {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => (typeof item === "object" && item !== null ? (item as Record<string, unknown>) : null))
+    .filter((item): item is Record<string, unknown> => item !== null && typeof item.language === "string" && item.language.trim() !== "")
+    .map((item) => {
+      const level = String(item.proficiency ?? "").toLowerCase() as LanguageProficiency;
+      return { language: String(item.language), proficiency: PROFICIENCIES.has(level) ? level : "conversational" };
+    });
+}
+
+function degreesFrom(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((e) => (typeof e === "object" && e !== null ? (e as Record<string, unknown>).degree : null))
+    .filter((d): d is string => typeof d === "string" && d.trim() !== "");
 }
 
 /** Sum month-span overlap across experience entries to approximate years. */
