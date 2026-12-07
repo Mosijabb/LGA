@@ -14,8 +14,8 @@ export async function openApp(page: Page, path = "/"): Promise<void> {
   const password = process.env.E2E_PASSWORD;
   test.skip(!email || !password, "Sign-in required: set E2E_EMAIL and E2E_PASSWORD to run app-shell tests.");
 
-  await page.getByLabel("Email").fill(email!);
-  await page.getByLabel("Password").fill(password!);
+  await page.getByLabel("Email", { exact: true }).fill(email!);
+  await page.getByLabel("Password", { exact: true }).fill(password!);
   await page.getByRole("button", { name: /sign in/i }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
 }

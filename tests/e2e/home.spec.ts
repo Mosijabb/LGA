@@ -15,8 +15,8 @@ test("root renders the app or the sign-in page with the design system applied", 
 
   if (new URL(page.url()).pathname === "/login") {
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
-    await expect(page.getByLabel("Email")).toBeVisible();
-    await expect(page.getByLabel("Password")).toBeVisible();
+    await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
   } else {
     // The top bar shows on every viewport (the sidebar is a drawer on phones).
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toBeVisible();
