@@ -18,9 +18,6 @@ Next.js 16, Prisma, Neon Postgres, Tailwind v4, shadcn/ui. Single-user job searc
 - Sidebar links must be next/link without preventDefault.
 
 ## Known open items
-- Score sort in api/jobs only sorts the current page (MatchAnalysis is a list relation).
-- salaryMin of 0 serializes to null in workspace settings.
-- Remove demo pages /agent, /workflow, /playground (check imports first).
-- Add ESLint rule: no @openrouter/sdk outside src/lib/openrouter/.
-- Make live Greenhouse test opt-in via RUN_LIVE_TESTS.
-- Update README status section.
+- Job Preferences exclusions and salary are saved but not applied by discovery/matching.
+- /matches and /job-sources are not in the nav (covered by Jobs, Discover, Settings).
+- Integration tests write to whatever DATABASE_URL resolves to (.env is loaded by Prisma); run tests with DATABASE_URL="postgresql://skip@127.0.0.1:1/none" unless a DB run is intended.
