@@ -54,7 +54,7 @@ export function DataTable<T>({
   }, [data, onSelectionChange, rowKey]);
 
   return (
-    <div className={cn("rounded-[12px] border border-border bg-card overflow-hidden", className)}>
+    <div className={cn("rounded-[12px] border border-border bg-card shadow-[var(--shadow)] overflow-hidden", className)}>
       {showColumnVisibility && (
         <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-muted">
           <div className="flex items-center gap-2">
@@ -82,11 +82,11 @@ export function DataTable<T>({
       )}
       <div className="relative">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[800px]" role="grid">
+          <table className="w-full min-w-[640px]" role="grid">
             <thead>
               <tr>
                 {selectable && (
-                  <th scope="col" className="px-[14px] h-[36px] w-10 border-b border-border bg-[#fafbfc]">
+                  <th scope="col" className="px-[14px] h-[36px] w-10 border-b border-border bg-muted/40">
                     <Checkbox
                       checked={
                         selectedIds && selectedIds.length === data.length && data.length > 0

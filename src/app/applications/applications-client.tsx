@@ -11,7 +11,7 @@
 // Visual target: design/reference.html (filter bar, table card with fit meter and
 // pill badges, sticky detail panel that becomes a drawer on narrower screens).
 import Link from "next/link";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { Briefcase, ChevronDown, LayoutGrid, List, Search } from "lucide-react";
 
 import { Header } from "@/components/layout/header";
@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "@/lib/feedback/toast";
 import { cn } from "@/lib/utils";
 import { CompanyLogo } from "@/features/applications/company-logo";
+import { DetailAside, DetailPlaceholder, detailGridClass } from "@/components/layout/detail-aside";
 
 import { APPLICATION_STATUSES, statusLabel } from "./status";
 import dynamic from "next/dynamic";
@@ -112,15 +113,7 @@ export function ApplicationsClient({ initialApplications, minFitScore }: Applica
   const counts = useMemo(() => countByStage(applications), [applications]);
   const selected = applications.find((a) => a.id === selectedId) ?? null;
 
-  // Escape closes the detail panel (it is a drawer below the xl breakpoint).
-  useEffect(() => {
-    if (!selectedId) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSelectedId(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [selectedId]);
+  const closePanel = useCallback(() => setSelectedId(null), []);
 
   function patchFilters(patch: Partial<PipelineFilters>) {
     setFilters((current) => ({ ...current, ...patch }));
@@ -257,12 +250,7 @@ export function ApplicationsClient({ initialApplications, minFitScore }: Applica
         })}
       </div>
 
-      <div
-        className={cn(
-          "grid items-start gap-3",
-          showPanelColumn && "xl:grid-cols-[minmax(0,1fr)_410px]"
-        )}
-      >
+      <div className={detailGridClass(showPanelColumn)}>
         <div className="min-w-0">
           {applications.length === 0 ? (
             <EmptyState
@@ -299,27 +287,16 @@ export function ApplicationsClient({ initialApplications, minFitScore }: Applica
           )}
         </div>
 
-        {/* Scrim for the drawer below xl */}
-        {selected ? (
-          <div
-            aria-hidden
-            className="fixed inset-0 z-40 bg-[rgba(20,23,43,0.38)] xl:hidden"
-            onClick={() => setSelectedId(null)}
-          />
-        ) : null}
-
-        {/* Detail panel: sticky column on xl, slide-in drawer below */}
-        <aside
-          aria-label="Application details"
-          className={cn(
-            "overflow-auto overscroll-contain border-border bg-card",
-            // drawer (below xl)
-            "fixed inset-y-0 right-0 z-50 w-[min(460px,100%)] border-l shadow-[var(--shadow-pop)] transition-transform duration-[250ms] ease-[cubic-bezier(.2,.7,.2,1)]",
-            selected ? "translate-x-0" : "translate-x-[102%]",
-            // column (xl and up)
-            "xl:sticky xl:top-[68px] xl:z-auto xl:max-h-[calc(100vh-84px)] xl:w-auto xl:translate-x-0 xl:rounded-[12px] xl:border xl:shadow-[var(--shadow)] xl:transition-none",
-            !showPanelColumn && "xl:hidden"
-          )}
+        <DetailAside
+          open={selected !== null}
+          onClose={closePanel}
+          label="Application details"
+          hideColumnWhenClosed={!showPanelColumn}
+          placeholder={
+            <DetailPlaceholder title="No application selected">
+              Pick a row to see its fit, documents and next action.
+            </DetailPlaceholder>
+          }
         >
           {selected ? (
             <ApplicationSidePanel
@@ -328,16 +305,11 @@ export function ApplicationsClient({ initialApplications, minFitScore }: Applica
               minFitScore={minFitScore}
               busy={busyId === selected.id}
               statusOptions={APPLICATION_STATUSES}
-              onClose={() => setSelectedId(null)}
+              onClose={closePanel}
               onStatusChange={(row, status) => changeStatus(row as ApplicationRowView, status)}
             />
-          ) : (
-            <div className="px-5 py-12 text-center text-muted-foreground">
-              <b className="mb-1 block text-[14.5px] font-semibold text-foreground">No application selected</b>
-              Pick a row to see its fit, documents and next action.
-            </div>
-          )}
-        </aside>
+          ) : null}
+        </DetailAside>
       </div>
     </div>
   );

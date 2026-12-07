@@ -18,8 +18,8 @@ export function Pagination({ pageIndex, pageSize, totalCount, onPageChange, onPa
   const end = Math.min((pageIndex + 1) * pageSize, totalCount);
 
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-3 py-3 border-t border-border bg-surface-secondary">
-      <div className="text-sm text-muted-foreground">
+    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-3 py-3 border-t border-line-soft bg-muted/40">
+      <div className="text-[13px] text-muted-foreground tabular-nums">
         Showing {start}–{end} of {totalCount}
       </div>
       <div className="flex items-center gap-2">

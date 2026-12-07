@@ -39,8 +39,8 @@ export function ColumnHeader<T>({
     <th
       scope="col"
       className={cn(
-        "px-[14px] h-[36px] text-left text-[12.5px] font-medium text-muted-foreground",
-        "border-b border-border bg-[#fafbfc]",
+        "px-[14px] h-[36px] text-left text-[12.5px] font-[550] text-muted-foreground whitespace-nowrap",
+        "border-b border-border bg-muted/40",
         "select-none",
         column.enableSorting && "cursor-pointer hover:text-foreground",
         column.headerClassName

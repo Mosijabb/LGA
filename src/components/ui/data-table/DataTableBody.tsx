@@ -85,6 +85,7 @@ export function DataTableBody<T>({
             key={key}
             onClick={() => onRowClick?.(row)}
             tabIndex={onRowClick ? 0 : undefined}
+            aria-selected={selectedIds ? selected : undefined}
             onKeyDown={(e) => {
               if (onRowClick && (e.key === "Enter" || e.key === " ")) {
                 e.preventDefault();
@@ -92,9 +93,9 @@ export function DataTableBody<T>({
               }
             }}
             className={cn(
-              "border-b border-line-soft last:border-b-0 transition-colors duration-120",
-              onRowClick && "cursor-pointer hover:bg-[#fafbff]",
-              selected && "bg-primary-soft"
+              "border-b border-line-soft last:border-b-0 transition-colors duration-[120ms] focus-visible:outline-offset-[-2px]",
+              onRowClick && "cursor-pointer hover:bg-primary-soft/40",
+              selected && "bg-primary-soft shadow-[inset_3px_0_0_var(--primary)] hover:bg-primary-soft"
             )}
           >
             {selectable && (
@@ -109,7 +110,7 @@ export function DataTableBody<T>({
             {columns.map((column) => (
               <td
                 key={String(column.accessorKey)}
-                className={cn("px-[14px] h-[58px] text-body-small vertical-align-middle", column.className)}
+                className={cn("px-[14px] h-[58px] align-middle text-body-small", column.className)}
                 style={{ width: column.width, minWidth: column.minWidth, maxWidth: column.maxWidth }}
               >
                 {column.cell

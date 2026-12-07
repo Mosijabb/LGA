@@ -1,12 +1,26 @@
 "use client";
 
-import { useState, useCallback, useMemo, useEffect } from "react";
+import { useState, useCallback, useMemo, useEffect, useSyncExternalStore } from "react";
+import dynamic from "next/dynamic";
+import { ExternalLink, RefreshCw, Zap } from "lucide-react";
+
+import { Header } from "@/components/layout/header";
+import { DetailAside, DetailPlaceholder, detailGridClass } from "@/components/layout/detail-aside";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { FitMeter } from "@/components/ui/fit-meter";
 import { EmptyState } from "@/components/feedback/empty-state";
-import { Skeleton } from "@/components/ui/skeleton";
 import { DataTable } from "@/components/ui/data-table";
-import { JobsFilters } from "./_components/JobsFilters";
+import { CompanyLogo } from "@/features/applications/company-logo";
 import { formatDateTime } from "@/lib/utils";
+import { JOB_STATUS_OPTIONS, JobsFilters, type DiscoveryRunStatus } from "./_components/JobsFilters";
+
+// Code-split: the panel only loads once a job is selected.
+const JobDetailPanel = dynamic(() => import("./_components/JobDetailPanel").then((m) => m.JobDetailPanel), {
+  ssr: false,
+  loading: () => null,
+});
 
 export interface JobListingItem {
   id: string;
@@ -37,34 +51,34 @@ export interface JobsClientProps {
   locations: string[];
 }
 
-const STATUS_OPTIONS = [
-  { value: "", label: "All statuses" },
-  { value: "NEW", label: "New" },
-  { value: "READY_TO_APPLY", label: "Ready to apply" },
-  { value: "APPLIED", label: "Applied" },
-  { value: "SCREENING", label: "Screening" },
-  { value: "INTERVIEWING", label: "Interviewing" },
-  { value: "OFFER", label: "Offer" },
-  { value: "REJECTED", label: "Rejected" },
-  { value: "WITHDRAWN", label: "Withdrawn" },
-  { value: "ARCHIVED", label: "Archived" },
-] as const;
-
-function getStatusVariant(status: string): "neutral" | "primary" | "success" | "warning" | "danger" | "outline" {
-  const s = status.toUpperCase();
-  if (["OFFER", "READY_TO_APPLY", "SHORTLISTED", "ASSESSED", "SUCCEEDED", "COMPLETED"].includes(s)) return "success";
-  if (["AWAITING_ASSESSMENT", "AWAITING_APPROVAL", "PREPARING_APPLICATION", "INTERVIEW", "RUNNING", "PENDING", "QUEUED"].includes(s)) return "warning";
-  if (["REJECTED", "WITHDRAWN", "FAILED", "ARCHIVED", "CANCELLED"].includes(s)) return "danger";
-  if (["APPLIED", "DISCOVERED", "INTERVIEWING", "RUNNING"].includes(s)) return "primary";
-  return "neutral";
+/** Pill tone per JobListingStatus. */
+function getStatusVariant(status: string): "neutral" | "primary" | "success" | "warning" | "danger" {
+  switch (status.toUpperCase()) {
+    case "NEW":
+      return "primary";
+    case "INTERESTED":
+      return "success";
+    case "IGNORED":
+      return "danger";
+    default:
+      return "neutral";
+  }
 }
 
-function getScoreColor(score: number) {
-  if (score >= 90) return "success";
-  if (score >= 75) return "primary";
-  if (score >= 50) return "warning";
-  return "danger";
+function humanize(value: string): string {
+  const s = value.replace(/_/g, " ").toLowerCase();
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
+
+/** Selected job from `?job=<id>` (deep links from Home and Activity). */
+function jobFromUrl(): string | null {
+  return new URLSearchParams(window.location.search).get("job");
+}
+
+const subscribeToUrl = (onChange: () => void) => {
+  window.addEventListener("popstate", onChange);
+  return () => window.removeEventListener("popstate", onChange);
+};
 
 export function JobsClient({ minFitScore, sources, employmentTypes, locations }: JobsClientProps) {
   const [jobs, setJobs] = useState<JobListingItem[]>([]);
@@ -74,10 +88,31 @@ export function JobsClient({ minFitScore, sources, employmentTypes, locations }:
   const [pageSize, setPageSize] = useState(50);
   const [totalCount, setTotalCount] = useState(0);
   const [starting, setStarting] = useState(false);
-  const [runStatus, setRunStatus] = useState<{ status: string; sources: any[] } | null>(null);
+  const [runStatus, setRunStatus] = useState<DiscoveryRunStatus | null>(null);
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
 
-  const [filters, setFilters] = useState({
+  // `undefined` means "nothing picked in this session yet": fall back to ?job=.
+  const urlJob = useSyncExternalStore(subscribeToUrl, jobFromUrl, () => null);
+  const [picked, setPicked] = useState<string | null | undefined>(undefined);
+  const selectedId = picked === undefined ? urlJob : picked;
+  const selectedRow = useMemo(() => jobs.find((j) => j.id === selectedId) ?? null, [jobs, selectedId]);
+  const closePanel = useCallback(() => setPicked(null), []);
+
+  const [filters, setFilters] = useState<{
+    query: string;
+    minScore: number;
+    maxScore: number;
+    status: string | string[];
+    location: string;
+    remote: string;
+    employmentType: string;
+    sourceId: string;
+    dateFoundFrom: string;
+    dateFoundTo: string;
+    hasApplication: string;
+    sortBy: string;
+    sortDir: string;
+  }>({
     query: "",
     minScore: minFitScore,
     maxScore: 100,
@@ -102,7 +137,7 @@ export function JobsClient({ minFitScore, sources, employmentTypes, locations }:
       if (filters.query) params.set("q", filters.query);
       if (filters.minScore !== undefined) params.set("minScore", String(filters.minScore));
       if (filters.maxScore !== undefined) params.set("maxScore", String(filters.maxScore));
-      if (filters.status) params.set("status", filters.status);
+      if (filters.status.length > 0) params.set("status", String(filters.status));
       if (filters.location) params.set("location", filters.location);
       if (filters.remote) params.set("remote", filters.remote);
       if (filters.employmentType) params.set("employmentType", filters.employmentType);
@@ -151,7 +186,7 @@ export function JobsClient({ minFitScore, sources, employmentTypes, locations }:
       filters.query ||
       filters.minScore !== minFitScore ||
       filters.maxScore !== 100 ||
-      filters.status ||
+      filters.status.length > 0 ||
       filters.location ||
       filters.remote ||
       filters.employmentType ||
@@ -193,108 +228,133 @@ export function JobsClient({ minFitScore, sources, employmentTypes, locations }:
     }
   };
 
-  const onStartDiscovery = () => {
-    onStartDiscoveryClick();
-  };
-
   const sortBy = useMemo(() => ({ key: filters.sortBy, direction: filters.sortDir as "asc" | "desc" }), [filters.sortBy, filters.sortDir]);
 
   const columns = useMemo(() => [
     {
-      accessorKey: "score",
-      header: "Score",
-      cell: (_value: unknown, row: JobListingItem) =>
-        row.score !== null && row.score !== undefined ? (
-          <span className={`inline-flex items-center gap-1 font-mono tabular-nums font-medium text-${getScoreColor(row.score)}`}>
-            {row.score} / 100
-          </span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        ),
-      enableSorting: true,
-      minWidth: "90px",
-    },
-    {
       accessorKey: "title",
-      header: "Title",
+      header: "Role",
       cell: (_value: unknown, row: JobListingItem) => (
-        <div className="max-w-[300px]">
-          <p className="font-medium text-foreground truncate">{row.title}</p>
-          <p className="text-xs text-muted-foreground truncate">{row.company}</p>
+        <div className="flex min-w-0 items-center gap-3">
+          <CompanyLogo name={row.company} />
+          <div className="min-w-0">
+            <p className="max-w-[22rem] truncate text-[14px] font-[580] text-foreground">{row.title}</p>
+            <p className="truncate text-[12.5px] text-muted-foreground">{row.company}</p>
+          </div>
         </div>
       ),
       enableSorting: true,
-      minWidth: "250px",
+      minWidth: "240px",
+    },
+    {
+      accessorKey: "score",
+      header: "Fit",
+      cell: (_value: unknown, row: JobListingItem) => <FitMeter score={row.score} className="min-w-[70px]" />,
+      enableSorting: true,
+      minWidth: "100px",
     },
     {
       accessorKey: "location",
       header: "Location",
       cell: (_value: unknown, row: JobListingItem) => (
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-foreground">{row.location}</span>
-          {row.isRemote && <Badge variant="neutral" className="text-xs">Remote</Badge>}
+        <div className="flex items-center gap-2 whitespace-nowrap text-[13px] text-text-2">
+          <span className="max-w-[12rem] truncate">{row.location || "Not listed"}</span>
+          {row.isRemote ? <Badge variant="neutral">Remote</Badge> : null}
         </div>
       ),
       enableSorting: true,
       minWidth: "140px",
+      className: "hidden 2xl:table-cell",
+      headerClassName: "hidden 2xl:table-cell",
     },
     {
       accessorKey: "employmentType",
       header: "Type",
       cell: (_value: unknown, row: JobListingItem) => (
-        <Badge variant="neutral" className="text-xs">
-          {row.employmentType || "—"}
-        </Badge>
+        <span className="whitespace-nowrap text-[13px] text-text-2">{row.employmentType || "—"}</span>
       ),
-      enableSorting: true,
-      minWidth: "120px",
+      minWidth: "110px",
+      className: "hidden 2xl:table-cell",
+      headerClassName: "hidden 2xl:table-cell",
     },
     {
       accessorKey: "status",
       header: "Status",
       cell: (_value: unknown, row: JobListingItem) => (
-        <Badge variant={getStatusVariant(row.status)} className="text-xs">
-          {row.status.replace(/_/g, " ")}
-        </Badge>
+        <div className="flex flex-col items-start gap-1">
+          <Badge variant={getStatusVariant(row.status)}>
+            <i aria-hidden className="size-1.5 rounded-full bg-current" />
+            {humanize(row.status)}
+          </Badge>
+          {row.applicationStatus ? (
+            <span className="whitespace-nowrap text-[12px] text-muted-foreground">
+              Application: {humanize(row.applicationStatus)}
+            </span>
+          ) : null}
+        </div>
       ),
-      enableSorting: true,
       enableFiltering: true,
-      filterOptions: STATUS_OPTIONS.map(s => ({ value: s.value, label: s.label })),
-      minWidth: "140px",
+      filterOptions: JOB_STATUS_OPTIONS.map((s) => ({ value: s.value, label: s.label })),
+      minWidth: "130px",
     },
     {
       accessorKey: "firstSeenAt",
       header: "Found",
       cell: (_value: unknown, row: JobListingItem) => (
-        <time className="text-sm font-mono tabular-nums text-foreground" dateTime={row.firstSeenAt}>
+        <time className="whitespace-nowrap text-[13px] tabular-nums text-text-2" dateTime={row.firstSeenAt}>
           {formatDateTime(row.firstSeenAt)}
         </time>
       ),
       enableSorting: true,
-      minWidth: "160px",
+      minWidth: "150px",
     },
     {
       accessorKey: "source",
       header: "Source",
       cell: (_value: unknown, row: JobListingItem) => (
-        <span className="text-sm text-muted-foreground">{row.source?.name || "—"}</span>
+        <span className="whitespace-nowrap text-[13px] text-muted-foreground">{row.source?.name || "—"}</span>
       ),
-      minWidth: "120px",
+      minWidth: "110px",
+      className: "hidden 2xl:table-cell",
+      headerClassName: "hidden 2xl:table-cell",
     },
     {
       accessorKey: "actions",
       header: "",
       cell: (_value: unknown, row: JobListingItem) => (
-        <a href={row.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline text-sm">
-          View
+        <a
+          href={row.sourceUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+          className="inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-medium text-primary hover:underline"
+          aria-label={`View posting for ${row.title} (opens in a new tab)`}
+        >
+          View <ExternalLink className="size-3.5" aria-hidden />
         </a>
       ),
-      minWidth: "60px",
+      minWidth: "70px",
     },
   ], []);
 
   return (
-    <div className="space-y-6">
+    <div>
+      <Header
+        title="Jobs"
+        description="Roles found by discovery, scored against your profile."
+        actions={
+          <>
+            <Button variant="default" onClick={() => fetchJobs()} disabled={loading}>
+              <RefreshCw className={loading ? "size-4 animate-spin" : "size-4"} aria-hidden /> Refresh
+            </Button>
+            <Button onClick={onStartDiscoveryClick} loading={starting} disabled={starting}>
+              <Zap className="size-4" aria-hidden /> Run discovery
+            </Button>
+          </>
+        }
+      />
+
       <JobsFilters
         query={filters.query}
         onQueryChange={onQueryChange}
@@ -327,56 +387,64 @@ export function JobsClient({ minFitScore, sources, employmentTypes, locations }:
         locations={locations}
         hasActiveFilters={hasActiveFilters}
         onClearFilters={onClearFilters}
-        starting={starting}
-        onStartDiscovery={onStartDiscovery}
         runStatus={runStatus}
         activeRunId={activeRunId}
-        onStartDiscoveryClick={onStartDiscoveryClick}
+        resultCount={loading ? null : totalCount}
       />
 
-      {/* Jobs Table */}
-      <div className="rounded-lg border border-border bg-surface overflow-hidden">
-        {loading ? (
-          <div className="p-8">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex gap-4 p-4 border-b border-border animate-pulse">
-                <Skeleton className="h-4 w-20" />
-                <Skeleton className="h-4 w-48" />
-                <Skeleton className="h-4 w-32" />
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-4 w-20" />
-              </div>
-            ))}
-          </div>
-        ) : jobs.length === 0 ? (
-          <EmptyState
-            title="No jobs found"
-            description="Adjust your filters or run discovery to find jobs."
-          />
-        ) : (
-          <DataTable<JobListingItem>
-            columns={columns}
-            data={jobs}
-            totalCount={totalCount}
-            pageSize={pageSize}
-            pageIndex={pageIndex}
-            sortBy={sortBy}
-            filters={{
-              ...(filters.status && { status: filters.status }),
-            }}
-            loading={loading}
-            rowKey="id"
-            onPageChange={setPageIndex}
-            onPageSizeChange={setPageSize}
-            onSortChange={v => {
-                if (v) setFilters(f => ({ ...f, sortBy: v.key, sortDir: v.direction }));
+      <div className={detailGridClass()}>
+        <div className="min-w-0">
+          {!loading && jobs.length === 0 ? (
+            <Card>
+              <EmptyState
+                title="No jobs found"
+                description="Adjust your filters or run discovery to find jobs."
+              />
+            </Card>
+          ) : (
+            <DataTable<JobListingItem>
+              columns={columns}
+              data={jobs}
+              totalCount={totalCount}
+              pageSize={pageSize}
+              pageIndex={pageIndex}
+              sortBy={sortBy}
+              filters={{
+                ...(filters.status.length > 0 && { status: filters.status }),
               }}
-              onFilterChange={(newFilters) => setFilters(f => ({ ...f, ...newFilters }))}
-            onRowClick={row => window.open(row.sourceUrl, "_blank")}
-            selectable={false}
-          />
-        )}
+              loading={loading}
+              rowKey="id"
+              onPageChange={setPageIndex}
+              onPageSizeChange={setPageSize}
+              onSortChange={(v) => {
+                if (v) setFilters((f) => ({ ...f, sortBy: v.key, sortDir: v.direction }));
+              }}
+              onFilterChange={(newFilters) => setFilters((f) => ({ ...f, ...newFilters }))}
+              onRowClick={(row) => setPicked(row.id)}
+              selectedIds={selectedId ? [selectedId] : []}
+              selectable={false}
+            />
+          )}
+        </div>
+
+        <DetailAside
+          open={selectedId !== null}
+          onClose={closePanel}
+          label="Job details"
+          placeholder={
+            <DetailPlaceholder title="No job selected">Pick a role to see its fit assessment.</DetailPlaceholder>
+          }
+        >
+          {selectedId ? (
+            <JobDetailPanel
+              key={selectedId}
+              jobId={selectedId}
+              initial={selectedRow}
+              minFitScore={minFitScore}
+              onClose={closePanel}
+            />
+          ) : null}
+        </DetailAside>
       </div>
     </div>
   );
