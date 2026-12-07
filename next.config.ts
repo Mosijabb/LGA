@@ -25,15 +25,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        // Hashed build assets are immutable. Caching them lets the browser skip
-        // re-downloading JS/CSS on every navigation (the main cause of a slow UI).
-        source: "/_next/static/:path*",
-        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
-      },
-      {
-        // Everything else (pages and API responses that carry user data) stays
-        // uncached. This block excludes static assets so the rule above is not
-        // overridden: Next applies every matching header block to a request.
+        // Pages and API responses (they carry user data) stay uncached. Hashed
+        // build assets under /_next/static are excluded: Next itself serves them
+        // as `public, max-age=31536000, immutable` in production and revalidates
+        // them in development, and a no-store here would override that.
         source: "/((?!_next/static).*)",
         headers: [
           // Prevent the app from being framed/embedded (clickjacking). If the
