@@ -18,7 +18,9 @@ test("root renders the app or the sign-in page with the design system applied", 
     await expect(page.getByLabel("Email")).toBeVisible();
     await expect(page.getByLabel("Password")).toBeVisible();
   } else {
-    await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
+    // The top bar shows on every viewport (the sidebar is a drawer on phones).
+    await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toBeVisible();
+    await expect(page.getByRole("search")).toBeVisible();
   }
 
   const bodyBackground = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
