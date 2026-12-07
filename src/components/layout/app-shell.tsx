@@ -11,10 +11,12 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sidebar } from "@/components/layout/sidebar";
+import { initialsFor } from "@/components/layout/viewer";
 import { cn } from "@/lib/utils";
 import type { AppShellProps } from "@/types/layout";
 
@@ -33,8 +35,10 @@ export function AppShell({
   header,
   brand,
   actions,
+  viewer,
   className,
 }: AppShellProps) {
+  const initials = initialsFor(viewer);
   const pathname = usePathname();
   const router = useRouter();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -251,11 +255,23 @@ export function AppShell({
                 {/* Name comes from the sr-only text; the initials are decorative, so
                     there is no aria-label that would differ from the visible text
                     (axe: label-content-name-mismatch). */}
-                <span aria-hidden>MJ</span>
+                {initials ? <span aria-hidden>{initials}</span> : <User className="size-4" aria-hidden />}
                 <span className="sr-only">Account menu</span>
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuContent align="end" className="w-60">
+              {viewer ? (
+                <>
+                  <DropdownMenuLabel className="flex flex-col gap-0.5 py-2 font-normal normal-case tracking-normal">
+                    <span className="truncate text-[13px] font-semibold text-foreground">{viewer.name?.trim() || viewer.email}</span>
+                    {viewer.name?.trim() ? <span className="truncate text-[12px] text-muted-foreground">{viewer.email}</span> : null}
+                    {viewer.workspaceName ? (
+                      <span className="truncate text-[12px] text-muted-foreground">{viewer.workspaceName}</span>
+                    ) : null}
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                </>
+              ) : null}
               <DropdownMenuItem asChild>
                 <Link href="/cv">
                   <User className="size-4" aria-hidden /> CV and Profile

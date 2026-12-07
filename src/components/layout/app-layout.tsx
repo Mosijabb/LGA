@@ -5,6 +5,8 @@ import { appNavGroups } from "@/features/layout";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import Link from "next/link";
 
+import type { Viewer } from "./viewer";
+
 /** Product mark shown in the sidebar. */
 function Brand() {
   return (
@@ -31,13 +33,17 @@ function Brand() {
 export function AppLayout({
   children,
   className,
+  viewer = null,
 }: {
   children: React.ReactNode;
   className?: string;
+  /** The signed-in person, for the account menu (null when unknown). */
+  viewer?: Viewer | null;
 }) {
   return (
     <AppShell
       groups={appNavGroups}
+      viewer={viewer}
       brand={<Brand />}
       actions={<ThemeToggle />}
       className={className}

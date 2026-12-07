@@ -102,6 +102,8 @@ export interface AppShellProps {
   actions?: React.ReactNode;
   /** Pins the sidebar to the viewport and scrolls only the content. */
   sidebarFixed?: boolean;
+  /** The signed-in person shown in the account menu. */
+  viewer?: { name: string | null; email: string; workspaceName: string | null } | null;
   className?: string;
 }
 
