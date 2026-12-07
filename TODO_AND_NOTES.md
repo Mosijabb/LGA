@@ -11,7 +11,7 @@ _Last updated: 2026-12-07. Exact commands are in [SHIP_CHECKLIST.md](SHIP_CHECKL
   - `LGA_ENCRYPTION_KEY` (`openssl rand -base64 32`, at least 32 characters, and different from the session secret)
 
   Production now **refuses to boot** if these are missing or invalid.
-- [ ] **Migration 0008** (`application_document_workspace_index`, one additive `CREATE INDEX`): run `npm run db:deploy` against a **Neon branch first**, then main. The build does *not* run migrations.
+- [x] **Migration 0008** (`application_document_workspace_index`, one additive `CREATE INDEX`): done 2026-12-07. Tested on a throwaway Neon branch copied from production, then applied to production; `migrate status` is up to date and `migrate diff` shows no drift. The build does *not* run migrations, so future ones still need `npm run db:deploy`.
 - [ ] **Before `AI_API_ENABLED=true`:** create an Upstash Redis database and set `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`. Without them, production AI routes return 503 (fails closed).
 - [ ] Set a **credit limit** on the OpenRouter key.
 - [ ] Deploy, then run the post-deploy checks in SHIP_CHECKLIST.md.

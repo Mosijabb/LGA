@@ -44,7 +44,7 @@ Must **not** be set in production: `OPENROUTER_MOCK` (startup error),
    URL and token into `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`,
    then set `AI_API_ENABLED=true`. Without Upstash the AI endpoints stay off in
    production (safe default).
-3. **BLOCKED — Neon migration 0008** (see section 3).
+3. **DONE 2026-12-07 — Neon migration 0008** (see section 3).
 4. **BLOCKED — Deploy.** Merge/push and let Vercel deploy (env changes need a
    new deployment).
 5. **BLOCKED — First account** (only if not created yet):
@@ -58,18 +58,22 @@ every preview deployment against whatever database it points at, and cannot
 be rolled back together with the deployment). CI applies all migrations to a
 fresh PostgreSQL 16 on every push (`database` and `e2e` jobs).
 
-Pending: `prisma/migrations/0008_application_document_workspace_index`
+**Applied 2026-12-07:** `prisma/migrations/0008_application_document_workspace_index`
 (one additive `CREATE INDEX "ApplicationDocument_workspaceId_createdAt_idx"`,
-measured 25 ms → 1 ms on 48k rows; the code works without it, only slower).
+measured 25 ms → 1 ms on 48k rows). It was tested first on a throwaway Neon
+branch copied from `production`, which was deleted afterwards, then applied to
+`production`. Afterwards `migrate status` reported "Database schema is up to
+date" and `migrate diff` against `schema.prisma` reported no difference. All
+eight migrations are now applied on production.
 
-**BLOCKED — apply before (or right after) deploying this release:**
+Procedure for future migrations:
 
 ```bash
 # 1. Safest: try it on a Neon branch first (Neon console → Branches → Create
 #    branch from main), using that branch's DIRECT connection string.
 export DATABASE_URL="<neon branch DIRECT url>"
 export DIRECT_URL="$DATABASE_URL"
-npx prisma migrate status      # expect: 0008 not yet applied, 0001-0007 applied
+npx prisma migrate status      # expect: only the new migration not yet applied
 npm run db:deploy              # = prisma migrate deploy
 npx prisma migrate status      # expect: "Database schema is up to date"
 
