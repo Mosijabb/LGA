@@ -8,12 +8,13 @@
 // version) and downloaded. Nothing is submitted: applying is a manual step.
 import { useState } from "react";
 import { Section } from "@/components/layout/section";
-import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { fitTone } from "@/components/ui/fit-meter";
+import { STATUS_TONE } from "@/features/applications/pipeline";
+import { Download, ExternalLink, FileText, Pencil } from "lucide-react";
 import { toast } from "@/lib/feedback/toast";
 import { APPLICATION_STATUSES, statusLabel } from "../applications-client";
 
@@ -128,83 +129,99 @@ export function ApplicationDetailClient({ initial }: { initial: ApplicationDetai
     }
   }
 
+  const tone = STATUS_TONE[status] ?? "neutral";
+  const fit = detail.assessment ? fitTone(detail.assessment.score) : null;
+
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
-      <div className="space-y-6 lg:col-span-2">
-        <Section title="Documents" description="Latest version of each prepared document. Edits are saved as new versions.">
+    <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="min-w-0 space-y-3">
+        <Section card title="Documents" description="Latest version of each prepared document. Edits are saved as new versions.">
           {detail.documents.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No documents have been prepared for this application.</p>
+            <p className="text-[13.5px] text-muted-foreground">
+              No documents yet. They are prepared when the job meets your fit threshold.
+            </p>
           ) : (
-            detail.documents.map((doc) => (
-              <Card key={doc.id}>
-                <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-                  <CardTitle className="text-base">
-                    {KIND_LABEL[doc.kind] ?? doc.kind}{" "}
-                    <span className="text-xs font-normal text-muted-foreground">
-                      (version {doc.version} of {doc.versionCount})
-                    </span>
-                  </CardTitle>
-                  <div className="flex items-center gap-2">
-                    <Button asChild variant="outline" size="sm">
-                      <a href={`/api/applications/${detail.id}/documents/${doc.id}/download`}>Download .md</a>
-                    </Button>
-                    {editing === doc.id ? null : (
-                      <Button variant="outline" size="sm" onClick={() => startEdit(doc.id, doc.content)}>
-                        Edit
+            <div className="space-y-3">
+              {detail.documents.map((doc) => (
+                <div key={doc.id} className="rounded-[8px] border border-border bg-background">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft px-3.5 py-2.5">
+                    <div className="flex items-center gap-2">
+                      <FileText className="size-4 text-muted-foreground" aria-hidden />
+                      <span className="font-[580] text-foreground">{KIND_LABEL[doc.kind] ?? doc.kind}</span>
+                      <Badge variant="neutral">
+                        v{doc.version} of {doc.versionCount}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button asChild variant="default" size="sm">
+                        <a href={`/api/applications/${detail.id}/documents/${doc.id}/download`}>
+                          <Download className="size-3.5" aria-hidden /> Download
+                        </a>
                       </Button>
+                      {editing === doc.id ? null : (
+                        <Button variant="default" size="sm" onClick={() => startEdit(doc.id, doc.content)}>
+                          <Pencil className="size-3.5" aria-hidden /> Edit
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="p-3.5">
+                    {editing === doc.id ? (
+                      <div className="space-y-3">
+                        <Label htmlFor={`doc-${doc.id}`}>Document (Markdown)</Label>
+                        <Textarea
+                          id={`doc-${doc.id}`}
+                          value={draft}
+                          onChange={(e) => setDraft(e.target.value)}
+                          rows={18}
+                          className="font-mono text-sm"
+                        />
+                        <div className="flex gap-2">
+                          <Button onClick={() => saveEdit(doc.id)} loading={savingDoc} loadingText="Saving…">
+                            Save as new version
+                          </Button>
+                          <Button variant="default" onClick={() => setEditing(null)} disabled={savingDoc}>
+                            Cancel
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <pre
+                        tabIndex={0}
+                        aria-label={`${KIND_LABEL[doc.kind] ?? doc.kind} preview`}
+                        className="max-h-[32rem] overflow-auto whitespace-pre-wrap font-sans text-[13.5px] leading-relaxed text-text-2"
+                      >
+                        {doc.content}
+                      </pre>
                     )}
                   </div>
-                </CardHeader>
-                <CardBody>
-                  {editing === doc.id ? (
-                    <div className="space-y-3">
-                      <Label htmlFor={`doc-${doc.id}`}>Document (Markdown)</Label>
-                      <Textarea
-                        id={`doc-${doc.id}`}
-                        value={draft}
-                        onChange={(e) => setDraft(e.target.value)}
-                        rows={18}
-                        className="font-mono text-sm"
-                      />
-                      <div className="flex gap-2">
-                        <Button onClick={() => saveEdit(doc.id)} loading={savingDoc} loadingText="Saving…">
-                          Save as new version
-                        </Button>
-                        <Button variant="outline" onClick={() => setEditing(null)} disabled={savingDoc}>
-                          Cancel
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <pre
-                      tabIndex={0}
-                      aria-label={`${KIND_LABEL[doc.kind] ?? doc.kind} preview`}
-                      className="max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-md border border-border bg-surface-secondary p-4 text-sm text-foreground"
-                    >
-                      {doc.content}
-                    </pre>
-                  )}
-                </CardBody>
-              </Card>
-            ))
+                </div>
+              ))}
+            </div>
           )}
         </Section>
 
-        <Section title="Status history" description="Every stage change, oldest first.">
+        <Section card title="Status history" description="Every stage change, oldest first.">
           {detail.events.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No history yet.</p>
+            <p className="text-[13.5px] text-muted-foreground">No history yet.</p>
           ) : (
-            <ol className="space-y-2">
+            <ol className="relative space-y-3 pl-5 before:absolute before:bottom-1 before:left-[3px] before:top-1 before:w-px before:bg-border">
               {detail.events.map((e) => (
-                <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface p-3 text-sm">
-                  <span>
-                    {e.fromStatus ? `${statusLabel(e.fromStatus)} → ` : ""}
-                    <span className="font-medium">{statusLabel(e.toStatus)}</span>
-                    {e.note ? <span className="text-muted-foreground"> — {e.note}</span> : null}
-                  </span>
-                  <time className="text-xs text-muted-foreground" dateTime={e.createdAt}>
-                    {new Date(e.createdAt).toLocaleString()}
-                  </time>
+                <li key={e.id} className="relative text-[13.5px]">
+                  <span
+                    aria-hidden
+                    className="absolute -left-5 top-[7px] size-2 rounded-full bg-primary shadow-[0_0_0_3px_var(--primary-soft)]"
+                  />
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <span className="text-foreground">
+                      {e.fromStatus ? <span className="text-muted-foreground">{statusLabel(e.fromStatus)} → </span> : null}
+                      <span className="font-[580]">{statusLabel(e.toStatus)}</span>
+                    </span>
+                    <time className="text-[12.5px] tabular-nums text-muted-foreground" dateTime={e.createdAt}>
+                      {new Date(e.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                    </time>
+                  </div>
+                  {e.note ? <p className="text-[12.5px] text-muted-foreground">{e.note}</p> : null}
                 </li>
               ))}
             </ol>
@@ -212,60 +229,76 @@ export function ApplicationDetailClient({ initial }: { initial: ApplicationDetai
         </Section>
       </div>
 
-      <div className="space-y-6">
-        <Section title="Status">
+      <div className="min-w-0 space-y-3 lg:sticky lg:top-[68px]">
+        <Section card title="Stage">
           <div className="space-y-3">
-            <Badge variant="primary">{statusLabel(status)}</Badge>
+            <Badge variant={tone}>
+              <i aria-hidden className="size-1.5 rounded-full bg-current" />
+              {statusLabel(status)}
+            </Badge>
             <div className="space-y-2">
-              <Label htmlFor="detail-status">Change status</Label>
-              <Select value={status} onValueChange={updateStatus} disabled={savingStatus}>
-                <SelectTrigger id="detail-status">
-                  <SelectValue>{statusLabel(status)}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {APPLICATION_STATUSES.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label htmlFor="detail-status">Move to stage</Label>
+              <select
+                id="detail-status"
+                value={status}
+                disabled={savingStatus}
+                onChange={(e) => updateStatus(e.target.value)}
+                className="sel block w-full"
+              >
+                {APPLICATION_STATUSES.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
         </Section>
 
-        <Section title="Fit assessment" description="How this job matches your Master CV.">
+        <Section card title="Fit assessment" description="How this job matches your Master CV.">
           {detail.assessment ? (
-            <div className="space-y-4 text-sm">
-              <p>
-                <span className="text-2xl font-bold">{detail.assessment.score}</span>
-                <span className="text-muted-foreground"> / 100 · {detail.assessment.band}</span>
-              </p>
-              <FitList title="Matching qualifications" items={detail.assessment.matched} empty="None identified." />
-              <FitList title="Missing requirements" items={detail.assessment.missing} empty="None identified." />
+            <div className="space-y-4">
+              <div className="flex items-center gap-3.5">
+                <div
+                  aria-hidden
+                  className="grid size-16 flex-none place-items-center rounded-full"
+                  style={{
+                    background: `conic-gradient(${fit ? RING[fit] : "var(--primary)"} ${Math.min(100, Math.max(0, detail.assessment.score))}%, var(--border) 0)`,
+                  }}
+                >
+                  <span className="grid size-[50px] place-items-center rounded-full bg-card text-[18px] font-[680] tracking-[-0.02em] text-foreground">
+                    {detail.assessment.score}
+                  </span>
+                </div>
+                <div>
+                  <p className="text-[14.5px] font-semibold text-foreground">
+                    {fit ? VERDICT[fit] : "Assessed"}
+                    <span className="sr-only">, fit score {detail.assessment.score}</span>
+                  </p>
+                  <p className="text-[13px] text-muted-foreground">Band: {statusLabel(detail.assessment.band)}</p>
+                </div>
+              </div>
+              <FitTags title="Matched" items={detail.assessment.matched} tone="ok" empty="None identified." />
+              <FitTags title="Gaps to address" items={detail.assessment.missing} tone="gap" empty="None identified." />
               <FitList title="Concerns" items={detail.assessment.concerns} empty="None." />
-              <FitList title="Reasons for the score" items={detail.assessment.reasons} empty="No explanation recorded." />
+              <FitList title="Why this score" items={detail.assessment.reasons} empty="No explanation recorded." />
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">This job has not been assessed yet.</p>
+            <p className="text-[13.5px] text-muted-foreground">This job has not been assessed yet.</p>
           )}
         </Section>
 
-        <Section title="Job">
-          <div className="space-y-2 text-sm">
-            <p>{detail.job.location ?? "Location not specified"}</p>
+        <Section card title="Job">
+          <div className="space-y-3">
             {detail.sourceUrl ? (
-              <a
-                href={detail.sourceUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary underline underline-offset-4 hover:no-underline"
-              >
-                Open the original posting
-              </a>
+              <Button asChild variant="default" className="w-full">
+                <a href={detail.sourceUrl} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="size-4" aria-hidden /> Open the original posting
+                </a>
+              </Button>
             ) : null}
-            <p className="text-xs text-muted-foreground">
-              Nothing is submitted by LGA. Apply on the employer&apos;s site after reviewing the documents.
+            <p className="text-[12.5px] text-muted-foreground">
+              LGA never submits anything. Apply on the employer&apos;s site after reviewing the documents.
             </p>
           </div>
         </Section>
@@ -274,18 +307,47 @@ export function ApplicationDetailClient({ initial }: { initial: ApplicationDetai
   );
 }
 
+const RING = { success: "var(--success)", primary: "var(--primary)", warning: "var(--warning)" } as const;
+const VERDICT = { success: "Strong fit", primary: "Good fit", warning: "Partial fit" } as const;
+
 function FitList({ title, items, empty }: { title: string; items: string[]; empty: string }) {
   return (
     <div>
-      <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">{title}</h4>
+      <h4 className="mb-1.5 text-[12.5px] font-semibold text-muted-foreground">{title}</h4>
       {items.length === 0 ? (
-        <p className="text-muted-foreground">{empty}</p>
+        <p className="text-[13px] text-muted-foreground">{empty}</p>
       ) : (
-        <ul className="list-disc space-y-1 pl-5">
+        <ul className="list-disc space-y-1 pl-4 text-[13.5px] text-text-2">
           {items.map((item, i) => (
             <li key={`${item}-${i}`}>{item}</li>
           ))}
         </ul>
+      )}
+    </div>
+  );
+}
+
+function FitTags({ title, items, tone, empty }: { title: string; items: string[]; tone: "ok" | "gap"; empty: string }) {
+  return (
+    <div>
+      <h4 className="mb-1.5 text-[12.5px] font-semibold text-muted-foreground">{title}</h4>
+      {items.length === 0 ? (
+        <p className="text-[13px] text-muted-foreground">{empty}</p>
+      ) : (
+        <div className="flex flex-wrap gap-1.5">
+          {items.map((item, i) => (
+            <span
+              key={`${item}-${i}`}
+              className={
+                tone === "ok"
+                  ? "inline-flex h-6 items-center rounded-[6px] border border-success/30 bg-success-soft px-[9px] text-[12.5px] text-success"
+                  : "inline-flex h-6 items-center rounded-[6px] border border-warning/30 bg-warning-soft px-[9px] text-[12.5px] text-warning"
+              }
+            >
+              {item}
+            </span>
+          ))}
+        </div>
       )}
     </div>
   );

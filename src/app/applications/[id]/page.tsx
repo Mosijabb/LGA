@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+
+import { CompanyLogo } from "@/features/applications/company-logo";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db/prisma";
 import { getPageWorkspaceContext } from "@/lib/workspace/page-context";
 import { AppLayout } from "@/components/layout";
-import { Header } from "@/components/layout/header";
 import { ApplicationDetailClient, type ApplicationDetailView } from "./application-detail-client";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +15,7 @@ export async function generateMetadata() {
 }
 
 async function loadDetail(applicationId: string): Promise<ApplicationDetailView | null> {
-  const ctx = await getPageWorkspaceContext();
+  const ctx = await getPageWorkspaceContext(`/applications/${applicationId}`);
   const workspaceId = ctx.workspaceId;
 
   const application = await prisma.application.findFirst({
@@ -106,13 +108,23 @@ export default async function ApplicationDetailRoute({
   if (!detail) notFound();
   return (
     <AppLayout>
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link href="/applications" className="text-sm text-primary underline-offset-4 hover:underline">
-            ← Back to applications
-          </Link>
+      <div>
+        <Link
+          href="/applications"
+          className="mb-3 inline-flex items-center gap-1.5 rounded-[6px] text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="size-4" aria-hidden /> Applications
+        </Link>
+        <div className="mb-5 flex items-start gap-3.5">
+          <CompanyLogo name={detail.job.company} className="mt-1 size-10 text-[14px]" />
+          <div className="min-w-0">
+            <h1 className="text-page-title text-foreground">{detail.job.title}</h1>
+            <p className="mt-0.5 text-muted-foreground">
+              {detail.job.company}
+              {detail.job.location ? ` · ${detail.job.location}` : ""}
+            </p>
+          </div>
         </div>
-        <Header title={detail.job.title} description={detail.job.company} />
         <ApplicationDetailClient initial={detail} />
       </div>
     </AppLayout>
