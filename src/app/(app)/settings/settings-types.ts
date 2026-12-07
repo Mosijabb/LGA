@@ -30,7 +30,9 @@ export interface ProviderView {
   description: string;
   implemented: boolean;
   requiresCredential: boolean;
-  configField: { key: string; label: string; placeholder: string } | null;
+  configField: { key: string; label: string; placeholder: string; optional?: boolean; asEndpoint?: boolean } | null;
+  /** Label for the secret input when `requiresCredential`. */
+  credentialLabel: string | null;
 }
 
 export function defaultSettings(): WorkspaceSettingsView {

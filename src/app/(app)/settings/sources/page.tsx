@@ -34,6 +34,7 @@ async function getSourcesData(): Promise<{ connections: ConnectionView[]; provid
       implemented: p.implemented,
       requiresCredential: p.requiresCredential,
       configField: p.configField ?? null,
+      credentialLabel: p.credentialLabel ?? null,
     })),
   };
 }

@@ -19,55 +19,32 @@
  # RSS / custom URL
  * Parses an RSS/Atom feed of job items. Useful for career-page feeds.
  */
-// --- Query construction ---------------------------------------------------
-// Every source has its own search-parameter name, but the search terms a user
-// enters are the same: the free-text `query` plus any comma-separated
-// `keywords`. `keywordTerms` / `searchString` normalize both into a single
-// de-duplicated list so no source silently drops the user's terms.
-function keywordTerms(query: SearchQueryContext): string[] {
-  const fromQuery = query.query ? query.query.split(/[,;]+/).map((t) => t.trim()) : [];
-  const fromKeywords = (query.keywords ?? []).map((k) => k.trim());
-  return Array.from(new Set([...fromQuery, ...fromKeywords].filter((t) => t.length > 0)));
-}
-
-/** A space-joined search string used by APIs that accept one `q`/`search` field. */
-function searchString(query: SearchQueryContext): string {
-  return keywordTerms(query).join(" ");
-}
 import { safeFetch } from "@/lib/net/safe-fetch";
 
+import { ATS_CONNECTORS } from "./ats-connectors";
+import {
+  FEED_HEADERS,
+  USER_AGENT,
+  asArray,
+  asRecord,
+  detectEmploymentType,
+  extractList,
+  feedTitle,
+  firstNonEmpty,
+  getJson,
+  parseRssItems,
+  parseSalary,
+  safeMessage,
+  searchString,
+  stripHtml,
+  text,
+  type FeedItem,
+} from "./connector-utils";
+import { FEED_CONNECTORS } from "./feed-connectors";
+import { KEYED_CONNECTORS } from "./keyed-connectors";
 import type { FetchResult, JobConnector, JobSourceConfig, NormalizedJob, SearchQueryContext } from "./types";
 
-const USER_AGENT = "LagomiumJobAgent/1.0 (+https://lagomium.local)";
-
-async function getJson(url: string, headers: Record<string, string> = {}, timeoutMs = 15_000): Promise<unknown> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, {
-      headers: { "User-Agent": USER_AGENT, Accept: "application/json", ...headers },
-      signal: controller.signal,
-    });
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
-    }
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
-}
-
-function text(value: unknown): string {
-  return typeof value === "string" ? value : value == null ? "" : String(value);
-}
-
-function asArray<T>(value: unknown): T[] {
-  return Array.isArray(value) ? (value as T[]) : [];
-}
+export { stripHtml };
 
 // --- Greenhouse -------------------------------------------------------------
 
@@ -213,13 +190,6 @@ function leverToNormalized(item: Record<string, unknown>, company: string): Norm
   };
 }
 
-function firstNonEmpty(...values: unknown[]): string | null {
-  for (const v of values) {
-    const s = text(v);
-    if (s.trim()) return s;
-  }
-  return null;
-}
 
 // --- Adzuna ----------------------------------------------------------------
 
@@ -316,10 +286,6 @@ function adzunaToNormalized(item: Record<string, unknown>, country: string): Nor
 // every redirect hop, the connection is pinned to the validated IP, and the
 // body is capped at 5 MB.
 
-const FEED_HEADERS = {
-  "User-Agent": USER_AGENT,
-  Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.1",
-};
 
 const rss: JobConnector = {
   providerType: "rss",
@@ -342,26 +308,32 @@ const rss: JobConnector = {
       if (!res.ok) return { jobs: [], status: "error", message: `Feed returned HTTP ${res.status}.` };
       const xml = res.text();
       const items = parseRssItems(xml);
+      const company = feedTitle(xml);
       const limit = query.limit ?? config.requestLimit ?? 50;
-      return { jobs: items.slice(0, limit).map((item) => rssToNormalized(item)).filter(Boolean) as NormalizedJob[], status: "ok", requested: items.length };
+      const jobs = items
+        .map((item) => rssToNormalized(item, company))
+        .filter((job): job is NormalizedJob => job !== null)
+        .slice(0, limit);
+      return { jobs, status: "ok", requested: items.length };
     } catch (error) {
       return { jobs: [], status: "error", message: safeMessage(error) };
     }
   },
 };
 
-function rssToNormalized(item: Record<string, unknown>): NormalizedJob | null {
-  const title = text(item.title);
-  const url = text(item.link);
+/** Map one generic feed item; `feedCompany` (the channel title) is the company fallback. */
+export function rssToNormalized(item: FeedItem, feedCompany = ""): NormalizedJob | null {
+  const title = item.title;
+  const url = item.link;
   if (!title || !url) return null;
-  const description = stripHtml(text(item.description));
+  const description = stripHtml(item.description);
   const { min, max, currency, raw } = parseSalary(description);
   return {
-    externalId: text(item.guid) || text(item.id) || null,
+    externalId: item.guid || null,
     sourceUrl: url,
     title,
-    company: text(item.company) || "Unknown",
-    location: text(item.location) || null,
+    company: item.company || feedCompany || "Unknown",
+    location: item.location,
     employmentType: detectEmploymentType(description),
     salaryRaw: raw || null,
     salaryMin: min,
@@ -371,92 +343,10 @@ function rssToNormalized(item: Record<string, unknown>): NormalizedJob | null {
     description,
     requirements: extractList(description),
     responsibilities: [],
-    raw: item,
+    raw: { title: item.title, link: item.link, guid: item.guid, pubDate: item.pubDate },
   };
 }
 
-/** Minimal RSS/Atom item extraction without adding an XML dependency. */
-function parseRssItems(xml: string): Array<Record<string, unknown>> {
-  const items: Array<Record<string, unknown>> = [];
-  const itemPattern = /<(?:item|entry)[\s\S]*?<\/(?:item|entry)>/gi;
-  const matches = xml.match(itemPattern) ?? [];
-  for (const block of matches) {
-    const pick = (tag: string): string => {
-      const m = new RegExp(`<${tag}[^>]*>(?:[\\s\\S]*?)<\\/${tag}>`, "i").exec(block);
-      const captured = m?.[1];
-      return captured ? captured.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/gi, "$1").replace(/<[^>]+>/g, "").trim() : "";
-    };
-    const linkMatch = /<link[^>]*href="([^"]+)"/i.exec(block);
-    items.push({
-      title: pick("title"),
-      link: linkMatch?.[1] ?? pick("link"),
-      description: pick("description") || pick("summary") || pick("content"),
-      guid: pick("guid") || pick("id"),
-      company: pick("company") || null,
-      location: pick("location") || null,
-    });
-  }
-  return items;
-}
-
-// --- Helpers ----------------------------------------------------------------
-
-function detectEmploymentType(text: string): string | null {
-  const t = text.toLowerCase();
-  if (/\bintern\b|\bapprentice\b/.test(t)) return "INTERNSHIP";
-  if (/\bcontract\b|\bfreelance\b|\bcontractor\b/.test(t)) return "CONTRACT";
-  if (/\bpart[- ]time\b/.test(t)) return "PART_TIME";
-  if (/\btemporary\b|\btemp\b/.test(t)) return "TEMPORARY";
-  if (/\bfull[- ]time\b|\bfulltime\b/.test(t) || /\bpermanent\b/.test(t)) return "FULL_TIME";
-  return null;
-}
-
-function parseSalary(raw: string): { min: number | null; max: number | null; currency: string | null; raw: string } {
-  if (!raw) return { min: null, max: null, currency: null, raw: "" };
-  const cleaned = raw.replace(/[^\d.,-]/g, " ").trim();
-  const currencyMatch = raw.match(/([A-Za-z]{3})/);
-  const currency = currencyMatch ? currencyMatch[1]!.toUpperCase() : null;
-  const nums = cleaned.match(/\d[\d.,]*/g)?.map((n) => Number(n.replace(/,/g, ""))) ?? [];
-  const min = nums.length > 0 ? Math.min(...nums) : null;
-  const max = nums.length > 1 ? Math.max(...nums) : min;
-  return { min, max, currency, raw: raw.slice(0, 200) };
-}
-
-function extractList(html: string): string[] {
-  const stripped = stripHtml(html);
-  return stripped
-    .split(/\n|•|·|;/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 2)
-    .slice(0, 40);
-}
-
-export function stripHtml(html: string): string {
-  // Decode entities FIRST: Greenhouse returns markup entity-encoded (`&lt;h2&gt;`),
-  // so tags only become removable after decoding. `&amp;` is decoded last so an
-  // encoded entity such as `&amp;lt;` is not double-decoded into a tag.
-  return html
-    .replace(/&nbsp;/g, " ")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, "&")
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function safeMessage(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
-  // Never surface raw provider bodies that may contain credentials.
-  if (/api[_-]?key|secret|token|authorization|bearer/i.test(message)) {
-    return "The source request was rejected (check credentials).";
-  }
-  return message.slice(0, 200);
-}
 
 // --- Arbetsförmedlingen (Platsbanken JobSearch API) -------------------------
 
@@ -1175,6 +1065,15 @@ function bundesagenturToNormalized(item: Record<string, unknown>): NormalizedJob
 }
 
 /** USAJOBS (US Federal) */
+/**
+ * USAJOBS authenticates with the key AND requires `User-Agent` to be the email
+ * address the key was issued to (developer.usajobs.gov, "Authentication").
+ */
+function usajobsHeaders(config: JobSourceConfig): Record<string, string> {
+  const email = text(config.config?.["email"]).trim();
+  return { "Authorization-Key": config.secret ?? "", "User-Agent": email || USER_AGENT };
+}
+
 const usajobs: JobConnector = {
   providerType: "usajobs",
   name: "USAJOBS",
@@ -1183,7 +1082,7 @@ const usajobs: JobConnector = {
     try {
       if (!config.secret) return { ok: false, message: "API Key is required." };
       const url = "https://data.usajobs.gov/api/search?ResultsPerPage=1";
-      const headers = { "Authorization-Key": config.secret, "User-Agent": USER_AGENT };
+      const headers = usajobsHeaders(config);
       await getJson(url, headers);
       return { ok: true, message: "USAJOBS API reachable." };
     } catch (error) {
@@ -1200,7 +1099,7 @@ const usajobs: JobConnector = {
     if (query.locations?.[0]) url.searchParams.set("LocationName", query.locations[0]);
     if (query.remote === "REMOTE") url.searchParams.set("TeleworkEligible", "true");
 
-    const headers = { "Authorization-Key": config.secret, "User-Agent": USER_AGENT };
+    const headers = usajobsHeaders(config);
 
     try {
       const data = await getJson(url.toString(), headers);
@@ -1376,6 +1275,9 @@ export const CONNECTORS: Record<string, JobConnector> = {
   usajobs,
   "jobtech-jobstream": jobtechJobstream,
   "jobtech-links": jobtechLinks,
+  ...FEED_CONNECTORS,
+  ...ATS_CONNECTORS,
+  ...KEYED_CONNECTORS,
 };
 
 export function getConnector(providerType: string): JobConnector | null {

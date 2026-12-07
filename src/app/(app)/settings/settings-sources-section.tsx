@@ -147,13 +147,20 @@ export function SettingsSourcesSection({ initialConnections, providers }: Settin
       return;
     }
     const config: Record<string, unknown> = {};
+    let endpoint: string | undefined;
     if (providerDef.configField) {
+      const field = providerDef.configField;
       const value = draftConfig.trim();
-      if (!value) {
-        toast.error(`${providerDef.configField.label} is required.`);
+      if (!value && !field.optional) {
+        toast.error(`${field.label} is required.`);
         return;
       }
-      config[providerDef.configField.key] = value;
+      if (value && field.asEndpoint) {
+        // Fetched as-is by the server: saved as the SSRF-checked endpoint.
+        endpoint = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+      } else if (value) {
+        config[field.key] = value;
+      }
     }
     setSaving(true);
     try {
@@ -163,6 +170,7 @@ export function SettingsSourcesSection({ initialConnections, providers }: Settin
         body: JSON.stringify({
           providerType: providerDef.providerType,
           name,
+          endpoint,
           config,
           secret: draftSecret.trim() || undefined,
           enabled: true,
@@ -318,7 +326,7 @@ export function SettingsSourcesSection({ initialConnections, providers }: Settin
             )}
             {providerDef?.requiresCredential && (
               <div className="space-y-2">
-                <Label htmlFor="source-secret">Credential (appId:appKey)</Label>
+                <Label htmlFor="source-secret">{providerDef.credentialLabel ?? "API key"}</Label>
                 <Input
                   id="source-secret"
                   type="password"
