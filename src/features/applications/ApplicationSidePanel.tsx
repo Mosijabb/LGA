@@ -16,6 +16,7 @@ import { fitTone } from "@/components/ui/fit-meter";
 
 import { CompanyLogo } from "./company-logo";
 import { STATUS_TONE, nextActionFor, statusLabel, type PipelineRow } from "./pipeline";
+import { formatDate } from "@/lib/utils";
 
 export interface ApplicationSidePanelProps {
   row: PipelineRow;
@@ -87,7 +88,7 @@ export function ApplicationSidePanel({
           </div>
           <div className="flex min-w-0 items-center gap-[7px]">
             <CalendarDays className="size-4 flex-none text-muted-foreground" aria-hidden />
-            <span className="truncate">Updated {new Date(row.updatedAt).toLocaleDateString()}</span>
+            <span className="truncate">Updated {formatDate(row.updatedAt)}</span>
           </div>
         </div>
       </div>

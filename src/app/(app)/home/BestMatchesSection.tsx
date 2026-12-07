@@ -5,6 +5,7 @@ import { FitMeter } from "@/components/ui/fit-meter";
 import { CompanyLogo } from "@/features/applications/company-logo";
 
 import { HomeCard, daysUntil, listRow, relativeDays } from "./home-card";
+import { formatDate } from "@/lib/utils";
 
 interface BestMatch {
   id: string;
@@ -85,7 +86,7 @@ export function DeadlinesSection({ deadlines, now, windowDays }: { deadlines: De
                     {kindLabel(d.kind)}: {d.application.job.title}
                   </div>
                 </div>
-                <Badge variant={urgent ? "danger" : "neutral"} title={d.dueAt.toLocaleDateString()}>
+                <Badge variant={urgent ? "danger" : "neutral"} title={formatDate(d.dueAt)}>
                   {relativeDays(d.dueAt, now)}
                 </Badge>
               </Link>

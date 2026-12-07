@@ -17,6 +17,7 @@ import { CompanyLogo } from "@/features/applications/company-logo";
 import { statusLabel } from "@/app/(app)/applications/status";
 
 import type { DiscoverJobView } from "@/app/(app)/discover/discover-client";
+import { formatDate } from "@/lib/utils";
 
 export interface JobDetailPanelProps {
   job: DiscoverJobView;
@@ -74,7 +75,7 @@ export function JobDetailPanel({
           </div>
           <div className="flex min-w-0 items-center gap-[7px]">
             <CalendarDays className="size-4 flex-none text-muted-foreground" aria-hidden />
-            <span className="truncate tabular-nums">Found {new Date(job.firstSeenAt).toLocaleDateString()}</span>
+            <span className="truncate tabular-nums">Found {formatDate(job.firstSeenAt)}</span>
           </div>
           <div className="flex min-w-0 items-center gap-[7px]">
             <FileText className="size-4 flex-none text-muted-foreground" aria-hidden />
