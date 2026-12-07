@@ -13,8 +13,13 @@ vi.mock("server-only", () => ({}));
 //
 // Skipped automatically when no reachable DATABASE_URL is configured, so unit
 // runs stay green without a database. The discovery step calls the public
-// Greenhouse board API and is skipped (not passed) when that network is down.
+// Greenhouse board API, so it is opt-in: it runs only with RUN_LIVE_TESTS=1
+// (or "true"), and even then is not counted as passed when that network is down.
+//
+//   RUN_LIVE_TESTS=1 npx vitest run tests/integration/mvp-workflow.integration.test.ts
 // ---------------------------------------------------------------------------
+
+const runLiveTests = ["1", "true"].includes((process.env.RUN_LIVE_TESTS ?? "").toLowerCase());
 
 const connectionString = process.env.DATABASE_URL;
 let prisma: PrismaClient | null = null;
@@ -128,7 +133,7 @@ dbSuite("MVP workflow (PostgreSQL)", () => {
     ).rejects.toThrow(/no extracted text/i);
   });
 
-  it("discovers live Greenhouse jobs into listings linked to a JobSource", async () => {
+  it.skipIf(!runLiveTests)("discovers live Greenhouse jobs into listings linked to a JobSource (RUN_LIVE_TESTS)", async () => {
     if (!(await greenhouseReachable())) {
       console.warn("[mvp-workflow] Greenhouse API unreachable; discovery step not run (not counted as passed).");
       return;
