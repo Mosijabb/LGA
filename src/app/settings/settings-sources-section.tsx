@@ -8,14 +8,12 @@
 // implemented, so placeholders can never look like working sources.
 import { useState } from "react";
 import { Section } from "@/components/layout/section";
-import { Card, CardBody } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/lib/feedback/toast";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Trash2 } from "lucide-react";
 import { readError, type ConnectionView, type ProviderView } from "./settings-types";
 
@@ -204,22 +202,23 @@ export function SettingsSourcesSection({ initialConnections, providers }: Settin
 
   return (
     <Section
+      card
       title="Job sources"
       description="Only providers with a working connector can be searched. Test a saved source to confirm it is reachable before discovery uses it."
     >
       <div className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h3 className="text-sm font-semibold text-foreground">Providers</h3>
-          <p className="text-xs text-muted-foreground">
+          <h3 className="text-[12.5px] font-semibold text-muted-foreground">Providers</h3>
+          <p className="text-[12.5px] text-muted-foreground">
             Keyless sources are ready to enable. Sources marked “Needs credential” require an API key from the provider.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={setupDefaults} loading={settingUp} loadingText="Setting up…">
+        <Button variant="default" size="sm" onClick={setupDefaults} loading={settingUp} loadingText="Setting up…">
           Enable default sources
         </Button>
       </div>
-      <ul className="grid gap-3 sm:grid-cols-2">
+      <ul className="grid gap-2 sm:grid-cols-2">
           {providers.map((p) => {
             const configured = connections.filter((c) => c.providerType === p.providerType);
             const functional = configured.some((c) => c.enabled && c.lastSyncStatus === "OK");
@@ -234,50 +233,47 @@ export function SettingsSourcesSection({ initialConnections, providers }: Settin
                     : { label: "Not configured", variant: "neutral" as const };
             return (
               <li key={p.providerType}>
-                <Card>
-                  <CardBody className="px-4 py-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h4 className="font-semibold text-foreground">{p.label}</h4>
-                        <p className="text-xs text-muted-foreground">{p.description}</p>
-                      </div>
-                      <Badge variant={status.variant}>{status.label}</Badge>
+                <div className="h-full rounded-[8px] border border-border bg-background px-3.5 py-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h4 className="font-[580] text-foreground">{p.label}</h4>
+                      <p className="text-[12.5px] text-muted-foreground">{p.description}</p>
                     </div>
-                  </CardBody>
-                </Card>
+                    <Badge variant={status.variant}>{status.label}</Badge>
+                  </div>
+                </div>
               </li>
             );
           })}
         </ul>
       </div>
 
-      <div className="space-y-3">
-        <h3 className="text-sm font-semibold text-foreground">Configured sources</h3>
+      <div className="mt-5 space-y-3 border-t border-line-soft pt-4">
+        <h3 className="text-[12.5px] font-semibold text-muted-foreground">Configured sources</h3>
         {connections.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No job sources are configured yet. Add one below.</p>
+          <p className="text-[13px] text-muted-foreground">No job sources are configured yet. Add one below.</p>
         ) : (
-          <ul className="space-y-3">
+          <ul className="space-y-2">
             {connections.map((c) => {
               const busy = busyId === c.id;
               const def = providers.find((p) => p.providerType === c.providerType);
               const configEntries = Object.entries(c.config ?? {});
               return (
                 <li key={c.id}>
-                  <Card>
-                    <CardBody className="px-4 py-3 space-y-3">
+                  <div className="space-y-3 rounded-[8px] border border-border bg-background px-3.5 py-3">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <h4 className="font-semibold text-foreground">{c.name}</h4>
-                          <p className="text-xs text-muted-foreground">
+                          <h4 className="font-[580] text-foreground">{c.name}</h4>
+                          <p className="text-[12.5px] text-muted-foreground">
                             {def?.label ?? c.providerType}
                             {configEntries.length > 0 ? ` · ${configEntries.map(([k, v]) => `${k}: ${String(v)}`).join(", ")}` : ""}
                           </p>
                           {c.hasSecret && (
-                            <p className="text-xs text-muted-foreground">Credential stored (encrypted)</p>
+                            <p className="text-[12.5px] text-muted-foreground">Credential stored (encrypted)</p>
                           )}
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-xs text-muted-foreground">{c.enabled ? "Enabled" : "Disabled"}</span>
+                          <span className="text-[12.5px] text-muted-foreground">{c.enabled ? "Enabled" : "Disabled"}</span>
                           <Switch
                             checked={c.enabled}
                             disabled={busy}
@@ -287,18 +283,17 @@ export function SettingsSourcesSection({ initialConnections, providers }: Settin
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <Button variant="outline" size="sm" loading={busy} onClick={() => testConnection(c)}>
+                        <Button variant="default" size="sm" loading={busy} onClick={() => testConnection(c)}>
                           Test connection
                         </Button>
-                        <Button variant="ghost" size="sm" disabled={busy} onClick={() => removeConnection(c)}>
-                          <Trash2 className="size-4 mr-1" aria-hidden /> Remove
+                        <Button variant="danger" size="sm" disabled={busy} onClick={() => removeConnection(c)}>
+                          <Trash2 className="size-4" aria-hidden /> Remove
                         </Button>
                         {c.lastSyncStatus === "OK" && <Badge variant="success">Reachable</Badge>}
                         {c.lastSyncStatus === "ERROR" && <Badge variant="danger">Failed</Badge>}
                       </div>
-                      {c.lastError && <p className="text-xs text-danger">{c.lastError}</p>}
-                    </CardBody>
-                  </Card>
+                      {c.lastError && <p className="text-[12.5px] text-destructive">{c.lastError}</p>}
+                  </div>
                 </li>
               );
             })}
@@ -306,25 +301,26 @@ export function SettingsSourcesSection({ initialConnections, providers }: Settin
         )}
       </div>
 
-      <div className="space-y-3 rounded-md border border-border bg-surface p-4">
-        <h3 className="text-sm font-semibold text-foreground">Add a job source</h3>
+      <div className="mt-5 space-y-3 border-t border-line-soft pt-4">
+        <h3 className="text-[12.5px] font-semibold text-muted-foreground">Add a job source</h3>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="source-provider">Provider</Label>
-            <Select value={draftProvider} onValueChange={setDraftProvider}>
-              <SelectTrigger id="source-provider">
-                <SelectValue>{providerDef?.label ?? "Choose a provider"}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {providers
-                  .filter((p) => p.implemented)
-                  .map((p) => (
-                    <SelectItem key={p.providerType} value={p.providerType}>
-                      {p.label}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
+            <select
+              id="source-provider"
+              value={draftProvider}
+              onChange={(e) => setDraftProvider(e.target.value)}
+              className="sel block w-full"
+            >
+              {!providerDef ? <option value={draftProvider}>Choose a provider</option> : null}
+              {providers
+                .filter((p) => p.implemented)
+                .map((p) => (
+                  <option key={p.providerType} value={p.providerType}>
+                    {p.label}
+                  </option>
+                ))}
+            </select>
           </div>
           <div className="space-y-2">
             <Label htmlFor="source-name">Name</Label>

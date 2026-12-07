@@ -113,6 +113,15 @@
   --color-text-2: var(--text-2);
   --color-focus-ring: var(--ring);
   --color-border-strong: var(--muted-foreground);
+  /* Aliases used by older components */
+  --color-danger: var(--destructive);
+  --color-info: var(--primary);
+  --color-surface-elevated: var(--card);
+  --color-subtle: var(--line-soft);
+  --color-strong: var(--muted-foreground);
+  --shadow-card: var(--shadow);
+  --shadow-subtle: var(--shadow);
+  --shadow-modal: var(--shadow-pop);
   --radius-sm: var(--radius-sm);
   --radius: var(--radius);
   --radius-lg: var(--radius-lg);
@@ -198,6 +207,17 @@
   }
 }
 
+/* ---------- z-index layers (Tailwind v4 has no z-index theme namespace) ---------- */
+@utility z-overlay {
+  z-index: 45;
+}
+@utility z-sidebar {
+  z-index: 50;
+}
+@utility z-modal {
+  z-index: 60;
+}
+
 /* ---------- reference form controls ---------- */
 @layer components {
   /* Native select styled as the reference .sel (34px, chevron, subtle shadow). */
@@ -243,13 +263,44 @@
     text-decoration: none;
   }
   .seg > [aria-pressed="true"],
+  .seg > [aria-selected="true"],
   .seg > [aria-current="page"] {
     background: var(--surface);
     color: var(--foreground);
     box-shadow: 0 1px 2px rgba(20, 23, 43, 0.12);
   }
+  /* Toggle chip (reference .chk). */
+  .chk {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    background: var(--surface);
+    color: var(--text-2);
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+  }
+  .chk:hover {
+    background: var(--sunken);
+  }
+  .chk > svg {
+    opacity: 0.35;
+  }
+  .chk[aria-pressed="true"] {
+    border-color: color-mix(in oklab, var(--success) 30%, transparent);
+    background: var(--success-soft);
+    color: var(--success);
+  }
+  .chk[aria-pressed="true"] > svg {
+    opacity: 1;
+  }
   @media (max-width: 860px) {
-    .sel {
+    .sel,
+    .chk {
       min-height: 44px;
     }
     .seg > button,

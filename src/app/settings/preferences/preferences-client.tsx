@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Target, MapPin, Briefcase, Globe, Shield, Save, DollarSign } from "lucide-react";
+import { Check, Target, MapPin, Briefcase, Globe, Shield, Save, DollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardHeader, CardTitle, CardBody } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/lib/feedback/toast";
 import { Header } from "@/components/layout/header";
 
@@ -120,7 +119,7 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
   }
 
   return (
-    <div className="space-y-6 max-w-[1100px]">
+    <div className="max-w-[1100px] space-y-3">
       <Header
         title="Job Preferences"
         description="Set your search preferences. Applied to every discovery run. Separate multiple values with commas."
@@ -129,10 +128,10 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
       {/* Fit Score Card */}
       <Card>
         <CardHeader>
-          <div className="flex items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-1">
             <CardTitle>Minimum Fit Score</CardTitle>
-            <div className="flex items-center gap-1 text-xs text-muted-foreground">
-              <Target className="size-3" />
+            <div className="ml-auto flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+              <Target className="size-3.5" aria-hidden />
               <span>Jobs scoring at or above this threshold are prepared automatically</span>
             </div>
               </div>
@@ -152,24 +151,24 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                   className="w-32"
                 />
               </div>
-              <Button onClick={saveFitScore} loading={false} className="h-9">
-                <Save className="size-4 mr-2" /> Save Threshold
+              <Button onClick={saveFitScore} loading={false}>
+                <Save className="size-4" aria-hidden /> Save threshold
               </Button>
             </div>
-            <p className="text-sm text-muted-foreground mt-2">
+            <p className="mt-3 text-[13px] text-muted-foreground">
               Current: {minFitScore}. Lower it to prepare more applications; raise it to be more selective.
             </p>
           </CardBody>
         </Card>
 
         {/* Keywords & Locations */}
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-2">
           <Card>
             <CardHeader>
-              <div className="flex items-center gap-2">
+              <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-1">
                 <CardTitle>Keywords</CardTitle>
-                <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Target className="size-3" />
+                <div className="ml-auto flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+                  <Target className="size-3.5" aria-hidden />
                   <span>Comma-separated. Used to filter job titles and descriptions.</span>
                 </div>
               </div>
@@ -182,7 +181,6 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                     placeholder="e.g. data engineer, python, machine learning"
                     value={keywords}
                     onChange={(e) => setKeywords(e.target.value)}
-                    className="h-9"
                   />
                 </div>
               </CardBody>
@@ -190,10 +188,10 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
 
           <Card>
             <CardHeader>
-              <div className="flex items-center gap-2">
+              <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-1">
                 <CardTitle>Locations</CardTitle>
-                <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <MapPin className="size-3" />
+                <div className="ml-auto flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+                  <MapPin className="size-3.5" aria-hidden />
                   <span>Comma-separated. e.g. Remote, Berlin, London</span>
                 </div>
               </div>
@@ -206,7 +204,6 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                     placeholder="e.g. Remote, Berlin, London"
                     value={locations}
                     onChange={(e) => setLocations(e.target.value)}
-                    className="h-9"
                   />
                 </div>
               </CardBody>
@@ -214,37 +211,38 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
         </div>
 
         {/* Remote & Employment Type */}
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-2">
           <Card>
             <CardHeader>
-              <div className="flex items-center gap-2">
+              <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-1">
                 <CardTitle>Remote Preference</CardTitle>
-                <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Globe className="size-3" />
+                <div className="ml-auto flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+                  <Globe className="size-3.5" aria-hidden />
                   <span>Preferred work arrangement</span>
                 </div>
               </div>
               </CardHeader>
               <CardBody>
-                <Select value={remotePreference} onValueChange={(v: string) => setRemotePreference(v as "REMOTE" | "HYBRID" | "ON_SITE" | "ANY")}>
-                  <SelectTrigger className="h-9 w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {REMOTE_OPTIONS.map((o) => (
-                      <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <label htmlFor="pref-remote" className="sr-only">Remote preference</label>
+                <select
+                  id="pref-remote"
+                  value={remotePreference}
+                  onChange={(e) => setRemotePreference(e.target.value as "REMOTE" | "HYBRID" | "ON_SITE" | "ANY")}
+                  className="sel block w-full"
+                >
+                  {REMOTE_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
               </CardBody>
             </Card>
 
           <Card>
             <CardHeader>
-              <div className="flex items-center gap-2">
+              <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-1">
                 <CardTitle>Employment Types</CardTitle>
-                <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Briefcase className="size-3" />
+                <div className="ml-auto flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+                  <Briefcase className="size-3.5" aria-hidden />
                   <span>Select all that apply</span>
                 </div>
               </div>
@@ -252,15 +250,14 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
               <CardBody>
                 <fieldset className="space-y-2">
                   <legend className="sr-only">Employment types</legend>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-1.5">
                     {EMPLOYMENT_OPTIONS.map((o) => {
                       const selected = employmentTypes.includes(o.value);
                       return (
-                        <Button
+                        <button
                           key={o.value}
                           type="button"
-                          variant={selected ? "primary" : "outline"}
-                          size="sm"
+                          className="chk"
                           aria-pressed={selected}
                           onClick={() =>
                             setEmploymentTypes((prev) =>
@@ -270,8 +267,9 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                             )
                           }
                         >
+                          <Check className="size-3.5" aria-hidden />
                           {o.label}
-                        </Button>
+                        </button>
                       );
                     })}
                   </div>
@@ -281,13 +279,13 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
         </div>
 
         {/* Salary & Exclusions */}
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-2">
           <Card>
             <CardHeader>
-              <div className="flex items-center gap-2">
+              <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-1">
                 <CardTitle>Salary Expectations</CardTitle>
-                <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <DollarSign className="size-3" />
+                <div className="ml-auto flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+                  <DollarSign className="size-3.5" aria-hidden />
                   <span>Optional. Used to filter jobs by salary range.</span>
                 </div>
               </div>
@@ -304,8 +302,7 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                       value={salaryMin}
                       onChange={(e) => setSalaryMin(Number(e.target.value) || 0)}
                       placeholder="0"
-                      className="h-9"
-                    />
+                      />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="salary-max">Maximum Salary</Label>
@@ -317,8 +314,7 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                       value={salaryMax}
                       onChange={(e) => setSalaryMax(Number(e.target.value) || 0)}
                       placeholder="No limit"
-                      className="h-9"
-                    />
+                      />
                   </div>
                 </div>
                 <div className="space-y-2">
@@ -328,7 +324,7 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                     type="text"
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-                    className="h-9 w-32"
+                    className="w-32"
                     maxLength={3}
                   />
                 </div>
@@ -337,25 +333,24 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
 
           <Card>
             <CardHeader>
-              <div className="flex items-center gap-2">
+              <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-1">
                 <CardTitle>Excluded Companies</CardTitle>
-                <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Shield className="size-3" />
+                <div className="ml-auto flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+                  <Shield className="size-3.5" aria-hidden />
                   <span>Companies you never want to see in results</span>
                 </div>
               </div>
               </CardHeader>
               <CardBody>
-                <div className="space-y-2">
-                  <div className="flex flex-wrap gap-2">
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-1.5">
                     {EXCLUDED_COMPANIES_OPTIONS.map((o) => {
                       const selected = excludedCompanies.includes(o.value);
                       return (
-                        <Button
+                        <button
                           key={o.value}
                           type="button"
-                          variant={selected ? "primary" : "outline"}
-                          size="sm"
+                          className="chk"
                           aria-pressed={selected}
                           onClick={() =>
                             setExcludedCompanies((prev) =>
@@ -365,8 +360,9 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                             )
                           }
                         >
+                          <Check className="size-3.5" aria-hidden />
                           {o.label}
-                        </Button>
+                        </button>
                       );
                     })}
                   </div>
@@ -385,8 +381,7 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                           }
                         }
                       }}
-                      className="h-9"
-                    />
+                      />
                   </div>
                 </div>
               </CardBody>
@@ -394,28 +389,27 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
         </div>
 
         {/* Excluded Keywords */}
-        <div className="grid gap-6 md:grid-cols-1">
+        <div className="grid gap-3">
           <Card>
             <CardHeader>
-              <div className="flex items-center gap-2">
+              <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-1">
                 <CardTitle>Excluded Keywords</CardTitle>
-                <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Shield className="size-3" />
+                <div className="ml-auto flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+                  <Shield className="size-3.5" aria-hidden />
                   <span>Keywords that will exclude a job from results</span>
                 </div>
               </div>
               </CardHeader>
               <CardBody>
-                <div className="space-y-2">
-                  <div className="flex flex-wrap gap-2">
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-1.5">
                     {EXCLUDED_KEYWORDS_OPTIONS.map((o) => {
                       const selected = excludedKeywords.includes(o.value);
                       return (
-                        <Button
+                        <button
                           key={o.value}
                           type="button"
-                          variant={selected ? "primary" : "outline"}
-                          size="sm"
+                          className="chk"
                           aria-pressed={selected}
                           onClick={() =>
                             setExcludedKeywords((prev) =>
@@ -425,8 +419,9 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                             )
                           }
                         >
+                          <Check className="size-3.5" aria-hidden />
                           {o.label}
-                        </Button>
+                        </button>
                       );
                     })}
                   </div>
@@ -445,8 +440,7 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                           }
                         }
                       }}
-                      className="h-9"
-                    />
+                      />
                   </div>
                 </div>
               </CardBody>
@@ -454,9 +448,9 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
         </div>
 
         {/* Save Button */}
-        <div className="flex justify-end pt-4 border-t border-border">
+        <div className="sticky bottom-0 -mx-1 flex justify-end border-t border-border bg-background/90 px-1 py-3 backdrop-blur">
           <Button onClick={savePreferences} loading={saving} loadingText="Saving…" className="w-full sm:w-auto">
-            <Save className="size-4 mr-2" /> Save All Preferences
+            <Save className="size-4" aria-hidden /> Save all preferences
           </Button>
         </div>
       </div>

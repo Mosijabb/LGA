@@ -82,6 +82,10 @@ export interface SectionProps {
   toolbar?: React.ReactNode;
   children?: React.ReactNode;
   className?: string;
+  /** Render as a reference card (`.card` with a `.card-h` heading row). */
+  card?: boolean;
+  /** With `card`: no body padding, so a table or list can run edge to edge. */
+  flush?: boolean;
 }
 
 export interface AppShellProps {

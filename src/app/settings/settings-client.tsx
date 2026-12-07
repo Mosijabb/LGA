@@ -13,8 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/lib/feedback/toast";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Database, Target, SlidersHorizontal } from "lucide-react";
+import { Check, Database, Target, SlidersHorizontal } from "lucide-react";
 import { SettingsSourcesSection } from "./settings-sources-section";
 import {
   type ConnectionView,
@@ -111,31 +110,35 @@ export function SettingsClient({ initialSettings, initialConnections, providers 
   }
 
   return (
-    <div className="space-y-6">
-      <Header title="Settings" description="Set your fit threshold, search preferences and job sources." />
+    <div className="max-w-[880px] space-y-3">
+      <Header
+        title="Settings"
+        description="Set your fit threshold, search preferences and job sources."
+        className="mb-2"
+      />
 
-      <div role="tablist" aria-label="Settings sections" className="flex flex-wrap gap-1">
+      <div role="tablist" aria-label="Settings sections" className="seg mb-2 flex-wrap">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const selected = activeTab === tab.id;
           return (
-            <Button
+            <button
               key={tab.id}
+              type="button"
               role="tab"
               aria-selected={selected}
               onClick={() => setActiveTab(tab.id)}
-              variant={selected ? "primary" : "outline"}
-              size="sm"
             >
-              <Icon className="size-4 mr-2" aria-hidden />
+              <Icon className="size-4" aria-hidden />
               {tab.label}
-            </Button>
+            </button>
           );
         })}
       </div>
 
       {activeTab === "fit" && (
         <Section
+          card
           title="Minimum fit score"
           description="Discovered jobs scoring at or above this value are prepared automatically: a tailored CV and cover letter, with the application set to Ready to Apply."
         >
@@ -157,7 +160,7 @@ export function SettingsClient({ initialSettings, initialConnections, providers 
               Save threshold
             </Button>
           </div>
-          <p className="text-sm text-muted-foreground">
+          <p className="mt-3 text-[13px] text-muted-foreground">
             Saved value: {settings?.minFitScore ?? "—"}. Lower it to prepare more applications; raise it to be more selective.
           </p>
         </Section>
@@ -168,7 +171,7 @@ export function SettingsClient({ initialSettings, initialConnections, providers 
       )}
 
       {activeTab === "preferences" && (
-        <Section title="Search preferences" description="Applied to every discovery run. Separate multiple values with commas.">
+        <Section card title="Search preferences" description="Applied to every discovery run. Separate multiple values with commas.">
           <div className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="pref-keywords">Keywords</Label>
@@ -190,39 +193,39 @@ export function SettingsClient({ initialSettings, initialConnections, providers 
             </div>
             <div className="space-y-2">
               <Label htmlFor="pref-remote">Remote preference</Label>
-              <Select value={remotePreference} onValueChange={(v) => setRemotePreference(v as RemotePreference)}>
-                <SelectTrigger id="pref-remote" className="w-48">
-                  <SelectValue>{REMOTE_OPTIONS.find((o) => o.value === remotePreference)?.label}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {REMOTE_OPTIONS.map((o) => (
-                    <SelectItem key={o.value} value={o.value}>
-                      {o.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <select
+                id="pref-remote"
+                value={remotePreference}
+                onChange={(e) => setRemotePreference(e.target.value as RemotePreference)}
+                className="sel block w-48"
+              >
+                {REMOTE_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
             </div>
             <fieldset className="space-y-2">
-              <legend className="text-sm font-medium text-foreground">Employment types</legend>
-              <div className="flex flex-wrap gap-2">
+              <legend className="mb-2 text-[13px] font-[550] text-text-2">Employment types</legend>
+              <div className="flex flex-wrap gap-1.5">
                 {EMPLOYMENT_OPTIONS.map((o) => {
                   const selected = employmentTypes.includes(o.value);
                   return (
-                    <Button
+                    <button
                       key={o.value}
                       type="button"
-                      variant={selected ? "primary" : "outline"}
-                      size="sm"
                       aria-pressed={selected}
                       onClick={() =>
                         setEmploymentTypes((prev) =>
                           prev.includes(o.value) ? prev.filter((v) => v !== o.value) : [...prev, o.value]
                         )
                       }
+                      className="chk"
                     >
+                      <Check className="size-3.5" aria-hidden />
                       {o.label}
-                    </Button>
+                    </button>
                   );
                 })}
               </div>

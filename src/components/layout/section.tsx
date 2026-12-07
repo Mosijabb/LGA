@@ -18,18 +18,47 @@ export function Section({
   toolbar,
   children,
   className,
+  card = false,
+  flush = false,
 }: SectionProps) {
+  if (card) {
+    return (
+      <section
+        className={cn(
+          "overflow-hidden rounded-[12px] border border-border bg-card shadow-[var(--shadow)]",
+          className
+        )}
+      >
+        {title || description || actions ? (
+          <div className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 pb-3 pt-3.5">
+            <div className="min-w-0 flex-1">
+              {title ? (
+                <h2 className="text-[14px] font-[620] tracking-[-0.005em] text-foreground">{title}</h2>
+              ) : null}
+              {description ? (
+                <p className="mt-0.5 max-w-prose text-[13px] text-muted-foreground">{description}</p>
+              ) : null}
+            </div>
+            {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+          </div>
+        ) : null}
+        {toolbar ? <div className="flex flex-wrap items-center gap-2 px-4 pb-3">{toolbar}</div> : null}
+        <div className={flush ? "border-t border-line-soft" : "px-4 pb-4"}>{children}</div>
+      </section>
+    );
+  }
+
   return (
     <section className={cn("flex flex-col gap-3", className)}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
+        <div className="space-y-0.5">
           {title ? (
-            <h2 className="text-base font-semibold tracking-tight text-foreground">
+            <h2 className="text-[14px] font-[620] tracking-[-0.005em] text-foreground">
               {title}
             </h2>
           ) : null}
           {description ? (
-            <p className="max-w-prose text-sm text-muted-foreground">{description}</p>
+            <p className="max-w-prose text-[13px] text-muted-foreground">{description}</p>
           ) : null}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

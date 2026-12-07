@@ -14,12 +14,17 @@ import { Section } from "@/components/layout/section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/feedback/empty-state";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { FitMeter } from "@/components/ui/fit-meter";
+import { FilterBar, FilterSearch, FilterSelect } from "@/components/ui/filter-controls";
+import { DetailAside, DetailPlaceholder, detailGridClass } from "@/components/layout/detail-aside";
+import { CompanyLogo } from "@/features/applications/company-logo";
 import { toast } from "@/lib/feedback/toast";
 import { cn } from "@/lib/utils";
 import { assessJob, prepareJob } from "@/features/job-discovery/job-actions";
-import { Search, RefreshCw } from "lucide-react";
+import { Check, Search, RefreshCw } from "lucide-react";
 
 // The side panel is only needed once a row is selected, so it is split out of the
 // route's first-load bundle and loaded on demand.
@@ -266,19 +271,36 @@ export function DiscoverClient({
     } else toast.error(result.message);
   }
 
+  const closePanel = () => setSelectedId(null);
+  const td = "h-[58px] border-b border-line-soft px-3.5 align-middle";
+  const th = "h-9 whitespace-nowrap border-b border-border bg-muted/40 px-3.5 text-left text-[12.5px] font-[550] text-muted-foreground";
+
   return (
-    <div className="space-y-6">
-      <Header title="Discover Jobs" description="Search every enabled job source and assess the results against your Master CV." />
+    <div className="space-y-3">
+      <Header
+        title="Discover Jobs"
+        description="Search every enabled job source and assess the results against your Master CV."
+        className="mb-2"
+      />
 
       <Section
+        card
         title="Discovery"
         description={`${total} job${total === 1 ? "" : "s"} discovered in this workspace. Enter search terms, then start discovery.`}
+        actions={
+          <>
+            <Button variant="default" onClick={refresh} disabled={starting}>
+              <RefreshCw className="size-4" aria-hidden /> Refresh
+            </Button>
+            <Button onClick={startDiscovery} loading={starting} loadingText="Starting…">
+              <Search className="size-4" aria-hidden /> Start discovery
+            </Button>
+          </>
+        }
       >
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-[16rem] flex-1 space-y-2">
-            <label htmlFor="discover-keywords" className="text-sm font-medium text-foreground">
-              Keywords
-            </label>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_12rem]">
+          <div className="space-y-2">
+            <Label htmlFor="discover-keywords">Keywords</Label>
             <Input
               id="discover-keywords"
               placeholder="e.g. python, data engineer, research"
@@ -287,13 +309,10 @@ export function DiscoverClient({
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !running) void startDiscovery();
               }}
-              className="h-9"
             />
           </div>
-          <div className="min-w-[12rem] space-y-2">
-            <label htmlFor="discover-locations" className="text-sm font-medium text-foreground">
-              Location
-            </label>
+          <div className="space-y-2">
+            <Label htmlFor="discover-locations">Location</Label>
             <Input
               id="discover-locations"
               placeholder="e.g. Remote, Stockholm"
@@ -302,18 +321,15 @@ export function DiscoverClient({
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !running) void startDiscovery();
               }}
-              className="h-9"
             />
           </div>
-          <div className="min-w-[12rem] space-y-2">
-            <label htmlFor="discover-remote" className="text-sm font-medium text-foreground">
-              Work setup
-            </label>
+          <div className="space-y-2">
+            <Label htmlFor="discover-remote">Work setup</Label>
             <select
               id="discover-remote"
               value={remote}
               onChange={(e) => setRemote(e.target.value as "ANY" | "REMOTE" | "HYBRID" | "ON_SITE")}
-              className="h-9 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+              className="sel block w-full"
             >
               <option value="ANY">Any</option>
               <option value="REMOTE">Remote</option>
@@ -321,51 +337,50 @@ export function DiscoverClient({
               <option value="ON_SITE">On-site</option>
             </select>
           </div>
-          <div className="min-w-[12rem] space-y-2">
-            <label htmlFor="discover-employment" className="text-sm font-medium text-foreground">
-              Employment
-            </label>
-            <select
-              id="discover-employment"
-              multiple
-              value={employmentTypes}
-              onChange={(e) =>
-                setEmploymentTypes(
-                  Array.from(e.target.selectedOptions, (option) => option.value)
-                )
-              }
-              className="h-9 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-              title="Hold Ctrl/Cmd to select multiple"
-            >
-              <option value="FULL_TIME">Full-time</option>
-              <option value="PART_TIME">Part-time</option>
-              <option value="CONTRACT">Contract</option>
-              <option value="INTERNSHIP">Internship</option>
-              <option value="TEMPORARY">Temporary</option>
-            </select>
-          </div>
-          <Button onClick={startDiscovery} loading={starting} loadingText="Starting…">
-            <Search className="size-4 mr-2" aria-hidden /> Start discovery
-          </Button>
-          <Button variant="outline" onClick={refresh} disabled={starting}>
-            <RefreshCw className="size-4 mr-2" aria-hidden /> Refresh
-          </Button>
         </div>
-        <p className="text-xs text-muted-foreground">
+        <fieldset className="mt-3">
+          <legend className="mb-2 text-[13px] font-[550] text-text-2">Employment</legend>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+  { value: "FULL_TIME", label: "Full-time" },
+  { value: "PART_TIME", label: "Part-time" },
+  { value: "CONTRACT", label: "Contract" },
+  { value: "INTERNSHIP", label: "Internship" },
+  { value: "TEMPORARY", label: "Temporary" },
+].map((o) => {
+              const on = employmentTypes.includes(o.value);
+              return (
+                <button
+                  key={o.value}
+                  type="button"
+                  className="chk"
+                  aria-pressed={on}
+                  onClick={() =>
+                    setEmploymentTypes((prev) => (on ? prev.filter((v) => v !== o.value) : [...prev, o.value]))
+                  }
+                >
+                  <Check className="size-3.5" aria-hidden />
+                  {o.label}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+        <p className="mt-3 text-[12.5px] text-muted-foreground">
           Comma-separate multiple keywords or locations. Work setup and employment apply to this run. Terms
           override your saved search preferences for this run only.
         </p>
         {sources.length > 0 ? (
-          <div className="space-y-1.5 rounded-md border border-border bg-surface-secondary p-3">
+          <div className="mt-3 space-y-1.5 rounded-[8px] border border-border bg-background p-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-foreground">
+              <span className="text-[13px] font-semibold text-foreground">
                 Discovery{runStatus ? ` · ${runStatus.toLowerCase()}` : ""}
               </span>
-              {running ? <span className="text-xs text-muted-foreground">live…</span> : null}
+              {running ? <span className="animate-pulse text-[12.5px] text-muted-foreground">live…</span> : null}
             </div>
             <ul className="space-y-1">
               {sources.map((s) => (
-                <li key={s.sourceId} className="flex items-center gap-2 text-xs">
+                <li key={s.sourceId} className="flex items-center gap-2 text-[12.5px]">
                   <Badge variant={s.status === "ok" ? "success" : s.status === "error" ? "danger" : "neutral"}>
                     {s.status}
                   </Badge>
@@ -379,11 +394,16 @@ export function DiscoverClient({
             </ul>
           </div>
         ) : null}
-        {summary ? <p className="text-sm text-muted-foreground">{summary}</p> : null}
+        {summary ? <p className="mt-3 text-[13px] text-muted-foreground">{summary}</p> : null}
       </Section>
 
-      <Section title="Discovered jobs" description="Newest first. Select a row to see its fit and next step.">
-        {jobs.length === 0 ? (
+      <div className="pt-3">
+        <h2 className="text-[14px] font-[620] tracking-[-0.005em] text-foreground">Discovered jobs</h2>
+        <p className="text-[13px] text-muted-foreground">Newest first. Select a row to see its fit and next step.</p>
+      </div>
+
+      {jobs.length === 0 ? (
+        <Card>
           <EmptyState
             icon={<Search className="size-6" aria-hidden />}
             title="No jobs discovered yet"
@@ -394,153 +414,166 @@ export function DiscoverClient({
               </Button>
             }
           />
-        ) : (
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Filter discovered jobs">
-              <Input
-                type="search"
-                aria-label="Search jobs"
-                placeholder="Search role, company, location or source"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className="h-9 max-w-xs"
-              />
-              <label htmlFor="assessment-filter" className="sr-only">
-                Assessment
-              </label>
-              <select
-                id="assessment-filter"
-                value={assessment}
-                onChange={(e) => setAssessment(e.target.value as typeof assessment)}
-                className="h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-              >
-                <option value="ALL">All jobs</option>
-                <option value="ABOVE">Above threshold ({minFitScore}+)</option>
-                <option value="ASSESSED">Assessed</option>
-                <option value="UNASSESSED">Not assessed</option>
-              </select>
-              <span className="ml-auto text-xs tabular-nums text-muted-foreground">
-                {visible.length} shown{jobs.length < total ? ` · ${total} total` : ""}
-              </span>
-            </div>
-          <div className={cn("grid gap-4", selected && "lg:grid-cols-[minmax(0,1fr)_22rem]")}>
-            <div className="min-w-0 overflow-x-auto rounded-md border border-border bg-surface">
-              <table className="w-full min-w-[40rem] text-sm">
-                <caption className="sr-only">Discovered jobs, {visible.length} shown</caption>
-                <thead>
-                  <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                    <th scope="col" className="px-3 py-2 font-medium">Role</th>
-                    <th scope="col" className="px-3 py-2 font-medium">Source</th>
-                    <th scope="col" className="px-3 py-2 text-right font-medium">Fit</th>
-                    <th scope="col" className="px-3 py-2 font-medium">Application</th>
-                    <th scope="col" className="px-3 py-2 text-right font-medium">
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((job) => {
-                    const busy = busyJobId === job.id;
-                    const active = job.id === selectedId;
-                    return (
-                      <tr
-                        key={job.id}
-                        aria-selected={active}
-                        onClick={() => setSelectedId(job.id)}
-                        className={cn(
-                          "cursor-pointer border-b border-border last:border-b-0 transition-colors hover:bg-surface-secondary",
-                          active && "bg-primary/5 shadow-[inset_3px_0_0_0_var(--primary)]"
-                        )}
-                      >
-                        <td className="px-3 py-2">
-                          <div className="flex min-w-0 items-center gap-3">
-                            <span
-                              aria-hidden
-                              className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-xs font-semibold text-primary"
-                            >
-                              {job.company.trim().slice(0, 2).toUpperCase()}
-                            </span>
-                            <div className="min-w-0">
-                              <div className="max-w-[22rem] truncate font-medium text-foreground">{job.title}</div>
-                              <div className="max-w-[22rem] truncate text-xs text-muted-foreground">
-                                {job.company}
-                                {job.location ? ` · ${job.location}` : ""}
-                              </div>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-3 py-2 text-xs text-muted-foreground">{job.sourceName ?? "—"}</td>
-                        <td className="px-3 py-2">
-                          <div className="flex justify-end">
-                            <FitMeter score={job.score} />
-                          </div>
-                        </td>
-                        <td className="px-3 py-2">
-                          {job.applicationId ? (
-                            <Badge variant={job.applicationStatus === "READY_TO_APPLY" ? "success" : "primary"}>
-                              {(job.applicationStatus ?? "").replace(/_/g, " ").toLowerCase()}
-                            </Badge>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">Not tracked</span>
-                          )}
-                        </td>
-                        <td className="px-3 py-2 text-right">
-                          <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
-                            <Button size="sm" variant="outline" onClick={() => handleAssess(job)} disabled={busy} loading={busy}>
-                              {job.score === null ? "Assess" : "Re-assess"}
-                            </Button>
-                          </div>
-                        </td>
+        </Card>
+      ) : (
+        <>
+          <FilterBar label="Filter discovered jobs" className="mb-0">
+            <FilterSearch
+              id="discover-search"
+              label="Search jobs"
+              placeholder="Search role, company, location or source"
+              value={query}
+              onChange={setQuery}
+              className="sm:w-80"
+            />
+            <FilterSelect
+              id="assessment-filter"
+              label="Assessment"
+              value={assessment}
+              onChange={(v) => setAssessment(v as typeof assessment)}
+              options={[
+                { value: "ALL", label: "All jobs" },
+                { value: "ABOVE", label: `Above threshold (${minFitScore}+)` },
+                { value: "ASSESSED", label: "Assessed" },
+                { value: "UNASSESSED", label: "Not assessed" },
+              ]}
+            />
+            <span className="ml-auto text-[13px] tabular-nums text-muted-foreground">
+              {visible.length} shown{jobs.length < total ? ` · ${total} total` : ""}
+            </span>
+          </FilterBar>
+
+          <div className={detailGridClass()}>
+            <div className="min-w-0">
+              <Card className="overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[40rem] border-collapse">
+                    <caption className="sr-only">Discovered jobs, {visible.length} shown</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col" className={th}>Role</th>
+                        <th scope="col" className={th}>Fit</th>
+                        <th scope="col" className={cn(th, "hidden 2xl:table-cell")}>Source</th>
+                        <th scope="col" className={th}>Application</th>
+                        <th scope="col" className={cn(th, "text-right")}>
+                          <span className="sr-only">Actions</span>
+                        </th>
                       </tr>
-                    );
-                  })}
-                  {visible.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="px-3 py-6 text-center text-sm text-muted-foreground">
-                        No jobs match these filters.{" "}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setQuery("");
-                            setAssessment("ALL");
-                          }}
-                          className="text-primary underline-offset-4 hover:underline"
-                        >
-                          Clear filters
-                        </button>
-                      </td>
-                    </tr>
-                  ) : null}
-                </tbody>
-              </table>
+                    </thead>
+                    <tbody>
+                      {visible.map((job) => {
+                        const busy = busyJobId === job.id;
+                        const active = job.id === selectedId;
+                        return (
+                          <tr
+                            key={job.id}
+                            tabIndex={0}
+                            aria-selected={active}
+                            onClick={() => setSelectedId(job.id)}
+                            onKeyDown={(e) => {
+                              if (e.target !== e.currentTarget) return;
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                setSelectedId(job.id);
+                              }
+                            }}
+                            className={cn(
+                              "cursor-pointer transition-colors duration-[120ms] [&:last-child>td]:border-b-0 focus-visible:outline-offset-[-2px]",
+                              active ? "bg-primary-soft shadow-[inset_3px_0_0_var(--primary)]" : "hover:bg-primary-soft/40"
+                            )}
+                          >
+                            <td className={td}>
+                              <div className="flex min-w-0 items-center gap-3">
+                                <CompanyLogo name={job.company} />
+                                <div className="min-w-0">
+                                  <div className="max-w-[22rem] truncate font-[580] text-foreground">{job.title}</div>
+                                  <div className="max-w-[22rem] truncate text-[12.5px] text-muted-foreground">
+                                    {job.company}
+                                    {job.location ? ` · ${job.location}` : ""}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className={td}>
+                              <FitMeter score={job.score} className="min-w-[70px]" />
+                            </td>
+                            <td className={cn(td, "hidden whitespace-nowrap text-[13px] text-muted-foreground 2xl:table-cell")}>
+                              {job.sourceName ?? "—"}
+                            </td>
+                            <td className={td}>
+                              {job.applicationId ? (
+                                <Badge variant={job.applicationStatus === "READY_TO_APPLY" ? "success" : "primary"}>
+                                  {(job.applicationStatus ?? "").replace(/_/g, " ").toLowerCase()}
+                                </Badge>
+                              ) : (
+                                <span className="text-[12.5px] text-muted-foreground">Not tracked</span>
+                              )}
+                            </td>
+                            <td className={cn(td, "text-right")}>
+                              <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+                                <Button size="sm" variant="default" onClick={() => handleAssess(job)} disabled={busy} loading={busy}>
+                                  {job.score === null ? "Assess" : "Re-assess"}
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {visible.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="px-3 py-10 text-center text-muted-foreground">
+                            <b className="mb-1 block text-[14.5px] font-semibold text-foreground">No jobs match these filters</b>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setQuery("");
+                                setAssessment("ALL");
+                              }}
+                              className="text-primary underline-offset-4 hover:underline"
+                            >
+                              Clear filters
+                            </button>
+                          </td>
+                        </tr>
+                      ) : null}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+
+              {jobs.length < total ? (
+                <div className="flex justify-center py-3">
+                  <Button variant="default" onClick={loadMore} loading={loadingMore} loadingText="Loading…">
+                    Load more jobs
+                  </Button>
+                </div>
+              ) : null}
             </div>
 
-            {jobs.length < total ? (
-              <div className="flex justify-center py-3">
-                <Button variant="outline" onClick={loadMore} loading={loadingMore} loadingText="Loading…">
-                  Load more jobs
-                </Button>
-              </div>
-            ) : null}
-
-            {selected ? (
-              <div className="lg:sticky lg:top-16 lg:self-start">
+            <DetailAside
+              open={selected !== null}
+              onClose={closePanel}
+              label="Job details"
+              placeholder={
+                <DetailPlaceholder title="No job selected">Pick a role to see its fit and next step.</DetailPlaceholder>
+              }
+            >
+              {selected ? (
                 <JobDetailPanel
                   key={selected.id}
                   job={selected}
                   busy={busyJobId === selected.id}
                   canPrepare={selected.applicationId === null && selected.score !== null && selected.score >= minFitScore}
                   minFitScore={minFitScore}
-                  onClose={() => setSelectedId(null)}
+                  onClose={closePanel}
                   onAssess={() => handleAssess(selected)}
                   onPrepare={() => handlePrepare(selected)}
                 />
-              </div>
-            ) : null}
+              ) : null}
+            </DetailAside>
           </div>
-          </div>
-        )}
-      </Section>
+        </>
+      )}
     </div>
   );
 }

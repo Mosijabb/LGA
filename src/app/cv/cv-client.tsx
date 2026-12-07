@@ -95,20 +95,23 @@ export function CvClient({ initialUploads, initialMasterCv, initialImports, maxU
       : "";
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-3">
       <Header
         title="CV & Profile"
         description="Import your CV once and keep your Master CV up to date for matching."
+        className="mb-2"
       />
 
-      <div className="grid gap-6 xl:grid-cols-5">
+      <div className="grid gap-3 xl:grid-cols-5">
         <div className="xl:col-span-3">
           <Card className="h-full">
             <CardHeader>
-              <CardTitle>Import CV</CardTitle>
-              <CardDescription>
-                Upload a PDF or DOCX to extract its text for review. This does not change your Master CV.
-              </CardDescription>
+              <div className="space-y-0.5">
+                <CardTitle>Import CV</CardTitle>
+                <CardDescription>
+                  Upload a PDF or DOCX to extract its text for review. This does not change your Master CV.
+                </CardDescription>
+              </div>
             </CardHeader>
             <CardBody>
               <CvImportPanel initialImports={initialImports} maxUploadBytes={maxUploadBytes} />
@@ -119,12 +122,12 @@ export function CvClient({ initialUploads, initialMasterCv, initialImports, maxU
         <div className="xl:col-span-2">
           <Card className="h-full">
             <CardHeader className="flex-row items-start justify-between gap-3">
-              <div className="space-y-1.5">
+              <div className="space-y-0.5">
                 <CardTitle>Master CV</CardTitle>
                 <CardDescription>Your canonical profile used for matching.</CardDescription>
               </div>
               {masterCv && !editing ? (
-                <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                <Button variant="default" size="sm" onClick={() => setEditing(true)}>
                   <Pencil aria-hidden className="size-3.5" />
                   Edit
                 </Button>
@@ -133,14 +136,14 @@ export function CvClient({ initialUploads, initialMasterCv, initialImports, maxU
             <CardBody className="space-y-4">
               {masterCv ? (
                 <>
-                  <div className="flex items-center justify-between text-sm">
+                  <div className="flex items-center justify-between text-[13px]">
                     <span className="text-muted-foreground">Last updated</span>
                     <span className="font-medium text-foreground">
                       {new Date(masterCv.updatedAt).toLocaleDateString()}
                     </span>
                   </div>
                   {extractedText ? (
-                    <div className="max-h-64 overflow-y-auto rounded-md border border-border bg-surface-secondary p-4 text-sm leading-relaxed text-muted-foreground whitespace-pre-wrap">
+                    <div className="max-h-64 overflow-y-auto whitespace-pre-wrap rounded-[8px] border border-border bg-background p-4 text-[13px] leading-relaxed text-text-2">
                       {extractedText.slice(0, 500)}
                       {extractedText.length > 500 ? "…" : null}
                     </div>
@@ -166,8 +169,10 @@ export function CvClient({ initialUploads, initialMasterCv, initialImports, maxU
       {editing && masterCv ? (
         <Card>
           <CardHeader>
-            <CardTitle>Edit Master CV</CardTitle>
-            <CardDescription>Update the career objective and preferences used for matching.</CardDescription>
+            <div className="space-y-0.5">
+              <CardTitle>Edit Master CV</CardTitle>
+              <CardDescription>Update the career objective and preferences used for matching.</CardDescription>
+            </div>
           </CardHeader>
           <CardBody className="space-y-5">
             <div className="space-y-2">
@@ -189,7 +194,7 @@ export function CvClient({ initialUploads, initialMasterCv, initialImports, maxU
               />
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setEditing(false)}>
+              <Button variant="default" onClick={() => setEditing(false)}>
                 <X aria-hidden className="size-4" />
                 Cancel
               </Button>
@@ -202,32 +207,37 @@ export function CvClient({ initialUploads, initialMasterCv, initialImports, maxU
         </Card>
       ) : null}
 
-      <Section title="Uploaded documents" description="Earlier CV files uploaded before the import pipeline.">
-        <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-subtle">
-          <table className="w-full text-sm">
+      <Section card flush title="Uploaded documents" description="Earlier CV files uploaded before the import pipeline.">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[36rem] border-collapse">
             <thead>
-              <tr className="border-b border-border bg-surface-secondary text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                <th scope="col" className="px-4 py-3">Filename</th>
-                <th scope="col" className="px-4 py-3">Type</th>
-                <th scope="col" className="px-4 py-3 text-right">Size</th>
-                <th scope="col" className="px-4 py-3 text-right">Status</th>
-                <th scope="col" className="px-4 py-3 text-right">Action</th>
+              <tr className="text-left">
+                <th scope="col" className="h-9 border-b border-border bg-muted/40 px-3.5 text-[12.5px] font-[550] text-muted-foreground">Filename</th>
+                <th scope="col" className="h-9 border-b border-border bg-muted/40 px-3.5 text-[12.5px] font-[550] text-muted-foreground">Type</th>
+                <th scope="col" className="h-9 border-b border-border bg-muted/40 px-3.5 text-right text-[12.5px] font-[550] text-muted-foreground">Size</th>
+                <th scope="col" className="h-9 border-b border-border bg-muted/40 px-3.5 text-right text-[12.5px] font-[550] text-muted-foreground">Status</th>
+                <th scope="col" className="h-9 border-b border-border bg-muted/40 px-3.5 text-right text-[12.5px] font-[550] text-muted-foreground">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody>
               {uploads.map((u) => (
-                <tr key={u.id} className="transition-colors hover:bg-surface-secondary/50">
-                  <td className="px-4 py-3 font-medium text-foreground">{u.filename}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{u.mimeType}</td>
-                  <td className="px-4 py-3 text-right text-muted-foreground">
+                <tr key={u.id} className="[&:last-child>td]:border-b-0">
+                  <td className="h-[52px] border-b border-line-soft px-3.5">
+                    <span className="flex items-center gap-2.5 font-[580] text-foreground">
+                      <FileText aria-hidden className="size-4 flex-none text-muted-foreground" />
+                      {u.filename}
+                    </span>
+                  </td>
+                  <td className="h-[52px] border-b border-line-soft px-3.5 text-[13px] text-muted-foreground">{u.mimeType}</td>
+                  <td className="h-[52px] border-b border-line-soft px-3.5 text-right text-[13px] tabular-nums text-muted-foreground">
                     {(u.sizeBytes / 1024).toFixed(1)} KB
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="h-[52px] border-b border-line-soft px-3.5 text-right">
                     <Badge variant="neutral">{u.status}</Badge>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="h-[52px] border-b border-line-soft px-3.5 text-right">
                     {!masterCv && (
-                      <Button size="sm" variant="outline" onClick={() => handleLinkToMaster(u.id)}>
+                      <Button size="sm" variant="default" onClick={() => handleLinkToMaster(u.id)}>
                         Link to Master CV
                       </Button>
                     )}
@@ -236,7 +246,7 @@ export function CvClient({ initialUploads, initialMasterCv, initialImports, maxU
               ))}
               {uploads.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                  <td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">
                     No documents uploaded yet.
                   </td>
                 </tr>

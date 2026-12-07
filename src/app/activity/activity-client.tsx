@@ -1,16 +1,16 @@
 "use client";
 
 import { useState, useCallback, useMemo, useEffect } from "react";
-import { Search, FilterX, Download, ChevronDown, ChevronUp, FileText, Bot, Briefcase, TrendingUp } from "lucide-react";
+import { FilterX, Download, ChevronDown, ChevronUp, FileText, Bot, Briefcase, TrendingUp } from "lucide-react";
 import Link from "next/link";
 
 import { DataTable } from "@/components/ui/data-table";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { FitMeter } from "@/components/ui/fit-meter";
+import { FilterBar, FilterField, FilterSearch, FilterSelect } from "@/components/ui/filter-controls";
 import { EmptyState } from "@/components/feedback/empty-state";
-import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateTime } from "@/lib/utils";
 import { toast } from "@/lib/feedback/toast";
 import { Header } from "@/components/layout/header";
@@ -119,7 +119,7 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
       accessorKey: "timestamp",
       header: "When",
       cell: (_: unknown, row: ActivityItem) => (
-        <time className="text-sm font-mono tabular-nums text-foreground" dateTime={row.timestamp}>
+        <time className="whitespace-nowrap text-[13px] tabular-nums text-text-2" dateTime={row.timestamp}>
           {formatDateTime(row.timestamp)}
         </time>
       ),
@@ -136,8 +136,11 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
           automation: <Bot className="size-4" />,
         };
         return (
-          <div className="flex items-center gap-2">
-            {icons[row.type]} <span className="capitalize">{row.type}</span>
+          <div className="flex items-center gap-2 text-[13px] text-text-2">
+            <span className="grid size-7 flex-none place-items-center rounded-[7px] bg-primary-soft text-primary" aria-hidden>
+              {icons[row.type]}
+            </span>
+            <span className="capitalize">{row.type}</span>
           </div>
         );
       },
@@ -150,8 +153,8 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
       header: "What happened",
       cell: (_: unknown, row: ActivityItem) => (
         <div className="max-w-[300px]">
-          <p className="font-medium text-foreground truncate">{row.title}</p>
-          <p className="text-xs text-muted-foreground truncate">{row.description}</p>
+          <p className="truncate font-[580] text-foreground">{row.title}</p>
+          <p className="truncate text-[12.5px] text-muted-foreground">{row.description}</p>
         </div>
       ),
       enableSorting: true,
@@ -162,8 +165,8 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
       header: "Job",
       cell: (_: unknown, row: ActivityItem) => (
         <div className="max-w-[200px]">
-          <p className="font-medium text-foreground truncate">{row.jobTitle}</p>
-          <p className="text-xs text-muted-foreground truncate">{row.company}{row.location ? ` \u00b7 ${row.location}` : ""}</p>
+          <p className="truncate font-medium text-foreground">{row.jobTitle}</p>
+          <p className="truncate text-[12.5px] text-muted-foreground">{row.company}{row.location ? ` \u00b7 ${row.location}` : ""}</p>
         </div>
       ),
       enableSorting: true,
@@ -174,9 +177,14 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
       accessorKey: "status",
       header: "Status",
       cell: (_: unknown, row: ActivityItem) => (
-        <Badge variant={getStatusVariant(row.status)} className="text-xs">
-          {row.status?.replace(/_/g, " ") || "\u2014"}
-        </Badge>
+        row.status ? (
+          <Badge variant={getStatusVariant(row.status)}>
+            <i aria-hidden className="size-1.5 rounded-full bg-current" />
+            {humanize(row.status)}
+          </Badge>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        )
       ),
       enableSorting: true,
       enableFiltering: true,
@@ -188,11 +196,8 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
       header: "Fit",
       cell: (_: unknown, row: ActivityItem) => (
         row.fitScore !== undefined && row.fitScore !== null ? (
-          <span className="inline-flex items-center gap-1 font-mono tabular-nums font-medium">
-            <span className={`text-${getScoreColor(row.fitScore)}`}>{row.fitScore}</span>
-            <span className="text-muted-foreground">/ 100</span>
-          </span>
-        ) : <span className="text-muted-foreground">\u2014</span>
+          <FitMeter score={row.fitScore} className="min-w-[70px]" />
+        ) : <span className="text-muted-foreground">—</span>
       ),
       enableSorting: true,
       minWidth: "80px",
@@ -201,7 +206,7 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
       accessorKey: "nextAction",
       header: "Next action",
       cell: (_: unknown, row: ActivityItem) => (
-        <span className="text-sm text-muted-foreground max-w-[200px] truncate block">
+        <span className="block max-w-[200px] truncate text-[12.5px] text-muted-foreground">
           {row.nextAction || "No action needed"}
         </span>
       ),
@@ -212,14 +217,17 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
       header: "Actions",
       cell: (_: unknown, row: ActivityItem) => (
         <div className="flex items-center gap-1">
-          <Link href={row.href} className="text-primary hover:underline text-sm">
+          <Link href={row.href} onClick={(e) => e.stopPropagation()} className="text-[13px] font-medium text-primary hover:underline">
             View
           </Link>
           {row.technical && (
             <button
               type="button"
-              onClick={() => setExpandedId(expandedId === row.id ? null : row.id)}
-              className="text-muted-foreground hover:text-foreground p-1"
+              onClick={(e) => {
+                e.stopPropagation();
+                setExpandedId((current) => (current === row.id ? null : row.id));
+              }}
+              className="rounded-[4px] p-1 text-muted-foreground hover:bg-sunken hover:text-foreground"
               aria-label={expandedId === row.id ? "Hide technical details" : "Show technical details"}
             >
               {expandedId === row.id ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
@@ -229,177 +237,146 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
       ),
       minWidth: "80px",
     },
-  ], [pageSize]);
+  ], [expandedId]);
+
+  const hasFilters = Object.values(filters).some((v) => v);
 
   return (
-    <div className="space-y-6">
+    <div>
       <Header
         title="Activity"
         description="Full AI activity log. Filter by type, job, status, date."
+        actions={
+          <Button variant="default" onClick={exportCSV}>
+            <Download className="size-4" aria-hidden /> Export CSV
+          </Button>
+        }
       />
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-end gap-3 p-3 rounded-md border border-border bg-surface">
-        <div className="min-w-[200px] flex-1 space-y-1.5">
-          <label htmlFor="activity-search" className="text-xs font-medium text-muted-foreground">Search</label>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-            <Input
-              id="activity-search"
-              type="search"
-              placeholder="Search activity..."
-              value={filters.search}
-              onChange={(e) => setFilters(f => ({ ...f, search: e.target.value }))}
-              className="pl-9 h-9"
-            />
-          </div>
-        </div>
-
-        <div className="min-w-[140px] space-y-1.5">
-          <label htmlFor="activity-type" className="text-xs font-medium text-muted-foreground">Type</label>
-          <Select value={filters.type} onValueChange={v => setFilters(f => ({ ...f, type: v }))}>
-            <SelectTrigger id="activity-type" className="h-9">
-              <SelectValue placeholder="All types" />
-            </SelectTrigger>
-            <SelectContent>
-              {ACTIVITY_TYPES.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="min-w-[140px] space-y-1.5">
-          <label htmlFor="activity-status" className="text-xs font-medium text-muted-foreground">Status</label>
-          <Select value={filters.status} onValueChange={v => setFilters(f => ({ ...f, status: v }))}>
-            <SelectTrigger id="activity-status" className="h-9">
-              <SelectValue placeholder="All statuses" />
-            </SelectTrigger>
-            <SelectContent>
-              {STATUS_OPTIONS.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="min-w-[140px] space-y-1.5">
-          <label htmlFor="activity-job" className="text-xs font-medium text-muted-foreground">Job title</label>
-          <Input
-            id="activity-job"
-            type="text"
-            placeholder="Job title..."
-            value={filters.jobTitle}
-            onChange={(e) => setFilters(f => ({ ...f, jobTitle: e.target.value }))}
-            className="h-9"
-          />
-        </div>
-
-        <div className="min-w-[140px] space-y-1.5">
-          <label htmlFor="activity-company" className="text-xs font-medium text-muted-foreground">Company</label>
-          <Input
-            id="activity-company"
-            type="text"
-            placeholder="Company..."
-            value={filters.company}
-            onChange={(e) => setFilters(f => ({ ...f, company: e.target.value }))}
-            className="h-9"
-          />
-        </div>
-
-        <div className="min-w-[140px] space-y-1.5">
-          <label htmlFor="activity-date-from" className="text-xs font-medium text-muted-foreground">From</label>
-          <Input
-            id="activity-date-from"
-            type="date"
-            value={filters.dateFrom}
-            onChange={(e) => setFilters(f => ({ ...f, dateFrom: e.target.value }))}
-            className="h-9"
-          />
-        </div>
-
-        <div className="min-w-[140px] space-y-1.5">
-          <label htmlFor="activity-date-to" className="text-xs font-medium text-muted-foreground">To</label>
-          <Input
-            id="activity-date-to"
-            type="date"
-            value={filters.dateTo}
-            onChange={(e) => setFilters(f => ({ ...f, dateTo: e.target.value }))}
-            className="h-9"
-          />
-        </div>
-
-        {Object.values(filters).some(v => v) && (
-          <Button variant="ghost" size="sm" onClick={() => setFilters({ search: "", type: "", status: "", dateFrom: "", dateTo: "", jobTitle: "", company: "" })} className="ml-auto">
-            <FilterX className="size-3.5 mr-1.5" /> Clear filters
+      <FilterBar label="Filter activity">
+        <FilterSearch
+          id="activity-search"
+          label="Search activity"
+          placeholder="Search activity"
+          value={filters.search}
+          onChange={(v) => setFilters((f) => ({ ...f, search: v }))}
+        />
+        <FilterSelect
+          id="activity-type"
+          label="Type"
+          value={filters.type}
+          onChange={(v) => setFilters((f) => ({ ...f, type: v }))}
+          options={ACTIVITY_TYPES}
+        />
+        <FilterSelect
+          id="activity-status"
+          label="Status"
+          value={filters.status}
+          onChange={(v) => setFilters((f) => ({ ...f, status: v }))}
+          options={STATUS_OPTIONS}
+        />
+        <FilterField
+          id="activity-job"
+          label="Job"
+          type="text"
+          placeholder="Any title"
+          value={filters.jobTitle}
+          onChange={(e) => setFilters((f) => ({ ...f, jobTitle: e.target.value }))}
+          className="w-28"
+        />
+        <FilterField
+          id="activity-company"
+          label="Company"
+          type="text"
+          placeholder="Any company"
+          value={filters.company}
+          onChange={(e) => setFilters((f) => ({ ...f, company: e.target.value }))}
+          className="w-28"
+        />
+        <FilterField
+          id="activity-date-from"
+          label="From"
+          type="date"
+          value={filters.dateFrom}
+          onChange={(e) => setFilters((f) => ({ ...f, dateFrom: e.target.value }))}
+        />
+        <FilterField
+          id="activity-date-to"
+          label="To"
+          type="date"
+          value={filters.dateTo}
+          onChange={(e) => setFilters((f) => ({ ...f, dateTo: e.target.value }))}
+        />
+        {hasFilters ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setFilters({ search: "", type: "", status: "", dateFrom: "", dateTo: "", jobTitle: "", company: "" })}
+          >
+            <FilterX className="size-3.5" aria-hidden /> Clear filters
           </Button>
-        )}
+        ) : null}
+        {!loading ? (
+          <span className="ml-auto text-[13px] tabular-nums text-muted-foreground" aria-live="polite">
+            {totalCount} {totalCount === 1 ? "event" : "events"}
+          </span>
+        ) : null}
+      </FilterBar>
 
-        <Button variant="outline" size="sm" onClick={exportCSV} className="ml-auto">
-          <Download className="size-3.5 mr-1.5" /> Export CSV
-        </Button>
-      </div>
-
-      {/* Activity Table */}
-      <div className="rounded-lg border border-border bg-surface overflow-hidden">
-        {loading ? (
-          <div className="p-8">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex gap-4 p-4 border-b border-border animate-pulse">
-                <Skeleton className="h-4 w-32" />
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-4 w-48" />
-                <Skeleton className="h-4 w-32" />
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-4 w-32" />
-              </div>
-            ))}
-          </div>
-        ) : activities.length === 0 ? (
+      {!loading && activities.length === 0 ? (
+        <Card>
           <EmptyState
             title="No activity found"
             description="Adjust your filters or run discovery to see activity."
           />
-        ) : (
-          <>            <DataTable<ActivityItem>
-              columns={columns}
-              data={activities}
-              totalCount={totalCount}
-              pageSize={pageSize}
-              pageIndex={pageIndex}
-              sortBy={sortBy}
-              filters={{
-                ...(filters.type && { type: filters.type })
-              }}
-              loading={loading}
-              rowKey="id"
-              onPageChange={setPageIndex}
-              onPageSizeChange={setPageSize}
-              onSortChange={setSortBy}
-              onFilterChange={(newFilters) => setFilters((prev) => ({ ...prev, ...newFilters } as typeof prev))}
-              onRowClick={(row) => window.location.href = row.href}
-              selectable={false}
-            />
-          </>
-        )}
+        </Card>
+      ) : (
+        <DataTable<ActivityItem>
+          columns={columns}
+          data={activities}
+          totalCount={totalCount}
+          pageSize={pageSize}
+          pageIndex={pageIndex}
+          sortBy={sortBy}
+          filters={{
+            ...(filters.type && { type: filters.type }),
+          }}
+          loading={loading}
+          rowKey="id"
+          onPageChange={setPageIndex}
+          onPageSizeChange={setPageSize}
+          onSortChange={setSortBy}
+          onFilterChange={(newFilters) => setFilters((prev) => ({ ...prev, ...newFilters } as typeof prev))}
+          onRowClick={(row) => window.location.href = row.href}
+          selectable={false}
+        />
+      )}
 
-        {/* Expanded technical details */}
-        {expandedId && (
-          <div className="border-t border-border bg-surface-secondary p-4" id={`expand-${expandedId}`}>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-medium text-muted-foreground">Technical details</span>
-              <button
-                type="button"
-                onClick={() => setExpandedId(null)}
-                className="text-xs text-primary hover:underline"
-              >
-                Hide
-              </button>
-            </div>
-            <pre className="max-h-64 overflow-auto text-xs font-mono bg-background p-3 rounded border border-border whitespace-pre-wrap">
-              {JSON.stringify(activities.find(a => a.id === expandedId)?.technical, null, 2)}
-            </pre>
+      {/* Expanded technical details */}
+      {expandedId ? (
+        <Card className="mt-3 overflow-hidden" id={`expand-${expandedId}`}>
+          <div className="flex items-center justify-between border-b border-line-soft px-4 py-3">
+            <h2 className="text-[14px] font-[620] text-foreground">Technical details</h2>
+            <button
+              type="button"
+              onClick={() => setExpandedId(null)}
+              className="text-[13px] font-medium text-primary hover:underline"
+            >
+              Hide
+            </button>
           </div>
-        )}
-      </div>
+          <pre className="max-h-64 overflow-auto whitespace-pre-wrap bg-background p-4 font-mono text-xs">
+            {JSON.stringify(activities.find(a => a.id === expandedId)?.technical, null, 2)}
+          </pre>
+        </Card>
+      ) : null}
     </div>
   );
+}
+
+function humanize(value: string): string {
+  const s = value.replace(/_/g, " ").toLowerCase();
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 function getStatusVariant(status?: string) {
@@ -410,13 +387,6 @@ function getStatusVariant(status?: string) {
   if (["REJECTED", "WITHDRAWN", "FAILED", "ARCHIVED", "CANCELLED"].includes(s)) return "danger";
   if (["APPLIED", "DISCOVERED", "INTERVIEWING", "RUNNING"].includes(s)) return "primary";
   return "neutral";
-}
-
-function getScoreColor(score: number) {
-  if (score >= 90) return "success";
-  if (score >= 75) return "primary";
-  if (score >= 50) return "warning";
-  return "danger";
 }
 
 async function exportCSV() {

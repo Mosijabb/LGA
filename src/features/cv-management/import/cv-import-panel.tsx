@@ -143,16 +143,16 @@ export function CvImportPanel({ initialImports, maxUploadBytes }: CvImportPanelP
         onDrop={handleDrop}
         data-dragging={dragging || undefined}
         className={cn(
-          "flex flex-col items-center gap-4 rounded-lg border border-dashed border-border-strong bg-surface-secondary/40 px-6 py-10 text-center transition-colors duration-150",
-          dragging && "border-primary bg-primary/5",
+          "flex flex-col items-center gap-4 rounded-[8px] border border-dashed border-border bg-background px-6 py-10 text-center transition-colors duration-150",
+          dragging && "border-primary bg-primary-soft",
           busy && "opacity-80"
         )}
       >
-        <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+        <span className="flex size-12 items-center justify-center rounded-full bg-primary-soft text-primary">
           <UploadIcon aria-hidden className="size-5" />
         </span>
         <div className="space-y-1">
-          <p className="text-sm font-medium text-foreground">
+          <p className="font-[580] text-foreground">
             {dragging ? "Drop your CV to import it" : "Drag and drop your CV here"}
           </p>
           <p className="text-xs text-muted-foreground">
@@ -169,7 +169,7 @@ export function CvImportPanel({ initialImports, maxUploadBytes }: CvImportPanelP
           aria-label="Select a PDF or DOCX CV"
         />
         <Button
-          variant="secondary"
+          variant="default"
           loading={busy}
           loadingText={phase === "uploading" ? "Uploading…" : "Extracting text…"}
           onClick={() => inputRef.current?.click()}
@@ -199,7 +199,7 @@ export function CvImportPanel({ initialImports, maxUploadBytes }: CvImportPanelP
 
       <ul className="space-y-3" aria-label="Imported documents">
         {imports.length === 0 ? (
-          <li className="rounded-lg border border-border bg-surface p-6 text-center text-sm text-muted-foreground">
+          <li className="rounded-[8px] border border-border bg-background p-6 text-center text-muted-foreground">
             No documents imported yet.
           </li>
         ) : null}

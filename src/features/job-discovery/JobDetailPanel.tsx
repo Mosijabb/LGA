@@ -6,12 +6,14 @@
 // Shows one discovered job beside the list so the user can assess and prepare
 // without leaving the table. Actions are passed in by the parent, so this
 // component holds no business logic and makes no requests itself.
+// Layout follows the reference detail panel (head, meta, actions, verdict).
 import Link from "next/link";
-import { ExternalLink, X } from "lucide-react";
+import { CalendarDays, Database, ExternalLink, FileText, MapPin, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { fitTone } from "@/components/ui/fit-meter";
+import { CompanyLogo } from "@/features/applications/company-logo";
 
 import type { DiscoverJobView } from "@/app/discover/discover-client";
 
@@ -25,6 +27,9 @@ export interface JobDetailPanelProps {
   onPrepare: () => void;
 }
 
+const RING = { success: "var(--success)", primary: "var(--primary)", warning: "var(--warning)" } as const;
+const VERDICT = { success: "Strong fit", primary: "Good fit", warning: "Partial fit" } as const;
+
 export function JobDetailPanel({
   job,
   busy,
@@ -36,59 +41,108 @@ export function JobDetailPanel({
 }: JobDetailPanelProps) {
   const assessed = job.score !== null;
   const aboveThreshold = assessed && job.score !== null && job.score >= minFitScore;
+  const tone = job.score !== null ? fitTone(job.score) : null;
 
   return (
-    <aside aria-label="Job details" className="flex h-full flex-col gap-4 border-l border-border bg-surface p-4">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 space-y-1">
-          <h2 className="text-base font-semibold leading-snug text-foreground">{job.title}</h2>
-          <p className="text-sm text-muted-foreground">
-            {job.company}
-            {job.location ? ` · ${job.location}` : ""}
-          </p>
+    <div role="region" aria-label="Job details">
+      {/* Head */}
+      <div className="border-b border-line-soft px-[18px] pb-3.5 pt-[18px]">
+        <div className="flex items-start gap-3">
+          <CompanyLogo name={job.company} />
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[16px] font-[640] leading-[1.3] tracking-[-0.01em] text-foreground">{job.title}</h2>
+            <p className="text-[13px] text-muted-foreground">{job.company}</p>
+          </div>
+          <button
+            type="button"
+            aria-label="Close details"
+            onClick={onClose}
+            className="-mr-1.5 -mt-1 grid size-8 flex-none place-items-center rounded-[6px] text-muted-foreground transition-colors hover:bg-sunken"
+          >
+            <X className="size-4" aria-hidden />
+          </button>
         </div>
-        <Button variant="ghost" size="icon" aria-label="Close details" onClick={onClose} className="shrink-0">
-          <X className="size-4" aria-hidden />
-        </Button>
-      </div>
-
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-        <div>
-          <dt className="text-xs text-muted-foreground">Fit score</dt>
-          <dd className="font-semibold tabular-nums text-foreground">
-            {assessed ? job.score : "Not assessed"}
-            {assessed ? (
-              <span className="ml-1 text-xs font-normal text-muted-foreground">
-                {aboveThreshold ? "· above threshold" : `· below ${minFitScore}`}
-              </span>
-            ) : null}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted-foreground">Source</dt>
-          <dd className="text-foreground">{job.sourceName ?? "—"}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted-foreground">Found</dt>
-          <dd className="tabular-nums text-foreground">{new Date(job.firstSeenAt).toLocaleDateString()}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted-foreground">Application</dt>
-          <dd>
+        <div className="mt-3.5 grid grid-cols-2 gap-x-3.5 gap-y-2.5 text-[13px] text-text-2">
+          <div className="flex min-w-0 items-center gap-[7px]">
+            <MapPin className="size-4 flex-none text-muted-foreground" aria-hidden />
+            <span className="truncate">{job.location ?? "Location not listed"}</span>
+          </div>
+          <div className="flex min-w-0 items-center gap-[7px]">
+            <Database className="size-4 flex-none text-muted-foreground" aria-hidden />
+            <span className="truncate">{job.sourceName ?? "Unknown source"}</span>
+          </div>
+          <div className="flex min-w-0 items-center gap-[7px]">
+            <CalendarDays className="size-4 flex-none text-muted-foreground" aria-hidden />
+            <span className="truncate tabular-nums">Found {new Date(job.firstSeenAt).toLocaleDateString()}</span>
+          </div>
+          <div className="flex min-w-0 items-center gap-[7px]">
+            <FileText className="size-4 flex-none text-muted-foreground" aria-hidden />
             {job.applicationId ? (
               <Badge variant={job.applicationStatus === "READY_TO_APPLY" ? "success" : "primary"}>
                 {(job.applicationStatus ?? "").replace(/_/g, " ").toLowerCase()}
               </Badge>
             ) : (
-              <span className="text-foreground">None</span>
+              <span>No application</span>
             )}
-          </dd>
+          </div>
         </div>
-      </dl>
+      </div>
 
-      <div className="rounded-md border border-border bg-surface-secondary px-3 py-2">
-        <p className="text-xs font-medium text-muted-foreground">Next step</p>
-        <p className="text-sm text-foreground">
+      {/* Actions */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-line-soft bg-muted/50 px-[18px] py-3">
+        {canPrepare ? (
+          <Button onClick={onPrepare} disabled={busy}>
+            Prepare application
+          </Button>
+        ) : null}
+        <Button variant={canPrepare ? "default" : "primary"} onClick={onAssess} disabled={busy} loading={busy}>
+          {assessed ? "Re-assess fit" : "Assess fit"}
+        </Button>
+        {job.applicationId ? (
+          <Button asChild variant="default">
+            <Link href={`/applications/${job.applicationId}`}>Open application</Link>
+          </Button>
+        ) : null}
+        <Button asChild variant="ghost">
+          <a href={job.sourceUrl} target="_blank" rel="noopener noreferrer">
+            <ExternalLink className="size-4" aria-hidden /> Original posting
+          </a>
+        </Button>
+      </div>
+
+      {/* Verdict */}
+      <section className="border-b border-line-soft px-[18px] py-4">
+        <div className="flex items-center gap-3.5">
+          <div
+            aria-hidden
+            className="grid size-16 flex-none place-items-center rounded-full"
+            style={{
+              background:
+                tone && job.score !== null
+                  ? `conic-gradient(${RING[tone]} ${Math.min(100, Math.max(0, job.score))}%, var(--border) 0)`
+                  : "var(--border)",
+            }}
+          >
+            <span className="grid size-[50px] place-items-center rounded-full bg-card text-[18px] font-[680] tracking-[-0.02em] text-foreground">
+              {job.score ?? "–"}
+            </span>
+          </div>
+          <div className="min-w-0">
+            <p className="text-[14.5px] font-semibold text-foreground">
+              {tone ? VERDICT[tone] : "Not assessed"}
+              <span className="sr-only">, fit score {job.score ?? "not available"}</span>
+            </p>
+            <p className="text-[13px] text-muted-foreground">
+              {assessed ? (aboveThreshold ? `Above your threshold of ${minFitScore}.` : `Below your threshold of ${minFitScore}.`) : "Not scored yet."}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Next step */}
+      <section className="px-[18px] py-4">
+        <h3 className="mb-2.5 text-[12.5px] font-semibold text-muted-foreground">Next step</h3>
+        <p className="text-[13.5px] text-text-2">
           {!assessed
             ? "Assess this job against your Master CV to see its fit."
             : job.applicationId
@@ -97,28 +151,7 @@ export function JobDetailPanel({
                 ? "Meets your threshold. Prepare a tailored CV and cover letter."
                 : "Below your threshold. Re-assess after updating your Master CV, or skip it."}
         </p>
-      </div>
-
-      <div className="mt-auto flex flex-col gap-2">
-        <Button variant="outline" onClick={onAssess} disabled={busy} loading={busy}>
-          {assessed ? "Re-assess fit" : "Assess fit"}
-        </Button>
-        {canPrepare ? (
-          <Button onClick={onPrepare} disabled={busy}>
-            Prepare application
-          </Button>
-        ) : null}
-        {job.applicationId ? (
-          <Button asChild variant="outline">
-            <Link href={`/applications/${job.applicationId}`}>Open application</Link>
-          </Button>
-        ) : null}
-        <Button asChild variant="ghost" className={cn("justify-start text-muted-foreground")}>
-          <a href={job.sourceUrl} target="_blank" rel="noopener noreferrer">
-            <ExternalLink className="size-4" aria-hidden /> Original posting
-          </a>
-        </Button>
-      </div>
-    </aside>
+      </section>
+    </div>
   );
 }
