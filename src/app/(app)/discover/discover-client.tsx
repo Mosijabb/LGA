@@ -62,6 +62,8 @@ interface SourceStatus {
   fetched: number;
   new: number;
   duplicates: number;
+  /** Skipped by a Job Preferences exclusion. */
+  excluded: number;
 }
 
 /** The subset of a discovery run the live status panel reads. */
@@ -387,7 +389,8 @@ export function DiscoverClient({
                   </Badge>
                   <span className="min-w-0 flex-1 truncate text-muted-foreground">{s.providerType}</span>
                   <span className="tabular-nums text-muted-foreground">
-                    {s.fetched} fetched · {s.new} new · {s.duplicates} dup
+                    {s.fetched} fetched · {s.new} new · {s.duplicates} already saved
+                    {s.excluded > 0 ? ` · ${s.excluded} excluded` : ""}
                     {s.status === "error" ? " · error" : ""}
                   </span>
                 </li>
@@ -592,6 +595,7 @@ function asSources(sourceResults: unknown): SourceStatus[] {
       fetched: Number(r.fetched ?? r.count ?? 0),
       new: Number(r.new ?? 0),
       duplicates: Number(r.duplicates ?? 0),
+      excluded: Number(r.excluded ?? 0),
     };
   });
 }
@@ -601,7 +605,9 @@ function summarizeRun(run: RunRecord): string {
   const sources = asSources(run.sourceResults);
   const failed = sources.filter((s) => s.status !== "ok").length;
   const fresh = sources.reduce((n, s) => n + s.new, 0);
-  const text = `Found ${run.discovered ?? 0} jobs, ${fresh} new, ${run.matched ?? 0} assessed.`;
+  const excluded = sources.reduce((n, s) => n + s.excluded, 0);
+  const skipped = excluded > 0 ? ` ${excluded} skipped by your exclusions.` : "";
+  const text = `Found ${run.discovered ?? 0} jobs, ${fresh} new, ${run.matched ?? 0} assessed.${skipped}`;
   return failed > 0 ? `${text} ${failed} source(s) did not respond successfully; see Settings.` : text;
 }
 

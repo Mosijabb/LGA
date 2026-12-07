@@ -303,7 +303,7 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                 <CardTitle>Salary Expectations</CardTitle>
                 <div className="ml-auto flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
                   <DollarSign className="size-3.5" aria-hidden />
-                  <span>Optional. Saved for your reference; discovery does not filter on it yet.</span>
+                  <span>Optional. Used in the fit score; postings paying below your minimum get a warning.</span>
                 </div>
               </div>
               </CardHeader>
@@ -355,7 +355,7 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                 <CardTitle>Excluded Companies</CardTitle>
                 <div className="ml-auto flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
                   <Shield className="size-3.5" aria-hidden />
-                  <span>Saved with your preferences; not yet applied to discovery</span>
+                  <span>Discovery skips these companies</span>
                 </div>
               </div>
               </CardHeader>
@@ -414,7 +414,7 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                 <CardTitle>Excluded Keywords</CardTitle>
                 <div className="ml-auto flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
                   <Shield className="size-3.5" aria-hidden />
-                  <span>Saved with your preferences; not yet applied to discovery</span>
+                  <span>Discovery skips jobs with these words in the title</span>
                 </div>
               </div>
               </CardHeader>

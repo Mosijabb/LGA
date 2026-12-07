@@ -24,6 +24,7 @@ import {
   DEFAULT_MIN_FIT_SCORE,
   getOrCreateWorkspaceSettings,
 } from "@/lib/db/repositories/workspace-settings";
+import { findExclusion, toSearchPreferences } from "@/lib/matching/preferences";
 
 export async function executeDiscoveryRun(input: {
   workspaceId: string;
@@ -77,6 +78,12 @@ export async function executeDiscoveryRun(input: {
     }
     const masterCv = masterCvResult.ok ? masterCvResult.data : null;
 
+    // Job Preferences: the fit threshold, and the exclusions discovery and
+    // automatic preparation apply.
+    const settingsResult = await getOrCreateWorkspaceSettings(input.workspaceId);
+    const minFitScore = settingsResult.ok ? settingsResult.data.minFitScore : DEFAULT_MIN_FIT_SCORE;
+    const preferences = toSearchPreferences(settingsResult.ok ? settingsResult.data : null);
+
     const { results, stats } = await runDiscovery({
       workspaceId: input.workspaceId,
       runId: input.runId,
@@ -105,6 +112,7 @@ export async function executeDiscoveryRun(input: {
         visaSponsorship: profile?.visaSponsorship ?? null,
         limit: 50,
       },
+      exclusions: preferences,
       // Persist live per-source progress so the client can poll it (and so a run
       // that outlives the request stays observable / resumable).
       onItem: async (update) => {
@@ -122,22 +130,22 @@ export async function executeDiscoveryRun(input: {
 
     // Assess every job that has no fit assessment yet, then prepare the ones that
     // meet the workspace threshold. Assessment is deterministic and needs no AI key.
+    // A job that matches an exclusion (already stored before the exclusion was
+    // added) is assessed but never prepared automatically.
     let matched = 0;
     let saved = 0;
     let prepared = 0;
-    const settingsResult = await getOrCreateWorkspaceSettings(input.workspaceId);
-    const minFitScore = settingsResult.ok ? settingsResult.data.minFitScore : DEFAULT_MIN_FIT_SCORE;
     if (masterCv) {
       const newJobs = await prisma.jobListing.findMany({
         where: { workspaceId: input.workspaceId, matches: { none: {} } },
         take: 200,
         orderBy: { firstSeenAt: "desc" },
-        select: { id: true },
+        select: { id: true, title: true, company: true },
       });
       for (const job of newJobs) {
-        const assessment = await assessJobFit({ workspaceId: input.workspaceId, jobId: job.id });
+        const assessment = await assessJobFit({ workspaceId: input.workspaceId, jobId: job.id, preferences });
         matched += 1;
-        if (meetsFitThreshold(assessment.score, minFitScore)) {
+        if (meetsFitThreshold(assessment.score, minFitScore) && !findExclusion(job, preferences)) {
           saved += 1;
           // Preparation failures are recorded per job and never abort the run.
           const outcome = await prepareApplicationForJob({
@@ -170,7 +178,7 @@ export async function executeDiscoveryRun(input: {
         saved,
         processedItems: results.length,
         failedItems: stats.failed,
-        sourceResults: { sources: results, prepared } as object,
+        sourceResults: { sources: results, prepared, excluded: stats.excluded } as object,
         finishedAt: new Date(),
       },
     });

@@ -10,6 +10,8 @@ import { prisma } from "@/lib/db/prisma";
 import { dbCall } from "./base";
 import type { DbResult } from "@/lib/db/errors";
 import type { WorkspaceSettings } from "@prisma/client";
+import { toSearchPreferences, type SearchPreferences } from "@/lib/matching/preferences";
+import { logger } from "@/lib/logger";
 
 export const DEFAULT_MIN_FIT_SCORE = 60;
 export const MIN_FIT_SCORE_BOUNDS = { min: 0, max: 100 } as const;
@@ -44,6 +46,20 @@ export async function getOrCreateWorkspaceSettings(workspaceId: string): Promise
     },
     { operation: "getOrCreateWorkspaceSettings", workspaceId }
   );
+}
+
+/**
+ * The workspace's exclusions and salary range, as discovery and matching apply
+ * them. A database error yields no preferences (and a log line) rather than
+ * failing a discovery or match run.
+ */
+export async function loadSearchPreferences(workspaceId: string): Promise<SearchPreferences> {
+  const result = await getOrCreateWorkspaceSettings(workspaceId);
+  if (!result.ok) {
+    logger.warn("workspace_settings.preferences_unavailable", { workspaceId, code: result.error.code });
+    return toSearchPreferences(null);
+  }
+  return toSearchPreferences(result.data);
 }
 
 /** Update the workspace's settings. Only the provided fields change. */

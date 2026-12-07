@@ -15,6 +15,12 @@ import { appErrors } from "@/lib/errors/app-error";
 import { masterCvToProfile, jobListingToInput } from "@/lib/matching/mappers";
 import { scoreMatch, DEFAULT_WEIGHTS } from "@/lib/matching/engine";
 import { getMasterCv, saveMatchAnalysis } from "@/lib/db/repositories/profile";
+import { loadSearchPreferences } from "@/lib/db/repositories/workspace-settings";
+import {
+  applySalaryPreferences,
+  withPreferenceConcerns,
+  type SearchPreferences,
+} from "@/lib/matching/preferences";
 
 export interface AssessmentResult {
   jobId: string;
@@ -28,8 +34,17 @@ export interface AssessmentResult {
   assessedAt: Date;
 }
 
-/** Assess one job. Persists the result (upsert) and returns the explanation. */
-export async function assessJobFit(input: { workspaceId: string; jobId: string }): Promise<AssessmentResult> {
+/**
+ * Assess one job. Persists the result (upsert) and returns the explanation.
+ * Job Preferences apply: the saved salary range is scored, and an excluded
+ * company or title keyword is reported as a concern. `preferences` can be passed
+ * by a caller that assesses many jobs, so they are loaded once.
+ */
+export async function assessJobFit(input: {
+  workspaceId: string;
+  jobId: string;
+  preferences?: SearchPreferences;
+}): Promise<AssessmentResult> {
   const job = await prisma.jobListing.findFirst({
     where: { id: input.jobId, workspaceId: input.workspaceId },
   });
@@ -42,13 +57,14 @@ export async function assessJobFit(input: { workspaceId: string; jobId: string }
     throw appErrors.validation("Create your Master CV before assessing job fit.");
   }
 
-  const profile = masterCvToProfile(masterCv, null);
+  const preferences = input.preferences ?? (await loadSearchPreferences(input.workspaceId));
+  const profile = applySalaryPreferences(masterCvToProfile(masterCv, null), preferences);
   const jobInput = jobListingToInput(job, {
     description: readDescription(job.rawPayload),
     requirements: readStringArray(job.rawPayload, "requirements"),
     responsibilities: readStringArray(job.rawPayload, "responsibilities"),
   });
-  const result = scoreMatch(profile, jobInput, DEFAULT_WEIGHTS);
+  const result = withPreferenceConcerns(scoreMatch(profile, jobInput, DEFAULT_WEIGHTS), jobInput, preferences);
 
   const saved = await saveMatchAnalysis({
     workspaceId: input.workspaceId,

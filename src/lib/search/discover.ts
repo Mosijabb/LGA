@@ -6,8 +6,9 @@
  *  2. Fetches jobs per connector, respecting per-run request limits.
  *  3. Computes a content hash and a canonical URL for each job.
  *  4. Deduplicates within the run and against the workspace.
- *  5. Ingests new listings and updates `lastSeenAt` for existing ones.
- *  6. Records per-item progress in the search run.
+ *  5. Skips postings that match a Job Preferences exclusion (company or title).
+ *  6. Ingests new listings and updates `lastSeenAt` for existing ones.
+ *  7. Records per-item progress in the search run.
  *
  # Deduplication
  * Jobs are keyed by `(sourceId, externalId)` at the DB level. For sources
@@ -28,6 +29,7 @@ import { upsertJobListing } from "@/lib/db/repositories/job-listing";
 import { getConnector } from "./connectors";
 import { canonicalJobKey } from "./pure";
 import { estimateCost } from "@/lib/db/money";
+import { findExclusion, type SearchPreferences } from "@/lib/matching/preferences";
 import type { SearchQueryContext } from "./types";
 
 export interface IngestStats {
@@ -35,6 +37,8 @@ export interface IngestStats {
   newListings: number;
   duplicates: number;
   failed: number;
+  /** Postings skipped because they match a Job Preferences exclusion. */
+  excluded: number;
 }
 
 /**
@@ -54,6 +58,8 @@ export interface SourceRunResult {
   new: number;
   /** Postings the workspace already had (skipped). */
   duplicates: number;
+  /** Postings skipped because they match an excluded company or title keyword. */
+  excluded: number;
 }
 
 /**
@@ -80,6 +86,8 @@ export async function runDiscovery(input: {
     requestLimit?: number;
   }>;
   query: SearchQueryContext;
+  /** Job Preferences exclusions: matching postings are not ingested. */
+  exclusions?: Pick<SearchPreferences, "excludedCompanies" | "excludedKeywords">;
   onItem?: (update: {
     total: number;
     processed: number;
@@ -93,11 +101,13 @@ export async function runDiscovery(input: {
   let duplicates = 0;
   let failed = 0;
   let processed = 0;
+  let excluded = 0;
+  const exclusions = input.exclusions ?? { excludedCompanies: [], excludedKeywords: [] };
 
   for (const source of input.sources) {
     const connector = getConnector(source.providerType);
     if (!connector) {
-      results.push({ sourceId: source.id, providerType: source.providerType, status: "error", message: `Unknown connector "${source.providerType}".`, fetched: 0, new: 0, duplicates: 0 });
+      results.push({ sourceId: source.id, providerType: source.providerType, status: "error", message: `Unknown connector "${source.providerType}".`, fetched: 0, new: 0, duplicates: 0, excluded: 0 });
       failed += 1;
       processed += 1;
       await input.onItem?.({ total: input.sources.length, processed, failed, results: [...results] });
@@ -107,6 +117,7 @@ export async function runDiscovery(input: {
     let fetched = 0;
     let sourceNew = 0;
     let sourceDuplicates = 0;
+    let sourceExcluded = 0;
     try {
       const outcome = await connector.fetch(
         {
@@ -124,6 +135,13 @@ export async function runDiscovery(input: {
         const contentHash = createHash("sha256").update(`${key}|${job.title}|${job.company}`).digest("hex");
         fetched += 1;
         discovered += 1;
+
+        // Job Preferences exclusions: never ingest an excluded company or title.
+        if (findExclusion(job, exclusions)) {
+          excluded += 1;
+          sourceExcluded += 1;
+          continue;
+        }
 
         // Try to upsert the job listing (idempotent on sourceId+externalId).
         // If the job already exists from another source, we get the existing listing
@@ -188,6 +206,7 @@ export async function runDiscovery(input: {
         fetched,
         new: sourceNew,
         duplicates: sourceDuplicates,
+        excluded: sourceExcluded,
       });
       if (outcome.status === "error") failed += 1;
     } catch {
@@ -200,6 +219,7 @@ export async function runDiscovery(input: {
         fetched,
         new: sourceNew,
         duplicates: sourceDuplicates,
+        excluded: sourceExcluded,
       });
     } finally {
       processed += 1;
@@ -207,7 +227,7 @@ export async function runDiscovery(input: {
     }
   }
 
-  return { results, stats: { discovered, newListings, duplicates, failed } };
+  return { results, stats: { discovered, newListings, duplicates, failed, excluded } };
 }
 
 /** Simple cost accounting note for a discovery run (no LLM cost; kept for symmetry). */

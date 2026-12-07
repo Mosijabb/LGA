@@ -16,6 +16,8 @@ import { logger } from "@/lib/logger";
 import { DEFAULT_WEIGHTS, scoreMatch } from "@/lib/matching/engine";
 import { jobListingToInput } from "@/lib/matching/mappers";
 import { loadMatchProfile } from "@/lib/matching/profile";
+import { applySalaryPreferences, withPreferenceConcerns } from "@/lib/matching/preferences";
+import { loadSearchPreferences } from "@/lib/db/repositories/workspace-settings";
 import { listJobListings, listJobListingsByIds } from "@/lib/db/repositories/job-listing";
 import {
   bulkUpsertMatchAnalyses,
@@ -71,7 +73,10 @@ export async function executeMatchRun(input: ExecuteMatchRunInput): Promise<Matc
 
     // Query ONLY the jobs that will be matched.
     const jobs = await loadTargetJobs(input);
-    const { profile, masterCv } = profileResult;
+    // Job Preferences: the saved salary range is scored and exclusions become concerns.
+    const preferences = await loadSearchPreferences(input.workspaceId);
+    const { masterCv } = profileResult;
+    const profile = applySalaryPreferences(profileResult.profile, preferences);
 
     // Score (pure, deterministic) and build one write payload per job. No
     // database round trip happens inside this loop.
@@ -81,7 +86,7 @@ export async function executeMatchRun(input: ExecuteMatchRunInput): Promise<Matc
         requirements: readStringArray(job.rawPayload, "requirements"),
         responsibilities: readStringArray(job.rawPayload, "responsibilities"),
       });
-      const result = scoreMatch(profile, jobInput, DEFAULT_WEIGHTS);
+      const result = withPreferenceConcerns(scoreMatch(profile, jobInput, DEFAULT_WEIGHTS), jobInput, preferences);
       return {
         workspaceId: input.workspaceId,
         jobId: job.id,
