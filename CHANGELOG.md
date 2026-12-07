@@ -1,5 +1,31 @@
 # Changelog
 
+## [Unreleased] — ship readiness (2026-12-07)
+
+### Security
+- SSRF hardening for user-supplied RSS/feed URLs: `lib/net/safe-fetch.ts`
+  (validated, DNS-pinned, per-hop redirect checks, 5 MB cap, deadlines) plus
+  save/test-time checks.
+- Sessions require a current workspace membership; revoked sessions are deleted.
+- `POST /api/agent/recover` never fails executions younger than 5 minutes.
+- One `fail()` helper that always hides internal messages; every path/query
+  parameter validated with zod (400 instead of 500/ignored filters).
+- `markConnectionSync` is workspace-scoped.
+
+### Added
+- Upstash Redis REST rate limiter (zero-dependency), selected when
+  `UPSTASH_REDIS_REST_URL`/`TOKEN` are set.
+- Startup environment validation (`src/instrumentation.ts`), fail closed in
+  production.
+- axe-core accessibility checks in the Playwright suite (light + dark).
+- `SHIP_CHECKLIST.md`, `docs/DECISIONS.md`.
+
+### Fixed
+- The AI rate limiter was re-created per request, so no limit was enforced.
+- Jobs workplace filter offered Hybrid/On-site, which the data cannot tell
+  apart; now Remote / Not remote / Not specified. Discover offers Any / Remote.
+- Mobile drawer and dialog backdrops turned light in dark mode (now `--scrim`).
+
 ## [Unreleased] — audit & fixes
 
 ### Fixed

@@ -16,6 +16,7 @@ import {
 } from "@/lib/db/repositories/providers";
 import { sealSecret } from "@/lib/security/crypto";
 import { getSourceProvider } from "@/features/job-discovery/source-registry";
+import { checkSourceEndpoint } from "@/lib/search/endpoint";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -52,6 +53,10 @@ export const POST = route(async ({ request, workspace }) => {
   if (!provider) {
     return fail(appErrors.validation(`Unknown job source type "${data.providerType}".`), 400);
   }
+  // SSRF: refuse private/loopback/metadata targets before the URL is stored.
+  const endpointError = await checkSourceEndpoint(data.providerType, data.endpoint);
+  if (endpointError) return fail(endpointError, 400);
+
   if (provider.requiresCredential && !data.secret) {
     // Credentials are required for the first save; later saves may omit the secret to keep it.
     const existing = (await listIntegrationConnections(workspace.workspaceId)).find(

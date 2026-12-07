@@ -10,7 +10,7 @@ type NativeInputProps = React.ComponentProps<"input">;
  * Text input.
  *
  * Matches reference design:
- * - Height 34px (h-[34px]), radius 6px (rounded-[6px])
+ * - Height 34px (h-[34px]), radius 6px (rounded-sm)
  * - White background, border, subtle shadow
  * - Focus ring with primary color
  *
@@ -24,7 +24,7 @@ const Input = React.forwardRef<HTMLInputElement, NativeInputProps & { error?: bo
       <input
         type={type}
         className={cn(
-          "h-[34px] w-full rounded-[6px] border border-border bg-card px-3 py-2 text-label shadow-[var(--shadow)]",
+          "h-[34px] w-full rounded-sm border border-border bg-card px-3 py-2 text-label shadow-subtle",
           "placeholder:text-muted-foreground",
           "transition-[border-color,box-shadow] duration-150",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",

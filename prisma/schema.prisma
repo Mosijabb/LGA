@@ -594,6 +594,9 @@ model ApplicationDocument {
 
   @@unique([applicationId, kind, version])
   @@index([applicationId, createdAt])
+  // Recent documents across a workspace (Home, Activity, Attention), newest
+  // first. Without it those lists scan every document of every workspace.
+  @@index([workspaceId, createdAt])
 }
 
 /// Per-workspace preferences used by discovery, fit assessment and preparation.

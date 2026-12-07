@@ -4,7 +4,7 @@
 // Turns raw application rows into what the Applications workspace needs: stage
 // grouping, filtering, sorting and a single, honest "next action" per row. No I/O
 // lives here, so the rules are unit-tested directly.
-import { APPLICATION_STATUSES, statusLabel } from "@/app/applications/status";
+import { APPLICATION_STATUSES, statusLabel } from "@/app/(app)/applications/status";
 import { meetsFitThreshold } from "./threshold";
 
 export type BadgeTone = "neutral" | "primary" | "success" | "warning" | "danger";

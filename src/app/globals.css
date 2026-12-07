@@ -38,6 +38,8 @@
   --line-soft: #eceef4;
   --surface: #ffffff;
   --sunken: #f1f2f6;
+  /* Backdrop behind drawers (reference .scrim); same value in both themes. */
+  --scrim: rgba(20, 23, 43, 0.38);
 }
 
 /* ---------- design tokens: dark ---------- */
@@ -50,9 +52,11 @@
   --muted-foreground: #8a90a6;
   --border: #2a2e42;
   --input: #2a2e42;
-  --ring: #7c74f0;
-  --primary: #7c74f0;
-  --primary-hover: #8b84f2;
+  --ring: #918bf3;
+  /* Lighter than the reference #7c74f0: #7c74f0 on --primary-soft is 3.74:1
+     (axe color-contrast, WCAG AA needs 4.5:1); #918bf3 is 4.79:1. */
+  --primary: #918bf3;
+  --primary-hover: #a29cf5;
   --primary-foreground: #0f111a;
   --primary-soft: #2a284a;
   --primary-line: #3d3a5e;
@@ -76,6 +80,7 @@
   --line-soft: #2a2e42;
   --surface: #161926;
   --sunken: #1e2130;
+  --scrim: rgba(20, 23, 43, 0.38);
 }
 
 /* ---------- tokens as Tailwind utilities ---------- */
@@ -111,6 +116,7 @@
   --color-sunken: var(--sunken);
   --color-line-soft: var(--line-soft);
   --color-text-2: var(--text-2);
+  --color-scrim: var(--scrim);
   --color-focus-ring: var(--ring);
   --color-border-strong: var(--muted-foreground);
   /* Aliases used by older components */

@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
  * Native-feeling select built on the Radix Select primitive.
  *
  * Matches reference design:
- * - Height 34px (h-[34px]), radius 6px (rounded-[6px])
+ * - Height 34px (h-[34px]), radius 6px (rounded-sm)
  * - Shadow, border, white background
  * - Custom chevron icon
  */
@@ -27,7 +27,7 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-[34px] w-full items-center justify-between gap-2 rounded-[6px] border border-border bg-card px-3 py-2 text-label font-medium",
+      "flex h-[34px] w-full items-center justify-between gap-2 rounded-sm border border-border bg-card px-3 py-2 text-label font-medium",
       "placeholder:text-muted-foreground",
       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
       "disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-muted",
@@ -53,7 +53,7 @@ const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        "relative z-modal max-h-96 min-w-[8rem] overflow-hidden rounded-[8px] border border-border bg-card shadow-[var(--shadow-pop)]",
+        "relative z-modal max-h-96 min-w-[8rem] overflow-hidden rounded border border-border bg-card shadow-modal",
         "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
         position === "popper" &&
           "data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1",

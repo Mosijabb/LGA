@@ -61,7 +61,7 @@ export const POST = route(async ({ request, workspace }) => {
     retryAttempts: data.retryAttempts ?? null,
     seal,
   });
-  return Response.json(ok({ account: { ...account, secretCiphertext: undefined, secretHint: undefined } }), { status: 201 });
+  return ok({ account: { ...account, secretCiphertext: undefined, secretHint: undefined } }, { status: 201 });
 });
 
 const idSchema = z.object({ id: z.string().min(1) });
@@ -74,5 +74,5 @@ export async function DELETE(request: Request) {
   const authedResult = await authed(request as never);
   if ("error" in authedResult) return authedResult.error;
   await deleteProviderAccount(authedResult.context.workspace.workspaceId, parsed.data.id);
-  return Response.json(ok({ deleted: true }));
+  return ok({ deleted: true });
 }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { route, ok, fail } from "@/lib/api/handlers";
+import { appErrors } from "@/lib/errors/app-error";
 import { queueAgentTask, listExecutions, type StartAgentTaskInput } from "@/lib/agent/runtime";
 import type { TaskName } from "@/lib/model-router/resolve";
 
@@ -27,7 +28,7 @@ export const POST = route(async ({ request, workspace }) => {
   const body = await request.json().catch(() => null);
   const parsed = startSchema.safeParse(body ?? {});
   if (!parsed.success) {
-    return fail({ message: "Invalid start request." } as never, 400);
+    return fail(appErrors.validation("Invalid start request."), 400);
   }
 
   const input: StartAgentTaskInput = {

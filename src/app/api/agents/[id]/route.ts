@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 import { route, ok, fail } from "@/lib/api/handlers";
+import { parseIdParam } from "@/lib/api/params";
+import { appErrors } from "@/lib/errors/app-error";
 import { getAgent, updateAgent, listAgentTaskModels } from "@/lib/db/repositories/agents";
 
 const patchSchema = z.object({
@@ -11,20 +13,11 @@ const patchSchema = z.object({
 
 export const dynamic = "force-dynamic";
 
-async function requireId(params: Promise<Record<string, string>> | undefined): Promise<string> {
-  const resolved = await params;
-  const id = resolved?.id;
-  if (!id) {
-    throw new Error("Missing agent id.");
-  }
-  return id;
-}
-
 export const GET = route(async ({ workspace, params }) => {
-  const id = await requireId(params);
+  const id = await parseIdParam(params);
   const agent = await getAgent(workspace.workspaceId, id);
   if (!agent) {
-    return fail({ message: "Agent not found." } as never, 404);
+    return fail(appErrors.notFound("Agent not found."), 404);
   }
   return ok({
     agent: { ...agent, taskModels: await listAgentTaskModels(agent.id) },
@@ -32,16 +25,16 @@ export const GET = route(async ({ workspace, params }) => {
 });
 
 export const PATCH = route(async ({ request, workspace, params }) => {
-  const id = await requireId(params);
+  const id = await parseIdParam(params);
   const body = await request.json().catch(() => null);
   const parsed = patchSchema.safeParse(body ?? {});
   if (!parsed.success) {
-    return fail({ message: "Invalid patch input." } as never, 400);
+    return fail(appErrors.validation("Invalid patch input."), 400);
   }
 
   const agent = await getAgent(workspace.workspaceId, id);
   if (!agent) {
-    return fail({ message: "Agent not found." } as never, 404);
+    return fail(appErrors.notFound("Agent not found."), 404);
   }
 
   const updated = await updateAgent(workspace.workspaceId, id, {
@@ -54,10 +47,10 @@ export const PATCH = route(async ({ request, workspace, params }) => {
 });
 
 export const DELETE = route(async ({ workspace, params }) => {
-  const id = await requireId(params);
+  const id = await parseIdParam(params);
   const agent = await getAgent(workspace.workspaceId, id);
   if (!agent) {
-    return fail({ message: "Agent not found." } as never, 404);
+    return fail(appErrors.notFound("Agent not found."), 404);
   }
 
   // Archive rather than delete: execution history must be preserved.

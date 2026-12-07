@@ -55,6 +55,20 @@ export const POST = route(async ({ request, workspace }) => {
     return fail(profileResult.error, profileResult.error.status);
   }
 
+  // `profileId` names a saved search profile (SearchRun.profileId). It comes
+  // from the request, so it must belong to this workspace: otherwise the run
+  // would link (and GET /api/search/runs/[id] would return) another
+  // workspace's profile.
+  let searchProfileId: string | null = null;
+  if (parsed.data.profileId) {
+    const profile = await prisma.jobSearchProfile.findFirst({
+      where: { id: parsed.data.profileId, workspaceId: workspace.workspaceId },
+      select: { id: true },
+    });
+    if (!profile) return fail(appErrors.notFound("Search profile not found."), 404);
+    searchProfileId = profile.id;
+  }
+
   // 2. Query ONLY the jobs that will be matched (no fetch-all then filter).
   const jobIds: string[] = [];
   if (parsed.data.jobId) {
@@ -77,7 +91,7 @@ export const POST = route(async ({ request, workspace }) => {
   const run = await prisma.searchRun.create({
     data: {
       workspaceId: workspace.workspaceId,
-      profileId: parsed.data.profileId ?? null,
+      profileId: searchProfileId,
       trigger: "match",
       status: "QUEUED",
       totalItems: jobIds.length,
@@ -89,7 +103,10 @@ export const POST = route(async ({ request, workspace }) => {
     executeMatchRun({
       workspaceId: workspace.workspaceId,
       runId: run.id,
-      profileId: parsed.data.profileId ?? null,
+      // The runner's `profileId` is the Master CV a score was computed from
+      // (MatchAnalysis.profileId), not a search profile: let it use the CV it
+      // loads itself.
+      profileId: null,
       jobIds,
     }).catch((error) => {
       logger.error("match.run_background_failed", { runId: run.id, error: String(error) });

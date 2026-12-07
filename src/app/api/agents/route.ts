@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { route, ok, fail } from "@/lib/api/handlers";
+import { appErrors } from "@/lib/errors/app-error";
 import { createAgent, listAgentsByWorkspace, listAgentTaskModels } from "@/lib/db/repositories/agents";
 
 const createSchema = z.object({
@@ -26,7 +27,7 @@ export const POST = route(async ({ request, workspace }) => {
   const body = await request.json().catch(() => null);
   const parsed = createSchema.safeParse(body ?? {});
   if (!parsed.success) {
-    return fail({ message: "Invalid agent input." } as never, 400);
+    return fail(appErrors.validation("Invalid agent input."), 400);
   }
 
   const agent = await createAgent({

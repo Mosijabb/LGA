@@ -7,7 +7,7 @@ import {
   nextActionFor,
   type PipelineRow,
 } from "@/features/applications/pipeline";
-import { APPLICATION_STATUSES } from "@/app/applications/status";
+import { APPLICATION_STATUSES } from "@/app/(app)/applications/status";
 
 function row(overrides: Partial<PipelineRow> = {}): PipelineRow {
   return {

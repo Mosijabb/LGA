@@ -8,7 +8,7 @@ import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { APPLICATION_STATUSES } from "@/app/applications/status";
+import { APPLICATION_STATUSES } from "@/app/(app)/applications/status";
 
 import type { PipelineFilters, SortKey } from "./pipeline";
 
@@ -63,7 +63,7 @@ export function ApplicationsToolbar({
             placeholder="Search role or company"
             value={filters.search}
             onChange={(e) => patchFilters({ search: e.target.value })}
-            className="h-[34px] bg-card pl-[34px] text-[13.5px] shadow-[var(--shadow)]"
+            className="h-[34px] bg-card pl-[34px] text-[13.5px] shadow-subtle"
           />
         </div>
         <FilterSelect
@@ -105,7 +105,7 @@ export function ApplicationsToolbar({
           aria-pressed={filters.status === "ALL"}
           onClick={() => patchFilters({ status: "ALL" })}
           className={cn(
-            "inline-flex h-7 items-center gap-1.5 rounded-[6px] border px-2.5 text-[12.5px] font-medium transition-colors",
+            "inline-flex h-7 items-center gap-1.5 rounded-sm border px-2.5 text-[12.5px] font-medium transition-colors",
             filters.status === "ALL"
               ? "border-primary-line bg-primary-soft text-primary"
               : "border-border bg-card text-text-2 hover:bg-sunken"
@@ -125,7 +125,7 @@ export function ApplicationsToolbar({
               aria-pressed={active}
               onClick={() => patchFilters({ status: active ? "ALL" : s.id })}
               className={cn(
-                "inline-flex h-7 items-center gap-1.5 rounded-[6px] border px-2.5 text-[12.5px] font-medium transition-colors",
+                "inline-flex h-7 items-center gap-1.5 rounded-sm border px-2.5 text-[12.5px] font-medium transition-colors",
                 active
                   ? "border-primary-line bg-primary-soft text-primary"
                   : "border-border bg-card text-text-2 hover:bg-sunken"

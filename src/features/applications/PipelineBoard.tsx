@@ -8,7 +8,7 @@ import { Eye, EyeOff, ListChecks } from "lucide-react";
 
 import { FitMeter } from "@/components/ui/fit-meter";
 import { cn } from "@/lib/utils";
-import { APPLICATION_STATUSES, statusLabel } from "@/app/applications/status";
+import { APPLICATION_STATUSES, statusLabel } from "@/app/(app)/applications/status";
 
 import { CompanyLogo } from "./company-logo";
 import { PIPELINE_STAGES, STATUS_TONE, nextActionFor, type PipelineRow } from "./pipeline";
@@ -59,7 +59,7 @@ export function PipelineBoard<T extends PipelineRow>({
           <section
             key={stage}
             aria-label={`${statusLabel(stage)}, ${count}`}
-            className="flex max-h-[calc(100dvh-260px)] min-h-60 w-[248px] shrink-0 flex-col rounded-[12px] bg-sunken p-2"
+            className="flex max-h-[calc(100dvh-260px)] min-h-60 w-[248px] shrink-0 flex-col rounded-lg bg-sunken p-2"
           >
             <h3 className="flex items-center gap-2 px-1.5 pb-2.5 pt-1.5 text-[13px] font-[620] text-foreground">
               <i aria-hidden className={cn("size-1.5 rounded-full", DOT[STATUS_TONE[stage] ?? "neutral"])} />
@@ -73,7 +73,7 @@ export function PipelineBoard<T extends PipelineRow>({
                   <li
                     key={row.id}
                     className={cn(
-                      "rounded-[8px] border bg-card p-3 shadow-[var(--shadow)] transition-colors",
+                      "rounded border bg-card p-3 shadow-subtle transition-colors",
                       active ? "border-primary-line shadow-[inset_3px_0_0_var(--primary)]" : "border-border"
                     )}
                   >
@@ -143,7 +143,7 @@ export function PipelineBoard<T extends PipelineRow>({
         type="button"
         onClick={() => setShowEmpty((v) => !v)}
         aria-pressed={showEmpty}
-        className="mt-2 inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-[13px] text-muted-foreground transition-colors hover:bg-sunken hover:text-foreground"
+        className="mt-2 inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-[13px] text-muted-foreground transition-colors hover:bg-sunken hover:text-foreground"
       >
         {showEmpty ? <EyeOff className="size-3.5" aria-hidden /> : <Eye className="size-3.5" aria-hidden />}
         {showEmpty ? "Hide empty stages" : `Show ${hiddenCount} empty ${hiddenCount === 1 ? "stage" : "stages"}`}

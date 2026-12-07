@@ -40,10 +40,10 @@ export function CvImportRow({ item, busy, textOpen, onRetry, onToggleText, onBui
   ].filter(Boolean);
 
   return (
-    <li className="space-y-3 rounded-[8px] border border-border bg-background p-3.5">
+    <li className="space-y-3 rounded border border-border bg-background p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-[8px] bg-card text-muted-foreground ring-1 ring-border">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded bg-card text-muted-foreground ring-1 ring-border">
             <FileText aria-hidden className="size-5" />
           </span>
           <div className="min-w-0">

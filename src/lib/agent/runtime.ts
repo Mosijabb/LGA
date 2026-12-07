@@ -20,6 +20,13 @@ import type { ExecutionStatus, AttemptStatus } from "@prisma/client";
 
 const STUCK_AFTER_MS = 10 * 60 * 1000;
 
+/**
+ * Executions younger than this are never "recovered" (marked FAILED), whatever
+ * the caller asks for: a healthy run can take minutes, and a user must not be
+ * able to fail their own in-flight work with `olderThanMs=1`.
+ */
+export const MIN_RECOVERY_AGE_MS = 5 * 60 * 1000;
+
 export interface StartAgentTaskInput {
   workspaceId: string;
   agentId?: string | null;
@@ -235,13 +242,20 @@ export async function listExecutions(workspaceId: string, options?: { agentId?: 
 /**
  * Recover executions left in PENDING/RUNNING after an application restart.
  * Marks them FAILED (never deletes) so they can be inspected and restarted.
+ *
+ * Scoped to one workspace: a request may only fail its own workspace's
+ * executions, never another tenant's.
  */
-export async function recoverStuckExecutions(options?: { olderThanMs?: number }): Promise<Array<{ id: string; task: string }>> {
-  const olderThanMs = options?.olderThanMs ?? STUCK_AFTER_MS;
+export async function recoverStuckExecutions(options: {
+  workspaceId: string;
+  olderThanMs?: number;
+}): Promise<Array<{ id: string; task: string }>> {
+  const olderThanMs = Math.max(options.olderThanMs ?? STUCK_AFTER_MS, MIN_RECOVERY_AGE_MS);
   const cutoff = new Date(Date.now() - olderThanMs);
 
   const stuck = await prisma.agentExecution.findMany({
     where: {
+      workspaceId: options.workspaceId,
       status: { in: ["PENDING", "RUNNING"] as const },
       startedAt: { lt: cutoff },
     },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { reportToCsv, type ActivityReport } from "@/features/reports/activity-report";
+import { csvField, reportToCsv, type ActivityReport } from "@/features/reports/activity-report";
 
 const report: ActivityReport = {
   from: "2026-01-01",
@@ -44,5 +44,33 @@ describe("reportToCsv", () => {
     const empty: ActivityReport = { ...report, rows: [], totals: { ...report.totals, total: 0 } };
     const csv = reportToCsv(empty);
     expect(csv.trim().split("\r\n")).toHaveLength(1);
+  });
+
+  it("neutralizes spreadsheet formulas from third-party job data (CSV injection)", () => {
+    const hostile: ActivityReport = {
+      ...report,
+      rows: [
+        {
+          ...report.rows[0]!,
+          jobTitle: '=HYPERLINK("https://evil.example","Click")',
+          company: "+cmd|' /C calc'!A0",
+          location: "@SUM(1+1)",
+          note: "-2+3",
+        },
+      ],
+    };
+    const line = reportToCsv(hostile).trim().split("\r\n")[1]!;
+    // Every hostile cell starts with an apostrophe, so it is text, not a formula.
+    expect(line).toContain(`"'=HYPERLINK(""https://evil.example"",""Click"")"`);
+    expect(line).toContain("'+cmd|' /C calc'!A0");
+    expect(line).toContain("'@SUM(1+1)");
+    expect(line).toContain("'-2+3");
+  });
+
+  it("leaves ordinary values (dates, scores, text) untouched", () => {
+    expect(csvField("2026-01-10")).toBe("2026-01-10");
+    expect(csvField("82")).toBe("82");
+    expect(csvField("Senior Engineer")).toBe("Senior Engineer");
+    expect(csvField("\tTabbed")).toBe("'\tTabbed");
   });
 });

@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { FitMeter } from "@/components/ui/fit-meter";
 import { cn } from "@/lib/utils";
-import { APPLICATION_STATUSES, statusLabel } from "@/app/applications/status";
+import { APPLICATION_STATUSES, statusLabel } from "@/app/(app)/applications/status";
 
 import { CompanyLogo } from "./company-logo";
 import { STATUS_TONE, nextActionFor, type BadgeTone, type PipelineRow } from "./pipeline";

@@ -206,9 +206,16 @@ export async function buildActivityReport(input: BuildActivityReportInput): Prom
 }
 
 /** Escape a CSV field: wrap in quotes and double internal quotes. */
-function csvField(value: string): string {
-  const needsQuotes = /[",\n\r]/.test(value);
-  const escaped = value.replace(/"/g, '""');
+/**
+ * One CSV cell. Job titles, companies and locations come from third-party job
+ * feeds, so a value such as `=HYPERLINK(...)` must not run as a formula when the
+ * file is opened in a spreadsheet: cells that start with a formula trigger
+ * (= + - @ tab CR) get a leading apostrophe (OWASP "CSV injection").
+ */
+export function csvField(value: string): string {
+  const neutralized = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  const needsQuotes = /[",\n\r]/.test(neutralized);
+  const escaped = neutralized.replace(/"/g, '""');
   return needsQuotes ? `"${escaped}"` : escaped;
 }
 

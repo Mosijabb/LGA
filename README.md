@@ -41,8 +41,10 @@ workflow runs end to end and production requires sign-in.
 
 - Excluded companies/keywords and the salary range are saved in Job Preferences
   but not yet applied by discovery or matching (the page says so).
-- Score sorting on Jobs ranks all matching jobs in memory per request; fine for
-  thousands of jobs, revisit for much larger workspaces.
+- Listings only record whether a job is remote (or that the source did not
+  say), so the Jobs filter offers Remote / Not remote / Not specified, and
+  Discover can only ask sources for remote jobs. A Hybrid/On-site preference
+  is used by matching, not as a filter.
 - `/matches` (fit assessments) and `/job-sources` still exist but are not in the
   navigation; Jobs, Discover and Settings cover them.
 
@@ -62,7 +64,8 @@ workflow runs end to end and production requires sign-in.
 | Theme | `next-themes` (light / dark / system) |
 | Toasts | Sonner |
 | AI gateway | `@openrouter/sdk` (server-side only) |
-| Database | *Planned* — Prisma + PostgreSQL (Neon managed in production, Docker PostgreSQL 16 locally) |
+| Database | Prisma 6 + PostgreSQL (Neon in production, Docker PostgreSQL 16 locally) |
+| Rate limiting | Upstash Redis REST (production), in-memory (development) |
 | Testing | Vitest + React Testing Library + Playwright |
 | Deployment | Vercel |
 | Package manager | npm |
@@ -97,8 +100,21 @@ npm run test:e2e     # Playwright E2E tests
 
 Copy `.env.example` to `.env` and fill in the values:
 
+The server validates its environment once at startup (`src/instrumentation.ts`
+→ `src/lib/env/validate.ts`). In production a missing or malformed required
+variable stops the server with a list of variable names (never values).
+`SHIP_CHECKLIST.md` lists every production variable and how to generate it.
+
 | Variable | Required | Description |
 | --- | --- | --- |
+| `DATABASE_URL` | Yes (production) | Pooled PostgreSQL URL used by the app |
+| `DIRECT_URL` | For migrations | Direct (non-pooled) URL used by `prisma migrate deploy` |
+| `LGA_SESSION_SECRET` | Yes (production) | ≥ 32 chars, `openssl rand -hex 32` |
+| `LGA_ENCRYPTION_KEY` | Yes (production) | ≥ 32 chars, `openssl rand -base64 32`; must differ from the session secret |
+| `BLOB_READ_WRITE_TOKEN` | For CV import on Vercel | Vercel Blob store token |
+| `LGA_STORAGE_DRIVER` | No | `blob` or `fs` (fs is refused on Vercel) |
+| `LGA_SHARED_WORKSPACE` | No | Open-access mode outside production (default on); ignored in production |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | For AI in production | Shared rate limiter (set both) |
 | `NEXT_PUBLIC_APP_NAME` | No | Application name shown in the UI |
 | `NEXT_PUBLIC_APP_URL` | No | Application URL |
 | `OPENROUTER_API_KEY` | Yes* | OpenRouter API key (server-side only — never `NEXT_PUBLIC_`) |
@@ -113,7 +129,7 @@ Copy `.env.example` to `.env` and fill in the values:
 | `OPENROUTER_TIMEOUT_MS` | No | Request timeout in ms (default: 30000) |
 | `RATE_LIMIT_MAX` | No | Max requests per window (default: 10) |
 | `RATE_LIMIT_WINDOW_MS` | No | Window length in ms (default: 60000) |
-| `RATE_LIMIT_PERSISTENT` | No | Must be `true` in production to enable AI |
+| `RATE_LIMIT_PERSISTENT` | No | Production without Upstash: `true` accepts a per-instance in-memory AI limit (warning at startup) |
 
 \* Required only if you enable AI features (`AI_API_ENABLED=true`).
 
@@ -127,11 +143,11 @@ Copy `.env.example` to `.env` and fill in the values:
 3. Set `OPENROUTER_DEFAULT_MODEL` to a model you want to use by default.
 4. Set `OPENROUTER_ALLOWED_MODELS` to a comma-separated operator allowlist
    (see [Model access policy](#model-access-policy-selection-vs-authorization)).
-5. Set `AI_API_ENABLED=true` only after configuring a persistent rate limiter
-   (see `src/lib/ai/rate-limit`).
+5. Set `AI_API_ENABLED=true` only after setting `UPSTASH_REDIS_REST_URL` and
+   `UPSTASH_REDIS_REST_TOKEN` (shared rate limiter, see `src/lib/ai/rate-limit`).
 6. For the AI Playground, also set `AI_DEMO_ENABLED=true`.
 
-The app currently runs without a database and without an OpenRouter API key:
+The app runs without an OpenRouter API key (it needs PostgreSQL):
 AI endpoints are disabled by default (`AI_API_ENABLED=false`) and return a
 "not configured" response rather than failing the app.
 
@@ -157,7 +173,9 @@ configuration layer later without changing the selection logic.
 
 1. **Database.** Create a Neon PostgreSQL database. Set `DATABASE_URL` (pooled)
    and `DIRECT_URL` (direct) and apply migrations from your machine:
-   `npx prisma migrate deploy` (with `DATABASE_URL`/`DIRECT_URL` pointing at Neon).
+   `npm run db:deploy` (with `DATABASE_URL`/`DIRECT_URL` exported for Neon).
+   The Vercel build does **not** run migrations; repeat this before every deploy
+   that adds a file under `prisma/migrations` (see `SHIP_CHECKLIST.md`).
 2. **Secrets** (Vercel project, Production environment, server-side):
    - `LGA_SESSION_SECRET` (`openssl rand -hex 32`) — required for sign-in.
    - `LGA_ENCRYPTION_KEY` (`openssl rand -base64 32`) — encrypts job-source keys.
@@ -207,7 +225,10 @@ DATABASE_URL="postgresql://skip@127.0.0.1:1/none" npm run test
 Tests that call live third-party APIs (the Greenhouse discovery step of the MVP
 workflow test) are opt-in: set `RUN_LIVE_TESTS=1`.
 
-E2E tests run against `E2E_BASE_URL` or a server Playwright starts. When sign-in
+E2E tests run against `E2E_BASE_URL` or a server Playwright starts. They
+include an axe-core accessibility pass (`tests/e2e/a11y.spec.ts`, WCAG 2.1
+A/AA) over the main pages in light and dark mode; serious or critical
+violations fail the run. When sign-in
 is required (production builds, as in CI) the app-shell tests sign in with
 `E2E_EMAIL` / `E2E_PASSWORD` and are skipped without them; the smoke test then
 checks the sign-in page.

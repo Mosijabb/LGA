@@ -49,7 +49,7 @@ export function FilterSearch({
         placeholder={placeholder ?? label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-[34px] bg-card pl-[34px] text-[13.5px] shadow-[var(--shadow)]"
+        className="h-[34px] bg-card pl-[34px] text-[13.5px] shadow-subtle"
       />
     </div>
   );
@@ -94,7 +94,7 @@ export function FilterField({
   ...input
 }: { id: string; label: string; className?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <div className="flex h-[34px] items-center gap-2 rounded-[6px] border border-border bg-card pl-3 pr-1 text-[13.5px] font-medium shadow-[var(--shadow)]">
+    <div className="flex h-[34px] items-center gap-2 rounded-sm border border-border bg-card pl-3 pr-1 text-[13.5px] font-medium shadow-subtle">
       <label htmlFor={id} className="whitespace-nowrap text-text-2">
         {label}
       </label>

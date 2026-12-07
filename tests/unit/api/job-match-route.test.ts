@@ -36,7 +36,7 @@ vi.mock("@/lib/matching/profile", () => ({
 
 // The durable run row is the only direct Prisma call the route makes.
 vi.mock("@/lib/db/prisma", () => ({
-  prisma: { searchRun: { create: vi.fn() } },
+  prisma: { searchRun: { create: vi.fn() }, jobSearchProfile: { findFirst: vi.fn() } },
 }));
 
 // Matching runs in the background; assert the route enqueues it.
@@ -81,6 +81,7 @@ const mockGetJobListing = vi.mocked(getJobListing);
 const mockListJobListings = vi.mocked(listJobListings);
 const mockExecuteMatchRun = vi.mocked(executeMatchRun);
 const mockCreateRun = vi.mocked(prisma.searchRun.create);
+const mockFindSearchProfile = vi.mocked(prisma.jobSearchProfile.findFirst);
 
 const profileResult = {
   ok: true as const,
@@ -203,6 +204,31 @@ describe("POST /api/jobs/match", () => {
     const res = await callHandler(POST, makeRequest({ jobId: "missing" }));
     expect(res.status).toBe(404);
     expect(mockCreateRun).not.toHaveBeenCalled();
+  });
+
+  it("rejects a search profile from another workspace (no cross-workspace link)", async () => {
+    mockFindSearchProfile.mockResolvedValue(null as never);
+
+    const res = await callHandler(POST, makeRequest({ profileId: "profile_other_ws" }));
+    expect(res.status).toBe(404);
+    expect(mockFindSearchProfile).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "profile_other_ws", workspaceId: "ws_123" } })
+    );
+    expect(mockCreateRun).not.toHaveBeenCalled();
+    expect(mockExecuteMatchRun).not.toHaveBeenCalled();
+  });
+
+  it("links an own search profile to the run but scores against the Master CV", async () => {
+    mockFindSearchProfile.mockResolvedValue({ id: "profile_1" } as never);
+    mockListJobListings.mockResolvedValue({ ok: true, data: { listings: [listingFixture], total: 1 } } as never);
+
+    const res = await callHandler(POST, makeRequest({ profileId: "profile_1" }));
+    expect(res.status).toBe(202);
+    expect(mockCreateRun).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ workspaceId: "ws_123", profileId: "profile_1" }) })
+    );
+    // MatchAnalysis.profileId references a Master CV, never a search profile.
+    expect(mockExecuteMatchRun).toHaveBeenCalledWith(expect.objectContaining({ profileId: null }));
   });
 
   it("returns 400 for an invalid body", async () => {

@@ -56,7 +56,7 @@
 | Component | Props | Notes |
 | --- | --- | --- |
 | `AppShell` | `children`, `groups`, `header`, `brand`, `className` | Responsive sidebar (240px, collapsible to 56px) + header, mobile drawer |
-| `AppLayout` | `children`, `className`, `currentLabel` | Client wrapper that renders `AppShell` with the shared nav tree + theme toggle + automation status chip + command palette + attention indicator |
+| `AppLayout` | `children`, `className` | Client wrapper that renders `AppShell` with the shared nav tree, brand and theme toggle. Rendered once by `src/app/(app)/layout.tsx` (pages do not wrap themselves); the breadcrumb label comes from the path |
 | `Sidebar` | `groups`, `currentPath`, `onNavigate`, `collapsed`, `className` | Configuration-driven navigation |
 | `Header` | `title`, `breadcrumbs`, `actions`, `className` | Page header bar |
 | `PageHeader` | `title`, `description`, `breadcrumbs`, `actions`, `metadata`, `className` | Canonical page heading |
@@ -64,7 +64,7 @@
 | `SectionToolbar` | `children`, native div props | Right-aligned controls |
 
 `appNavGroups` (in `src/features/layout.ts`) is the single source of truth for
-the application navigation tree, shared by every page wrapped in `AppLayout`.
+the application navigation tree, shared by every page in the `(app)` route group.
 
 Navigation (Task 4A): Home, Jobs, Applications, CV and Profile, Activity, Settings.
 Reports is a tab inside Applications. Sources is a section inside Settings.
@@ -134,18 +134,18 @@ empty.
 | `/activity` | Activity timeline — to be built |
 | `/settings` | Settings with Sources section (max 1100px) — to be updated |
 
-## Design tokens reference (Task 4A)
+## Design tokens reference
 
-- **Base font**: 14px (Inter variable)
-- **Table font**: 13px, tabular numbers
-- **Page title**: 20px semibold
-- **Radius**: max 8px (sm=4px, md=6px, lg=8px)
-- **Accent color**: `--primary` (purple)
-- **Status colors**: success, warning, danger, info, in-progress (all with light/dark tokens)
-- **Score bands**: excellent, strong, moderate, weak (tokens)
-- **Pipeline stages**: new, screening, interviewing, offer, rejected, archived (tokens)
-- **Borders over shadows**: `--border`, `--border-strong` preferred
-- **Spacing**: 4px base scale, compact paddings (p-1 to p-2)
+See `DESIGN.md` (source of truth: `src/app/globals.css`, from `design/reference.html`).
+
+- **Base font**: 14px Inter, tabular numbers
+- **Page title**: 22px / 650 (`text-page-title`)
+- **Radius**: `rounded-sm` 6px (controls), `rounded` 8px, `rounded-lg` 12px (cards)
+- **Accent color**: `--primary` (indigo `#4f46e5` light, `#7c74f0` dark)
+- **Status colors**: success, warning, destructive (each with a `-soft` background); info is an alias of primary
+- **Score bands / pipeline stages**: mapped onto the status colours (no dedicated tokens)
+- **Borders over shadows**: `--border`, `--line-soft`; shadows `shadow-subtle`, `shadow-modal`
+- **Spacing**: Tailwind 4px scale
 
 ## Naming conventions
 

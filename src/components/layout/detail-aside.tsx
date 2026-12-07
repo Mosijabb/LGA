@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -37,20 +37,35 @@ export function DetailAside({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
+  // Below xl the panel is an overlay drawer: move keyboard focus into it when it
+  // opens and hand it back to the row that opened it when it closes. At xl it
+  // is an inline column, so focus stays where the user is.
+  const asideRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!open || window.matchMedia("(min-width: 80rem)").matches) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    asideRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [open]);
+
   return (
     <>
       {open ? (
-        <div aria-hidden className="fixed inset-0 z-40 bg-[rgba(20,23,43,0.38)] xl:hidden" onClick={onClose} />
+        <div aria-hidden className="fixed inset-0 z-40 bg-scrim xl:hidden" onClick={onClose} />
       ) : null}
       <aside
+        ref={asideRef}
+        tabIndex={-1}
         aria-label={label}
         className={cn(
-          "overflow-auto overscroll-contain border-border bg-card",
+          "overflow-auto overscroll-contain border-border bg-card focus:outline-none",
           // drawer (below xl)
-          "fixed inset-y-0 right-0 z-50 w-[min(460px,100%)] border-l shadow-[var(--shadow-pop)] transition-transform duration-[250ms] ease-[cubic-bezier(.2,.7,.2,1)]",
+          "fixed inset-y-0 right-0 z-50 w-[min(460px,100%)] border-l shadow-modal transition-transform duration-[250ms] ease-[cubic-bezier(.2,.7,.2,1)]",
           open ? "translate-x-0" : "translate-x-[102%]",
           // column (xl and up)
-          "xl:sticky xl:top-[68px] xl:z-auto xl:max-h-[calc(100vh-84px)] xl:w-auto xl:translate-x-0 xl:rounded-[12px] xl:border xl:shadow-[var(--shadow)] xl:transition-none",
+          "xl:sticky xl:top-[68px] xl:z-auto xl:max-h-[calc(100vh-84px)] xl:w-auto xl:translate-x-0 xl:rounded-lg xl:border xl:shadow-subtle xl:transition-none",
           hideColumnWhenClosed && !open && "xl:hidden"
         )}
       >

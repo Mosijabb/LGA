@@ -34,6 +34,8 @@ function keywordTerms(query: SearchQueryContext): string[] {
 function searchString(query: SearchQueryContext): string {
   return keywordTerms(query).join(" ");
 }
+import { safeFetch } from "@/lib/net/safe-fetch";
+
 import type { FetchResult, JobConnector, JobSourceConfig, NormalizedJob, SearchQueryContext } from "./types";
 
 const USER_AGENT = "LagomiumJobAgent/1.0 (+https://lagomium.local)";
@@ -308,6 +310,16 @@ function adzunaToNormalized(item: Record<string, unknown>, country: string): Nor
 }
 
 // --- RSS / custom URL -------------------------------------------------------
+// The feed URL is the only user-controlled host any connector contacts (every
+// other connector builds its URL on a fixed https origin), so it goes through
+// `safeFetch`: private/loopback/link-local/metadata addresses are refused on
+// every redirect hop, the connection is pinned to the validated IP, and the
+// body is capped at 5 MB.
+
+const FEED_HEADERS = {
+  "User-Agent": USER_AGENT,
+  Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.1",
+};
 
 const rss: JobConnector = {
   providerType: "rss",
@@ -316,14 +328,9 @@ const rss: JobConnector = {
   async test(config) {
     try {
       if (!config.endpoint) return { ok: false, message: "A feed URL is required." };
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 15_000);
-      try {
-        const res = await fetch(config.endpoint, { headers: { "User-Agent": USER_AGENT }, signal: controller.signal });
-        return { ok: res.ok, message: res.ok ? "Feed reachable." : `HTTP ${res.status}` };
-      } finally {
-        clearTimeout(timer);
-      }
+      // User-supplied URL: SSRF-hardened fetch (validated, pinned, size/time capped).
+      const res = await safeFetch(config.endpoint, { headers: FEED_HEADERS, timeoutMs: 15_000 });
+      return { ok: res.ok, message: res.ok ? "Feed reachable." : `HTTP ${res.status}` };
     } catch (error) {
       return { ok: false, message: safeMessage(error) };
     }
@@ -331,16 +338,9 @@ const rss: JobConnector = {
   async fetch(config, query) {
     if (!config.endpoint) return { jobs: [], status: "error", message: "A feed URL is required." };
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 20_000);
-      let xml: string;
-      try {
-        const res = await fetch(config.endpoint, { headers: { "User-Agent": USER_AGENT }, signal: controller.signal });
-        if (!res.ok) return { jobs: [], status: "error", message: `Feed returned HTTP ${res.status}.` };
-        xml = await res.text();
-      } finally {
-        clearTimeout(timer);
-      }
+      const res = await safeFetch(config.endpoint, { headers: FEED_HEADERS, timeoutMs: 20_000 });
+      if (!res.ok) return { jobs: [], status: "error", message: `Feed returned HTTP ${res.status}.` };
+      const xml = res.text();
       const items = parseRssItems(xml);
       const limit = query.limit ?? config.requestLimit ?? 50;
       return { jobs: items.slice(0, limit).map((item) => rssToNormalized(item)).filter(Boolean) as NormalizedJob[], status: "ok", requested: items.length };

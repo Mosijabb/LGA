@@ -25,7 +25,7 @@ export function Section({
     return (
       <section
         className={cn(
-          "overflow-hidden rounded-[12px] border border-border bg-card shadow-[var(--shadow)]",
+          "overflow-hidden rounded-lg border border-border bg-card shadow-subtle",
           className
         )}
       >

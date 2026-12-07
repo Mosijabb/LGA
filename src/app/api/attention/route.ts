@@ -28,10 +28,17 @@ export async function GET() {
       }),
       // Generated documents awaiting review (draft status - filter by CvStatus.DRAFT)
       prisma.applicationDocument.findMany({
-        where: { application: { workspaceId: ctx.workspaceId }, kind: "CV" },
+        // Own workspaceId: served by the (workspaceId, createdAt) index; the relation
+        // filter still requires the parent application to be in this workspace.
+        where: { workspaceId: ctx.workspaceId, application: { workspaceId: ctx.workspaceId }, kind: "CV" },
         orderBy: { createdAt: "desc" },
         take: 10,
-        include: {
+        // Metadata only: never load the document `content` just to list it.
+        select: {
+          id: true,
+          kind: true,
+          version: true,
+          createdAt: true,
           application: { select: { id: true, job: { select: { title: true, company: true } } } },
         },
       }),
@@ -117,7 +124,8 @@ export async function GET() {
     return ok({ items });
   } catch (err: unknown) {
     logger.error("Failed to fetch attention items", { error: err });
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return handleRouteError(message);
+    // Pass the error itself: a sign-in error must stay a 401 (a plain string
+    // would be normalized to a 500), and internal errors stay generic.
+    return handleRouteError(err, { route: "/api/attention" });
   }
 }

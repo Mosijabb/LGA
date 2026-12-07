@@ -85,7 +85,13 @@ async function resolveSharedWorkspace(): Promise<WorkspaceContext> {
   };
 }
 
-/** Resolve the session + its role/workspace name, or throw unauthenticated. */
+/**
+ * Resolve the session + its role/workspace name, or throw unauthenticated.
+ *
+ * A session only grants access while its user is still a member of the
+ * session's workspace: removing a Membership revokes access on the next
+ * request, and the now-orphaned session is deleted.
+ */
 export async function getWorkspaceContext(request: Request): Promise<WorkspaceContext> {
   const token = tokenFromCookieHeader(request.headers.get("cookie"));
   const session = await resolveSession(token);
@@ -95,23 +101,19 @@ export async function getWorkspaceContext(request: Request): Promise<WorkspaceCo
     }
     throw appErrors.unauthenticated("Please sign in to continue.");
   }
-  const membership = session.workspaceId
-    ? await prisma.membership.findFirst({
-        where: { workspaceId: session.workspaceId, userId: session.user.id },
-        select: { role: true },
-      })
-    : null;
-  const workspace = session.workspaceId
-    ? await prisma.workspace.findUnique({ where: { id: session.workspaceId }, select: { name: true } })
-    : null;
-  if (!session.workspaceId) {
-    throw appErrors.unauthenticated("Please sign in to continue.");
+  const membership = await prisma.membership.findFirst({
+    where: { workspaceId: session.workspaceId, userId: session.user.id },
+    select: { role: true, workspace: { select: { name: true } } },
+  });
+  if (!membership) {
+    await prisma.session.deleteMany({ where: { id: session.sessionId } }).catch(() => undefined);
+    throw appErrors.unauthenticated("Your access to this workspace has ended. Please sign in again.");
   }
   return {
     ...session,
     workspaceId: session.workspaceId,
-    membershipRole: membership?.role ?? null,
-    workspaceName: workspace?.name ?? null,
+    membershipRole: membership.role,
+    workspaceName: membership.workspace.name,
   };
 }
 

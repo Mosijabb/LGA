@@ -14,9 +14,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { fitTone } from "@/components/ui/fit-meter";
 import { CompanyLogo } from "@/features/applications/company-logo";
-import { statusLabel } from "@/app/applications/status";
+import { statusLabel } from "@/app/(app)/applications/status";
 
-import type { DiscoverJobView } from "@/app/discover/discover-client";
+import type { DiscoverJobView } from "@/app/(app)/discover/discover-client";
 
 export interface JobDetailPanelProps {
   job: DiscoverJobView;
@@ -58,7 +58,7 @@ export function JobDetailPanel({
             type="button"
             aria-label="Close details"
             onClick={onClose}
-            className="-mr-1.5 -mt-1 grid size-8 flex-none place-items-center rounded-[6px] text-muted-foreground transition-colors hover:bg-sunken"
+            className="-mr-1.5 -mt-1 grid size-8 flex-none place-items-center rounded-sm text-muted-foreground transition-colors hover:bg-sunken"
           >
             <X className="size-4" aria-hidden />
           </button>

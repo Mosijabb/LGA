@@ -37,8 +37,12 @@ future milestones and is not implemented in M0.
 
 Persistence is **Prisma + PostgreSQL**: Neon managed in production (pooled
 `DATABASE_URL` for the app, direct `DIRECT_URL` for migrations) and Docker
-Compose PostgreSQL 16 locally. Migrations run via Prisma Migrate (`migrate dev`
-locally, `migrate deploy` in the build) with `prisma generate` in the build.
+Compose PostgreSQL 16 locally. Migrations are SQL files in `prisma/migrations`
+applied with `prisma migrate deploy` (`npm run db:deploy`). The build only runs
+`prisma generate && next build`: it does **not** migrate, so a deploy that
+ships a new migration needs `npm run db:deploy` against the direct Neon URL
+first (see `SHIP_CHECKLIST.md`). CI applies all migrations to a fresh
+PostgreSQL 16 in the `database` and `e2e` jobs.
 
 Authentication is **session-based** (server-side `Session` rows; a hashed opaque
 token in an httpOnly cookie) and every user-owned row is scoped by
@@ -54,8 +58,13 @@ src/
   app/              routing and composition (Server Components by default)
     api/            route handlers (auth, cv, jobs, applications, search, agent-runs,
                     settings, reports)
-    <pages>/        dashboard, discover, matches, pipeline, applications, cv,
-                    job-sources, settings, reports, workflow, playground
+    (app)/          route group for every signed-in page (not part of the URL):
+      layout.tsx    renders the AppShell once, so it persists across navigation
+      error.tsx     fallback error boundary inside the shell
+      page.tsx      Home (/)
+      <pages>/      activity, applications, cv, dashboard (redirect), discover,
+                    jobs, job-sources, matches, pipeline, reports, settings
+    login/          public sign-in page (outside the shell)
     layout.tsx      root layout (Inter font, next-themes, toast provider)
     globals.css     design tokens + base styles
     error.tsx       error boundary
@@ -86,10 +95,13 @@ src/
     storage/        CV upload + document storage drivers
     api/            route-handler helpers (auth, JSON, error normalization)
     errors/         AppError model, error codes
-    env/            validated server-side environment
+    env/            validated server-side environment (validate.ts runs at
+                    startup from src/instrumentation.ts; fails closed in production)
+    net/            SSRF-safe outbound fetch for user-supplied URLs (ip-policy, safe-fetch)
     validation/     Zod parsing helpers
     utils/          cn() class-merging helper
     logger.ts       structured, redacting logger
+  instrumentation.ts  startup hook: central environment validation
   server/           runner.ts (discovery) + matcher.ts (matching) background runners
   config/           centralized application configuration
   types/            shared TypeScript definitions
@@ -173,15 +185,10 @@ An optional AI semantic pass can add a small, clamped delta
 (`lib/matching/engine.ts` `applySemanticDelta`) while the deterministic score
 stays authoritative and reproducible.
 
-`lib/matching/engine.ts` is a pure, deterministic, weighted scoring engine
-(skills, experience, education, research, seniority, location, employment,
-salary) that returns an inspectable breakdown. `POST /api/jobs/match` loads the
-active Master CV through the shared `loadMatchProfile` loader (a missing CV is a
-clear 400, never an empty-profile match), queries only the jobs being matched,
-records a `SearchRun` and hands scoring + batched writes to `executeMatchRun`.
-An optional AI semantic pass can add a small, clamped delta
-(`lib/matching/engine.ts` `applySemanticDelta`) while the deterministic score
-stays authoritative and reproducible.
+`GET /api/jobs?sortBy=score` orders in the database: one page of
+`MatchAnalysis` rows ordered by score (ties: newest job first), then unscored
+jobs fill the rest of the page (`lib/db/score-pagination.ts`). Unscored jobs
+are always last.
 
 ### MatchAnalysis vs MatchAssessment
 
@@ -249,6 +256,29 @@ Note: the current shared service is the foundation. The planned model router
 (Part 2) will add selection/resolution and cost tracking **on top of** it rather
 than replacing it, so there is a single owner of the SDK and of request limits.
 
+## Security boundaries
+
+- **Sessions and workspaces.** `getWorkspaceContext` (used by `route()` and
+  every page) resolves the session and then requires a current `Membership`
+  of the user in the session's workspace. Removing a membership revokes access
+  on the next request and deletes the orphaned session.
+- **Input validation.** Every JSON body, path segment and query parameter goes
+  through zod (`lib/api/params.ts`: `parseIdParam`, `parseQuery`, `isoDate`,
+  `csvList`). Invalid input is a 400 `VALIDATION_ERROR`, never a silently
+  ignored filter or a Prisma 500.
+- **Outbound requests (SSRF).** The only user-controlled host the server
+  fetches is an RSS/custom feed URL. It goes through `lib/net/safe-fetch.ts`:
+  http(s) only, no credentials, DNS resolved once with every address checked
+  against `lib/net/ip-policy.ts` (private, loopback, link-local/metadata,
+  CGNAT, multicast, reserved, IPv4-mapped/compatible IPv6, NAT64 to private,
+  6to4/Teredo, ULA), the socket pinned to the checked address (no rebinding),
+  redirects followed manually and re-checked per hop (max 5), a 5 MB cap on the
+  decoded body, and a total deadline. Feed URLs are also checked when saved or
+  tested (`lib/search/endpoint.ts`). All other connectors call fixed https
+  origins of their providers.
+- **Agent recovery.** `POST /api/agent/recover` only touches the caller's
+  workspace and never fails an execution younger than 5 minutes.
+
 ## Error handling
 
 All errors are normalized to `AppError` with:
@@ -257,11 +287,20 @@ All errors are normalized to `AppError` with:
 - An HTTP `status` code
 - An `isInternal` flag that forces a generic message for external exposure
 
+There is one `fail()` (`lib/api/response.ts`, re-exported by
+`lib/api/handlers.ts`); it always serializes through `errorPayload`, so an
+internal error never reaches the client with its own message.
+
 ## Extension points
 
-- **Rate limiting**: `src/lib/ai/rate-limit/` defines the `RateLimiter` interface.
-  The in-memory implementation is for development/tests only. Production requires
-  a persistent implementation (Redis, Upstash, etc.) injected through the factory.
+- **Rate limiting**: `src/lib/ai/rate-limit/` defines the `RateLimiter` interface
+  with two implementations. `UpstashRateLimiter` (Upstash Redis REST via
+  `fetch`, atomic MULTI/EXEC fixed window, hashed keys, fails closed with 503)
+  is used whenever `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` are
+  set. Otherwise one in-memory limiter per process is used in development; in
+  production the AI routes refuse to start unless `RATE_LIMIT_PERSISTENT=true`
+  accepts the per-instance limit (startup warning). Sign-in throttling is
+  separate and stored in PostgreSQL.
 - **AI features**: Domain-specific prompts and business logic belong in
   `src/features/**`, never in `src/lib/openrouter/`.
 - **Navigation**: The `Sidebar` is configuration-driven via `NavGroup[]`.

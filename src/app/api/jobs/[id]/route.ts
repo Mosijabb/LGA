@@ -2,23 +2,18 @@ import { z } from "zod";
 
 import { prisma } from "@/lib/db/prisma";
 import { ok, fail, route } from "@/lib/api/handlers";
+import { parseIdParam } from "@/lib/api/params";
+import { appErrors } from "@/lib/errors/app-error";
 import { JobListingStatus } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
-
-async function requireId(params: Promise<Record<string, string>> | undefined): Promise<string> {
-  const resolved = await params;
-  const id = resolved?.id;
-  if (!id) throw new Error("Missing job id");
-  return id;
-}
 
 const patchSchema = z.object({
   status: z.nativeEnum(JobListingStatus).optional(),
 });
 
 export const GET = route(async ({ request: _request, workspace, params }) => {
-  const id = await requireId(params);
+  const id = await parseIdParam(params);
   const job = await prisma.jobListing.findFirst({
     where: { id, workspaceId: workspace.workspaceId },
     include: {
@@ -29,7 +24,7 @@ export const GET = route(async ({ request: _request, workspace, params }) => {
     },
   });
 
-  if (!job) return fail(new Error("Job not found"), 404);
+  if (!job) return fail(appErrors.notFound("Job not found."), 404);
 
   const match = job.matches[0];
   const application = job.applications[0];
@@ -71,12 +66,12 @@ export const GET = route(async ({ request: _request, workspace, params }) => {
 });
 
 export const PATCH = route(async ({ request, workspace, params }) => {
-  const id = await requireId(params);
+  const id = await parseIdParam(params);
 
   const body = await request.json().catch(() => null);
   const parsed = patchSchema.safeParse(body ?? {});
   if (!parsed.success) {
-    return fail(new Error("Invalid request body"), 400);
+    return fail(appErrors.validation("Invalid request body."), 400);
   }
 
   const job = await prisma.jobListing.update({

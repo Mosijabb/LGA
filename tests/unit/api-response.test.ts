@@ -43,6 +43,28 @@ describe("fail", () => {
   });
 });
 
+describe("fail (single implementation, re-exported by handlers)", () => {
+  it("is the same function in @/lib/api/handlers", async () => {
+    const handlers = await import("@/lib/api/handlers");
+    expect(handlers.fail).toBe(fail);
+  });
+
+  it("hides the message of an internal AppError even when a custom message was set", async () => {
+    const { AppError } = await import("@/lib/errors/app-error");
+    const res = fail(new AppError({ code: ERROR_CODES.INTERNAL_ERROR, message: "relation \"User\" does not exist" }));
+    const body = await res.json();
+    expect(body.error.message).toBe("Something went wrong. Please try again.");
+    expect(JSON.stringify(body)).not.toContain("relation");
+  });
+
+  it("accepts a numeric status override and a ResponseInit", async () => {
+    expect(fail(appErrors.validation("bad"), 422).status).toBe(422);
+    const res = fail(appErrors.rateLimit(), { headers: { "X-Request-Id": "r1" } });
+    expect(res.status).toBe(429);
+    expect(res.headers.get("X-Request-Id")).toBe("r1");
+  });
+});
+
 describe("errorPayload", () => {
   it("returns the body for a normal error", () => {
     expect(errorPayload(appErrors.rateLimit())).toEqual({

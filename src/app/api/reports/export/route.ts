@@ -9,26 +9,30 @@
 import { NextResponse } from "next/server";
 
 import { prisma } from "@/lib/db/prisma";
+import { z } from "zod";
+
 import { route } from "@/lib/api/handlers";
+import { isoDate, parseQuery } from "@/lib/api/params";
+import { appErrors } from "@/lib/errors/app-error";
 import { buildActivityReport, reportToCsv } from "@/features/reports/activity-report";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-function parseDate(value: string | null, fallback: Date): Date {
-  if (!value) return fallback;
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? fallback : parsed;
-}
+const querySchema = z.object({
+  from: isoDate.optional(),
+  to: isoDate.optional(),
+  format: z.enum(["csv", "json"]).default("csv"),
+});
 
 export const GET = route(async ({ request, workspace }) => {
-  const { searchParams } = new URL(request.url);
+  const query = parseQuery(request, querySchema, "Use from/to as YYYY-MM-DD and format=csv|json.");
   const now = new Date();
-  const defaultFrom = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-  const from = parseDate(searchParams.get("from"), defaultFrom);
-  const to = parseDate(searchParams.get("to"), now);
+  const from = query.from ? new Date(`${query.from}T00:00:00`) : new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const to = query.to ? new Date(`${query.to}T00:00:00`) : now;
   // Make `to` inclusive of the whole day.
   to.setHours(23, 59, 59, 999);
+  if (from > to) throw appErrors.validation("The start date must be on or before the end date.");
 
   const report = await buildActivityReport({
     workspaceId: workspace.workspaceId,
@@ -37,8 +41,7 @@ export const GET = route(async ({ request, workspace }) => {
     prisma,
   });
 
-  const format = searchParams.get("format") ?? "csv";
-  if (format === "json") {
+  if (query.format === "json") {
     return NextResponse.json({ success: true, data: report });
   }
 

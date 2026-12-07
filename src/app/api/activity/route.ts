@@ -2,7 +2,10 @@ import "server-only";
 
 import { headers } from "next/headers";
 import { getWorkspaceContext } from "@/lib/workspace/context";
+import { z } from "zod";
+
 import { ok, handleRouteError } from "@/lib/api/response";
+import { csvList, isoDate, parseQuery } from "@/lib/api/params";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/db/prisma";
 
@@ -27,19 +30,23 @@ interface ActivityRow {
   metadata: Record<string, unknown>;
 }
 
-const SORTABLE = new Set(["timestamp", "title", "jobTitle", "status", "fitScore", "type"]);
+const querySchema = z.object({
+  q: z.string().max(200).optional(),
+  type: csvList(z.enum(["application", "document", "match", "automation"]), 4).optional(),
+  status: csvList(z.string().min(1).max(40), 20).optional(),
+  jobTitle: z.string().max(200).optional(),
+  company: z.string().max(200).optional(),
+  dateFrom: isoDate.optional(),
+  dateTo: isoDate.optional(),
+  sortBy: z.enum(["timestamp", "title", "jobTitle", "status", "fitScore", "type"]).default("timestamp"),
+  sortDir: z.enum(["asc", "desc"]).default("desc"),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  offset: z.coerce.number().int().min(0).max(100_000).default(0),
+});
 
 function humanize(value: string): string {
   const s = value.replace(/_/g, " ").toLowerCase();
   return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
-/** Read one query value; the table's column filters send arrays as "a,b". */
-function list(value: string | null): string[] {
-  return (value ?? "")
-    .split(",")
-    .map((v) => v.trim())
-    .filter(Boolean);
 }
 
 /**
@@ -55,7 +62,7 @@ function list(value: string | null): string[] {
 export async function GET(request: Request) {
   try {
     const ctx = await getWorkspaceContext(new Request("http://localhost", { headers: await headers() }));
-    const params = new URL(request.url).searchParams;
+    const query = parseQuery(request, querySchema, "Invalid activity filters.");
 
     const [appEvents, docEvents, matchEvents, agentRuns] = await Promise.all([
       prisma.applicationEvent.findMany({
@@ -67,10 +74,17 @@ export async function GET(request: Request) {
         },
       }),
       prisma.applicationDocument.findMany({
-        where: { application: { workspaceId: ctx.workspaceId } },
+        // Own workspaceId: served by the (workspaceId, createdAt) index; the relation
+        // filter still requires the parent application to be in this workspace.
+        where: { workspaceId: ctx.workspaceId, application: { workspaceId: ctx.workspaceId } },
         orderBy: { createdAt: "desc" },
         take: PER_SOURCE_LIMIT,
-        include: {
+        // Metadata only: never load the document `content` just to list it.
+        select: {
+          id: true,
+          kind: true,
+          version: true,
+          createdAt: true,
           application: { select: { id: true, status: true, job: { select: { title: true, company: true } } } },
         },
       }),
@@ -159,13 +173,13 @@ export async function GET(request: Request) {
     ];
 
     // ---- filters --------------------------------------------------------------
-    const q = (params.get("q") ?? "").trim().toLowerCase();
-    const types = list(params.get("type"));
-    const statuses = list(params.get("status"));
-    const jobTitle = (params.get("jobTitle") ?? "").trim().toLowerCase();
-    const company = (params.get("company") ?? "").trim().toLowerCase();
-    const from = params.get("dateFrom") ? new Date(`${params.get("dateFrom")}T00:00:00`) : null;
-    const to = params.get("dateTo") ? new Date(`${params.get("dateTo")}T23:59:59.999`) : null;
+    const q = (query.q ?? "").trim().toLowerCase();
+    const types = query.type ?? [];
+    const statuses = query.status ?? [];
+    const jobTitle = (query.jobTitle ?? "").trim().toLowerCase();
+    const company = (query.company ?? "").trim().toLowerCase();
+    const from = query.dateFrom ? new Date(`${query.dateFrom}T00:00:00`) : null;
+    const to = query.dateTo ? new Date(`${query.dateTo}T23:59:59.999`) : null;
 
     const filtered = all.filter((a) => {
       if (types.length && !types.includes(a.type)) return false;
@@ -173,15 +187,15 @@ export async function GET(request: Request) {
       if (jobTitle && !a.jobTitle.toLowerCase().includes(jobTitle)) return false;
       if (company && !a.company.toLowerCase().includes(company)) return false;
       const t = new Date(a.timestamp);
-      if (from && !Number.isNaN(from.getTime()) && t < from) return false;
-      if (to && !Number.isNaN(to.getTime()) && t > to) return false;
+      if (from && t < from) return false;
+      if (to && t > to) return false;
       if (q && !`${a.title} ${a.description} ${a.jobTitle} ${a.company}`.toLowerCase().includes(q)) return false;
       return true;
     });
 
     // ---- sort + paginate ------------------------------------------------------
-    const sortBy = SORTABLE.has(params.get("sortBy") ?? "") ? (params.get("sortBy") as keyof ActivityRow) : "timestamp";
-    const dir = params.get("sortDir") === "asc" ? 1 : -1;
+    const sortBy: keyof ActivityRow = query.sortBy;
+    const dir = query.sortDir === "asc" ? 1 : -1;
     filtered.sort((a, b) => {
       const av = a[sortBy];
       const bv = b[sortBy];
@@ -191,8 +205,7 @@ export async function GET(request: Request) {
       return (typeof av === "number" && typeof bv === "number" ? av - bv : String(av).localeCompare(String(bv))) * dir;
     });
 
-    const limit = Math.min(200, Math.max(1, Number(params.get("limit")) || 50));
-    const offset = Math.max(0, Number(params.get("offset")) || 0);
+    const { limit, offset } = query;
 
     return ok({
       activities: filtered.slice(offset, offset + limit),
@@ -202,7 +215,8 @@ export async function GET(request: Request) {
     });
   } catch (err: unknown) {
     logger.error("Failed to fetch activity", { error: err });
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return handleRouteError(message);
+    // Pass the error itself: a sign-in error must stay a 401 (a plain string
+    // would be normalized to a 500), and internal errors stay generic.
+    return handleRouteError(err, { route: "/api/activity" });
   }
 }

@@ -68,7 +68,7 @@ export function LoginForm({ next }: { next: string }) {
         />
       </div>
       {error ? (
-        <p id="login-error" role="alert" className="rounded-[6px] bg-destructive-soft px-3 py-2 text-[13px] text-destructive">
+        <p id="login-error" role="alert" className="rounded-sm bg-destructive-soft px-3 py-2 text-[13px] text-destructive">
           {error}
         </p>
       ) : null}

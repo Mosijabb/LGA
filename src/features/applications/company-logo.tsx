@@ -31,7 +31,7 @@ export function CompanyLogo({ name, size = "md", className }: { name: string; si
       aria-hidden
       className={cn(
         "grid flex-none place-items-center font-[650] tracking-[-0.02em]",
-        size === "sm" ? "size-7 rounded-[7px] text-[11.5px]" : "size-8 rounded-[8px] text-[12.5px]",
+        size === "sm" ? "size-7 rounded-[7px] text-[11.5px]" : "size-8 rounded text-[12.5px]",
         className
       )}
       style={{ background: bg, color: fg }}

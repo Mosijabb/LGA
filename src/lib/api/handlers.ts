@@ -1,11 +1,12 @@
 // ---------------------------------------------------------------------------
 // Route-handler helpers: session auth, JSON responses, error normalization.
 // ---------------------------------------------------------------------------
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest, NextResponse } from "next/server";
 
 import type { SessionContext } from "@/lib/auth/session";
 import { getWorkspaceContext, type WorkspaceContext } from "@/lib/workspace/context";
-import { toAppError, AppError } from "@/lib/errors/app-error";
+import { AppError, appErrors } from "@/lib/errors/app-error";
+import { fail, ok } from "./response";
 import { ERROR_CODES } from "@/lib/errors/error-codes";
 
 export interface ApiContext {
@@ -23,7 +24,7 @@ export async function authed(request: NextRequest): Promise<{ context: ApiContex
     const workspace = await getWorkspaceContext(request);
     const workspaceId = workspace.workspaceId;
     if (!workspaceId) {
-      return { error: fail(new Error("UNAUTHENTICATED"), 401) };
+      return { error: fail(appErrors.unauthenticated("Please sign in to continue."), 401) };
     }
     const session: SessionContext = {
       user: workspace.user,
@@ -37,18 +38,9 @@ export async function authed(request: NextRequest): Promise<{ context: ApiContex
   }
 }
 
-/** JSON success response. */
-export function ok<T>(data: T, init?: ResponseInit) {
-  return NextResponse.json({ success: true, data }, init);
-}
-
-/** JSON failure response with a safe, normalized error. */
-export function fail(error: unknown, status?: number) {
-  const app = toAppError(error);
-  const code = app.isInternal ? ERROR_CODES.INTERNAL_ERROR : app.code;
-  const message = app.isInternal ? "Something went wrong. Please try again." : app.message;
-  return NextResponse.json({ success: false, error: { code, message } }, { status: status ?? app.status });
-}
+// `ok` and `fail` live in ./response (one implementation; `fail` always hides
+// internal messages). Re-exported here for route handlers.
+export { ok, fail };
 
 /** Wrap a route handler so errors are normalized and never leaked. */
 export function route(

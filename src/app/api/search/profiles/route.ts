@@ -1,7 +1,9 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { ok, fail, readJson, route } from "@/lib/api/handlers";
+import { idParams, parseQuery } from "@/lib/api/params";
+import { appErrors } from "@/lib/errors/app-error";
 import { createSearchProfile, listSearchProfiles, deleteSearchProfile } from "@/lib/db/repositories/search";
 
 export const dynamic = "force-dynamic";
@@ -29,22 +31,20 @@ const createSchema = z.object({
 
 export const POST = route(async ({ request, workspace }) => {
   const body = await readJson(request, createSchema);
-  if (!body) return fail(new Error("Invalid search profile"), 400);
+  if (!body) return fail(appErrors.validation("Invalid search profile."), 400);
   const created = await createSearchProfile({ workspaceId: workspace.workspaceId, ...body });
   return ok({ profile: created }, { status: 201 });
 });
 
 export async function DELETE(request: NextRequest) {
   try {
-    const url = new URL(request.url);
-    const id = url.searchParams.get("id");
-    if (!id) return fail(new Error("Missing id"), 400);
+    const { id } = parseQuery(request, idParams, "A valid profile id is required.");
     // Re-authenticate: `route()` is not applied to DELETE helpers, so resolve context here.
     const { getWorkspaceContext } = await import("@/lib/workspace/context");
     const workspace = await getWorkspaceContext(request);
-    if (!workspace.workspaceId) return fail(new Error("UNAUTHENTICATED"), 401);
+    if (!workspace.workspaceId) return fail(appErrors.unauthenticated("Please sign in to continue."), 401);
     await deleteSearchProfile(workspace.workspaceId, id);
-    return NextResponse.json(ok({ deleted: true }));
+    return ok({ deleted: true });
   } catch (error) {
     return fail(error);
   }

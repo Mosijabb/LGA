@@ -228,10 +228,11 @@ export async function deleteIntegrationConnection(workspaceId: string, id: strin
   }
 }
 
-export async function markConnectionSync(id: string, status: string, error?: string | null) {
+/** Record a sync/test outcome. Scoped by workspace: an id from another workspace updates nothing. */
+export async function markConnectionSync(workspaceId: string, id: string, status: string, error?: string | null) {
   try {
-    return await prisma.integrationConnection.update({
-      where: { id },
+    return await prisma.integrationConnection.updateMany({
+      where: { id, workspaceId },
       data: { lastSyncAt: new Date(), lastSyncStatus: status, lastError: error ?? null },
     });
   } catch (error) {

@@ -14,6 +14,7 @@ import { appErrors } from "@/lib/errors/app-error";
 import { getConnector } from "@/lib/search/connectors";
 import { decryptSecret } from "@/lib/security/crypto";
 import { markConnectionSync } from "@/lib/db/repositories/providers";
+import { checkSourceEndpoint } from "@/lib/search/endpoint";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -53,10 +54,18 @@ export const POST = route(async ({ request, workspace }) => {
   const connector = getConnector(providerType);
   if (!connector) return fail(appErrors.validation(`Unknown job source type "${providerType}".`), 400);
 
+  // SSRF: a draft (or a connection saved before this check existed) must not
+  // point at a private address. The connector's safeFetch re-checks per hop.
+  const endpointError = await checkSourceEndpoint(providerType, endpoint);
+  if (endpointError) {
+    if (savedId) await markConnectionSync(workspace.workspaceId, savedId, "ERROR", endpointError.message);
+    return ok({ ok: false, message: endpointError.message });
+  }
+
   const result = await connector.test({ providerType, endpoint: endpoint ?? undefined, config, secret });
 
   if (savedId) {
-    await markConnectionSync(savedId, result.ok ? "OK" : "ERROR", result.ok ? null : result.message);
+    await markConnectionSync(workspace.workspaceId, savedId, result.ok ? "OK" : "ERROR", result.ok ? null : result.message);
   }
 
   return ok({ ok: result.ok, message: result.message });

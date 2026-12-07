@@ -96,7 +96,7 @@ describe("POST /api/settings/quick-setup", () => {
     const body = await res.json();
     expect(body.tested).toHaveLength(1);
     expect(body.tested[0]).toMatchObject({ providerType: "himalayas", ok: true });
-    expect(mockMark).toHaveBeenCalledWith("c1", "OK", null);
+    expect(mockMark).toHaveBeenCalledWith("ws_123", "c1", "OK", null);
   });
 
   it("reports a failed connection test as ok:false and does not throw", async () => {
@@ -116,6 +116,6 @@ describe("POST /api/settings/quick-setup", () => {
     const res = await POST({ request: makeRequest({ testConnections: true }), workspace: { workspaceId: "ws_123" } });
     const body = await res.json();
     expect(body.tested[0]).toMatchObject({ providerType: "lever", ok: false, message: "company slug required" });
-    expect(mockMark).toHaveBeenCalledWith("c2", "ERROR", "company slug required");
+    expect(mockMark).toHaveBeenCalledWith("ws_123", "c2", "ERROR", "company slug required");
   });
 });

@@ -38,6 +38,8 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const searchRef = useRef<HTMLInputElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -69,14 +71,46 @@ export function AppShell({
 
   const pageLabel = getPageLabel(pathname);
 
-  // Escape closes the mobile drawer.
+  // Mobile drawer keyboard handling: focus moves into the drawer when it opens,
+  // Tab stays inside it, Escape closes it, and focus returns to the menu button.
   useEffect(() => {
     if (!drawerOpen) return;
+    const drawer = drawerRef.current;
+    const menuButton = menuButtonRef.current;
+    const focusables = () =>
+      Array.from(
+        drawer?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])') ?? []
+      );
+    // Start on the current page's link so arrowing through the nav is short.
+    (drawer?.querySelector<HTMLElement>('[aria-current="page"]') ?? focusables()[0])?.focus();
+
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setDrawerOpen(false);
+      if (event.key === "Escape") {
+        setDrawerOpen(false);
+        return;
+      }
+      if (event.key !== "Tab" || !drawer) return;
+      const items = focusables();
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (!first || !last) return;
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !drawer.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !drawer.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      // Return focus to the trigger unless navigation already moved it elsewhere.
+      if (menuButton?.isConnected && (!document.activeElement || document.activeElement === document.body || drawer?.contains(document.activeElement))) {
+        menuButton.focus();
+      }
+    };
   }, [drawerOpen]);
 
   // Cmd/Ctrl+K focuses the global search, as the hint in the field promises.
@@ -108,6 +142,14 @@ export function AppShell({
 
   return (
     <div className={cn("min-h-dvh bg-background", className)}>
+      {/* Keyboard users can jump past the sidebar and top bar. */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-modal focus:rounded-sm focus:bg-card focus:px-3 focus:py-2 focus:text-label focus:font-medium focus:text-foreground focus:shadow-modal"
+      >
+        Skip to content
+      </a>
+
       {/* Sidebar - fixed on desktop, drawer on mobile */}
       <div className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-sidebar lg:flex lg:w-60 lg:flex-col">
         <div className="min-h-0 flex-1">{navContent}</div>
@@ -118,14 +160,15 @@ export function AppShell({
         <>
           <div
             aria-hidden
-            className="fixed inset-0 z-overlay bg-foreground/40 backdrop-blur-sm lg:hidden"
+            className="fixed inset-0 z-overlay bg-scrim backdrop-blur-sm lg:hidden"
             onClick={() => setDrawerOpen(false)}
           />
           <div
+            ref={drawerRef}
             role="dialog"
             aria-modal="true"
             aria-label="Navigation"
-            className="fixed inset-y-0 left-0 z-sidebar w-72 max-w-[85vw] border-r border-border bg-card shadow-[var(--shadow-pop)] lg:hidden"
+            className="fixed inset-y-0 left-0 z-sidebar w-72 max-w-[85vw] border-r border-border bg-card shadow-modal lg:hidden"
           >
             <div className="flex items-center justify-between border-b border-border px-4 py-3">
               {brand ?? <span className="text-sm font-semibold text-foreground">Menu</span>}
@@ -151,9 +194,11 @@ export function AppShell({
         <header className="sticky top-0 z-20 flex h-[56px] items-center gap-3 border-b border-border bg-background/85 px-4 backdrop-blur-[10px] backdrop-saturate-[1.4] sm:px-7">
           {/* Mobile menu button */}
           <Button
+            ref={menuButtonRef}
             variant="ghost"
             size="icon"
             aria-label="Open navigation"
+            aria-expanded={drawerOpen}
             className="lg:hidden"
             onClick={() => setDrawerOpen(true)}
           >
@@ -186,7 +231,7 @@ export function AppShell({
               placeholder="Search roles, employers, skills"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-9 bg-card pl-[34px] pr-14 shadow-[var(--shadow)]"
+              className="h-9 bg-card pl-[34px] pr-14 shadow-subtle"
               aria-label="Search jobs"
             />
             <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 items-center rounded-[5px] border border-border bg-background px-1.5 py-px text-[11.5px] font-medium text-muted-foreground sm:flex">
@@ -202,9 +247,12 @@ export function AppShell({
               <button
                 type="button"
                 className="flex size-[30px] shrink-0 items-center justify-center rounded-full bg-primary-soft text-[12px] font-[650] text-primary transition-colors hover:bg-primary-line"
-                aria-label="Account menu"
               >
-                MJ
+                {/* Name comes from the sr-only text; the initials are decorative, so
+                    there is no aria-label that would differ from the visible text
+                    (axe: label-content-name-mismatch). */}
+                <span aria-hidden>MJ</span>
+                <span className="sr-only">Account menu</span>
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
@@ -233,7 +281,7 @@ export function AppShell({
         </header>
 
         {/* Page container: padding 28px, max-width 1480px */}
-        <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 py-5 sm:px-7 sm:py-7">
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1480px] flex-1 px-4 py-5 focus:outline-none sm:px-7 sm:py-7">
           {children}
         </main>
       </div>

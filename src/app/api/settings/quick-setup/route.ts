@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { route, ok, fail } from "@/lib/api/handlers";
+import { appErrors } from "@/lib/errors/app-error";
 import {
   upsertIntegrationConnection,
   markConnectionSync,
@@ -16,13 +17,13 @@ export const dynamic = "force-dynamic";
 
 const quickSetupSchema = z.object({
   /** Provider types to enable (default: all keyless defaults) */
-  providers: z.array(z.string()).optional(),
+  providers: z.array(z.string().min(1).max(40)).max(50).optional(),
   /** Curated companies to add for ATS providers */
   curatedCompanies: z
     .array(
       z.object({
         providerType: z.enum(["greenhouse", "lever", "ashby"]),
-        companyNames: z.array(z.string()),
+        companyNames: z.array(z.string().max(120)).max(200),
       })
     )
     .optional(),
@@ -40,7 +41,7 @@ const quickSetupSchema = z.object({
 export const POST = route(async ({ request, workspace }) => {
   const body = await request.json().catch(() => null);
   const parsed = quickSetupSchema.safeParse(body ?? {});
-  if (!parsed.success) return fail(new Error("Invalid request body"), 400);
+  if (!parsed.success) return fail(appErrors.validation("Invalid request body."), 400);
 
   const { providers = DEFAULT_ENABLED_PROVIDERS, curatedCompanies = [], testConnections = false } = parsed.data;
 
@@ -112,10 +113,10 @@ export const POST = route(async ({ request, workspace }) => {
           config: (c.config ?? {}) as Record<string, unknown>,
           secret,
         });
-        await markConnectionSync(c.id, result.ok ? "OK" : "ERROR", result.ok ? null : result.message);
+        await markConnectionSync(workspace.workspaceId, c.id, result.ok ? "OK" : "ERROR", result.ok ? null : result.message);
         tested.push({ providerType: c.providerType, name: c.name, ok: result.ok, message: result.message });
       } catch (error) {
-        await markConnectionSync(c.id, "ERROR", error instanceof Error ? error.message : "Unknown error");
+        await markConnectionSync(workspace.workspaceId, c.id, "ERROR", error instanceof Error ? error.message : "Unknown error");
         tested.push({
           providerType: c.providerType,
           name: c.name,

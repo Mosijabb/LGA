@@ -86,7 +86,7 @@ pages under `src/app/`:
 | --- | --- |
 | `/dashboard` | Overview / metrics strip |
 | `/discover` | Run discovery across sources, review, assess, prepare jobs |
-| `/jobs` | Job listings browse/search/filter/sort (`src/app/jobs/_components`) |
+| `/jobs` | Job listings browse/search/filter/sort (`src/app/(app)/jobs/_components`) |
 | `/matches` | Fit results / matching workspace |
 | `/pipeline` | Application pipeline kanban with stages |
 | `/applications` | Applications list + side panel |
@@ -365,7 +365,7 @@ Commands: `npm run dev`, `build` (`prisma generate && next build`), `start`,
 
 - Start here: `ARCHITECTURE.md` (Parts 1 & 2), then `prisma/schema.prisma`,
   then `src/server/runner.ts` + `src/lib/search/connectors.ts` +
-  `src/lib/matching/engine.ts` (the core), then `src/app/discover/*`.
+  `src/lib/matching/engine.ts` (the core), then `src/app/(app)/discover/*`.
 - Read `.clinerules/*.md` — they encode the working agreements.
 - `docs/diagnosis.md` lists known perf/correctness issues with file:line refs;
   `docs/progress/*.md` are past task summaries.

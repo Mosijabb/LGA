@@ -2,16 +2,15 @@
 // GET /api/cv/master/revisions/[id]
 // ---------------------------------------------------------------------------
 // Fetch a single revision, scoped to the authenticated workspace.
-import { z } from "zod";
-
 import { getMasterCvRevision, parseMasterCvContent } from "@/lib/db/repositories/profile";
 import { ok, fail, route } from "@/lib/api/handlers";
+import { idParam } from "@/lib/api/params";
 import { appErrors } from "@/lib/errors/app-error";
 import type { MasterCvRevision } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
-const idSchema = z.string().min(1);
+const idSchema = idParam;
 
 function serializeRevision(revision: MasterCvRevision) {
   const parsed = parseMasterCvContent(revision.contentJson, { legacyRead: true });

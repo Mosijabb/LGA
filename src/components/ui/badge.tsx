@@ -18,7 +18,7 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        neutral: "bg-sunken text-[var(--text-2)]",
+        neutral: "bg-sunken text-text-2",
         primary: "bg-primary-soft text-primary",
         success: "bg-success-soft text-success",
         warning: "bg-warning-soft text-warning",

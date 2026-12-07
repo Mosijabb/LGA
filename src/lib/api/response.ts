@@ -56,12 +56,21 @@ export function ok<T>(data: T, init?: ResponseInit) {
 }
 
 /**
- * Build a failure JSON response using the error's status code.
+ * Build a failure JSON response. This is the ONLY `fail` in the app
+ * (`@/lib/api/handlers` re-exports it).
+ *
+ * The body always goes through `errorPayload`, so an internal error (a raw
+ * `Error`, or an `AppError` with `isInternal`) is replaced by the generic
+ * message even when a caller passes a custom one. The status defaults to the
+ * error's own status; pass a number (or a `ResponseInit`) to override it.
  */
-export function fail(error: unknown, init?: ResponseInit) {
+export function fail(error: unknown, statusOrInit?: number | ResponseInit) {
   const app = toAppError(error);
-  const payload: ApiErrorBody = { code: app.code, message: app.message };
-  return NextResponse.json<ApiFailure>({ success: false, error: payload }, { status: app.status, ...init });
+  const init: ResponseInit = typeof statusOrInit === "number" ? { status: statusOrInit } : statusOrInit ?? {};
+  return NextResponse.json<ApiFailure>(
+    { success: false, error: errorPayload(app) },
+    { ...init, status: init.status ?? app.status }
+  );
 }
 
 /**

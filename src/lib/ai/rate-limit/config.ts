@@ -1,5 +1,8 @@
 import { createInMemoryRateLimiter } from "./in-memory";
+import { UpstashRateLimiter, upstashConfigFromEnv } from "./upstash";
 import { appErrors } from "@/lib/errors/app-error";
+import { logger } from "@/lib/logger";
+import { isProductionRuntime } from "@/lib/workspace/access-mode";
 import type {
   RateLimitFactory,
   RateLimitPolicy,
@@ -26,15 +29,23 @@ import type {
  * the threshold. Silently running that way is worse than refusing to start,
  * because it looks protected.
  *
- * So: if `persistent` is false we throw rather than fall back. There is no
- * "just warn" path — the endpoints stay disabled until a real limiter is
- * provided. For local development, set `RATE_LIMIT_PERSISTENT=true` only when
- * you accept that it is a dev-only affordance.
+ * Store selection:
+ * - `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` set → the shared
+ *   Upstash Redis limiter (any environment). This is the production setup.
+ * - Otherwise, outside production → one in-memory limiter per process.
+ * - Otherwise (production without Upstash) → the AI endpoints refuse to start,
+ *   unless the operator sets `RATE_LIMIT_PERSISTENT=true` to accept an
+ *   in-memory limiter (e.g. a single long-running `next start` process, or a
+ *   WAF rule in front). That fallback logs a warning at startup
+ *   (`instrumentation.ts`) and on first use.
  */
 export interface ResolvedRateLimitConfig {
   policy: RateLimitPolicy;
   prefix: string;
+  /** True when the limiter holds state across instances (Upstash) or the operator accepted in-memory. */
   persistent: boolean;
+  /** Which store `getProductionRateLimiter` uses. */
+  store: "upstash" | "memory";
   enabled: boolean;
   /** Human-readable explanation of the current state, for logs and status. */
   reason: string;
@@ -55,7 +66,8 @@ export function resolveRateLimitConfig(env: NodeJS.ProcessEnv = process.env): Re
       ? { limit: rateLimitMax, windowMs: rateLimitWindow }
       : DEFAULT_POLICY;
 
-  const persistent = (env.RATE_LIMIT_PERSISTENT ?? "false").toLowerCase() === "true";
+  const store = upstashConfigFromEnv(env) ? "upstash" : "memory";
+  const persistent = store === "upstash" || (env.RATE_LIMIT_PERSISTENT ?? "false").toLowerCase() === "true";
   const prefix = env.RATE_LIMIT_PREFIX?.trim() || "ai";
   const enabled = env.AI_API_ENABLED?.toLowerCase() === "true";
 
@@ -63,6 +75,7 @@ export function resolveRateLimitConfig(env: NodeJS.ProcessEnv = process.env): Re
     policy,
     prefix,
     persistent,
+    store,
     enabled,
     reason: buildReason({ enabled, persistent }),
   };
@@ -84,6 +97,12 @@ function buildReason(args: { enabled: boolean; persistent: boolean }): string {
  * @internal This is the single choke point. Route handlers and the AI service
  * should call `getProductionRateLimiter` — never construct a limiter directly.
  */
+// One limiter per process: a new in-memory limiter per request would forget
+// every previous hit and enforce nothing.
+let memoryLimiter: RateLimiter | null = null;
+let upstashLimiter: { key: string; limiter: RateLimiter } | null = null;
+let warnedInMemoryProduction = false;
+
 export function getProductionRateLimiter(env: NodeJS.ProcessEnv = process.env): RateLimiter {
   const config = resolveRateLimitConfig(env);
 
@@ -93,21 +112,46 @@ export function getProductionRateLimiter(env: NodeJS.ProcessEnv = process.env): 
     );
   }
 
-  // Non-production: in-memory limiter is acceptable for local development.
-  if (env.NODE_ENV !== "production") {
-    return createInMemoryRateLimiter();
+  const upstash = upstashConfigFromEnv(env);
+  if (upstash) {
+    const key = `${upstash.url}|${config.prefix}`;
+    if (!upstashLimiter || upstashLimiter.key !== key) {
+      upstashLimiter = {
+        key,
+        limiter: new UpstashRateLimiter({ url: upstash.url, token: upstash.token, prefix: config.prefix }),
+      };
+    }
+    return upstashLimiter.limiter;
   }
 
-  // Production: must have a persistent limiter explicitly opted into.
+  // Non-production: in-memory limiter is acceptable for local development.
+  if (!isProductionRuntime(env)) {
+    return (memoryLimiter ??= createInMemoryRateLimiter());
+  }
+
+  // Production without Upstash: only with the explicit operator override.
   if (!config.persistent) {
     // Hard stop: no persistent limiter and no explicit opt-in means we do not
     // start. This is the "no silent fallback" rule.
     throw appErrors.serviceDisabled(
-      "No persistent rate limiter configured. Refusing to start AI endpoints: an in-memory limit is not enforceable in production. Set RATE_LIMIT_PERSISTENT=true in a non-production environment, or provide a persistent limiter."
+      "No persistent rate limiter configured. Refusing to start AI endpoints: an in-memory limit is not enforceable in production. Set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN, or RATE_LIMIT_PERSISTENT=true to accept a per-instance limit."
     );
   }
 
-  return createInMemoryRateLimiter();
+  if (!warnedInMemoryProduction) {
+    warnedInMemoryProduction = true;
+    logger.warn("rate_limit.in_memory_in_production", {
+      detail: "RATE_LIMIT_PERSISTENT=true without Upstash: the limit is per server instance.",
+    });
+  }
+  return (memoryLimiter ??= createInMemoryRateLimiter());
+}
+
+/** Drop cached limiters. Tests only. */
+export function resetRateLimitersForTests(): void {
+  memoryLimiter = null;
+  upstashLimiter = null;
+  warnedInMemoryProduction = false;
 }
 
 export function describeRateLimitConfig(env: NodeJS.ProcessEnv = process.env): string {
@@ -118,6 +162,7 @@ export function describeRateLimitConfig(env: NodeJS.ProcessEnv = process.env): s
     `RATE_LIMIT_WINDOW_MS=${env.RATE_LIMIT_WINDOW_MS ?? "60000"}`,
     `RATE_LIMIT_PERSISTENT=${env.RATE_LIMIT_PERSISTENT ?? "false"}`,
     `RATE_LIMIT_PREFIX=${config.prefix}`,
+    `store=${config.store}`,
     `persistent=${config.persistent}`,
     `reason=${config.reason}`,
   ].join("\n");

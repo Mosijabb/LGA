@@ -19,8 +19,10 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "rounded-[12px] border border-border bg-card shadow-[var(--shadow)]",
-      variant === "muted" && "border-transparent bg-muted shadow-none",
+      "rounded-lg border",
+      // Muted cards never get the base shadow (same rendered result as before,
+      // without relying on CSS source order between two shadow utilities).
+      variant === "muted" ? "border-transparent bg-muted shadow-none" : "border-border bg-card shadow-subtle",
       className
     )}
     {...props}

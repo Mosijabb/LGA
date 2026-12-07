@@ -12,7 +12,7 @@ function Brand() {
       href="/"
       className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
     >
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-[8px] bg-gradient-to-br from-indigo-500 to-indigo-700 text-white font-bold text-[13px] leading-none tracking-[-0.02em] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18)]">
+      <span className="flex size-7 shrink-0 items-center justify-center rounded bg-gradient-to-br from-indigo-500 to-indigo-700 text-white font-bold text-[13px] leading-none tracking-[-0.02em] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18)]">
         L
       </span>
       <span className="min-w-0">
@@ -23,21 +23,22 @@ function Brand() {
   );
 }
 
+/**
+ * The signed-in application shell with the shared navigation tree. Rendered
+ * once by `src/app/(app)/layout.tsx`, so it persists across navigation; the
+ * breadcrumb label comes from the current path.
+ */
 export function AppLayout({
   children,
   className,
-  currentLabel,
 }: {
   children: React.ReactNode;
   className?: string;
-  /** Page name shown in the header breadcrumb (desktop). */
-  currentLabel?: string;
 }) {
   return (
     <AppShell
       groups={appNavGroups}
       brand={<Brand />}
-      header={currentLabel}
       actions={<ThemeToggle />}
       className={className}
     >

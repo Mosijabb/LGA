@@ -68,7 +68,8 @@ export async function GET() {
     });
   } catch (err: unknown) {
     logger.error("Failed to fetch automation status", { error: err });
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return handleRouteError(message);
+    // Pass the error itself: a sign-in error must stay a 401 (a plain string
+    // would be normalized to a 500), and internal errors stay generic.
+    return handleRouteError(err, { route: "/api/automation/status" });
   }
 }

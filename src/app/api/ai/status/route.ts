@@ -27,6 +27,7 @@ export async function GET(req: Request): Promise<Response> {
     rateLimit: {
       enabled: rateLimit.enabled,
       persistent: rateLimit.persistent,
+      store: rateLimit.store,
       limit: rateLimit.policy.limit,
       windowMs: rateLimit.policy.windowMs,
     },

@@ -143,7 +143,7 @@ export function CvImportPanel({ initialImports, maxUploadBytes }: CvImportPanelP
         onDrop={handleDrop}
         data-dragging={dragging || undefined}
         className={cn(
-          "flex flex-col items-center gap-4 rounded-[8px] border border-dashed border-border bg-background px-6 py-10 text-center transition-colors duration-150",
+          "flex flex-col items-center gap-4 rounded border border-dashed border-border bg-background px-6 py-10 text-center transition-colors duration-150",
           dragging && "border-primary bg-primary-soft",
           busy && "opacity-80"
         )}
@@ -199,7 +199,7 @@ export function CvImportPanel({ initialImports, maxUploadBytes }: CvImportPanelP
 
       <ul className="space-y-3" aria-label="Imported documents">
         {imports.length === 0 ? (
-          <li className="rounded-[8px] border border-border bg-background p-6 text-center text-muted-foreground">
+          <li className="rounded border border-border bg-background p-6 text-center text-muted-foreground">
             No documents imported yet.
           </li>
         ) : null}

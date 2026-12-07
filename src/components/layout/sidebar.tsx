@@ -32,7 +32,7 @@ export function Sidebar({
       {/* Brand */}
       {showBrand ? (
       <div className="flex items-center gap-2.5 px-2 pb-4.5">
-        <div className="flex size-7 shrink-0 items-center justify-center rounded-[8px] bg-gradient-to-br from-indigo-500 to-indigo-700 text-white font-bold text-[13px] leading-none tracking-[-0.02em] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18)]">
+        <div className="flex size-7 shrink-0 items-center justify-center rounded bg-gradient-to-br from-indigo-500 to-indigo-700 text-white font-bold text-[13px] leading-none tracking-[-0.02em] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18)]">
           L
         </div>
         <div className="min-w-0">
@@ -119,7 +119,7 @@ export function SidebarItem({
   );
 
   const className = cn(
-    "relative flex h-[34px] items-center gap-2.5 rounded-[6px] px-2.5 text-label text-[var(--text-2)] transition-colors duration-150",
+    "relative flex h-[34px] items-center gap-2.5 rounded-sm px-2.5 text-label text-text-2 transition-colors duration-150",
     "hover:bg-sunken",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
     isActive && "bg-primary-soft text-primary",

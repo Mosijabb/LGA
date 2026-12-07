@@ -7,7 +7,7 @@ vi.mock("@/lib/db/prisma", () => ({
     user: { findUnique: vi.fn(), upsert: vi.fn() },
     membership: { findFirst: vi.fn(), create: vi.fn() },
     workspace: { create: vi.fn(), findUnique: vi.fn() },
-    session: { findUnique: vi.fn() },
+    session: { findUnique: vi.fn(), deleteMany: vi.fn() },
   },
 }));
 
@@ -115,8 +115,7 @@ describe("getWorkspaceContext shared-workspace fallback", () => {
       workspaceId,
       sessionId: "s1",
     } as never);
-    mockedPrisma.membership.findFirst.mockResolvedValue({ role: "MEMBER" });
-    mockedPrisma.workspace.findUnique.mockResolvedValue({ name: "My Workspace" });
+    mockedPrisma.membership.findFirst.mockResolvedValue({ role: "MEMBER", workspace: { name: "My Workspace" } } as never);
 
     const ctx = (await getWorkspaceContext(makeRequest())) as {
       workspaceId: string;
@@ -127,5 +126,44 @@ describe("getWorkspaceContext shared-workspace fallback", () => {
     expect(ctx.workspaceId).toBe(workspaceId);
     expect(ctx.membershipRole).toBe("MEMBER");
     expect(ctx.workspaceName).toBe("My Workspace");
+  });
+
+  it("rejects a valid session whose membership was removed, and deletes that session", async () => {
+    process.env.NODE_ENV = "production";
+    delete process.env.VERCEL_ENV;
+
+    mockedResolveSession.mockResolvedValue({
+      user: { id: "u1", email: "a@b.c", name: "A" },
+      workspaceId: "ws_real",
+      sessionId: "s1",
+    } as never);
+    mockedPrisma.membership.findFirst.mockResolvedValue(null);
+    mockedPrisma.session.deleteMany.mockResolvedValue({ count: 1 } as never);
+
+    const error = await getWorkspaceContext(makeRequest()).catch((e) => e);
+
+    expect(error.code).toBe("UNAUTHENTICATED");
+    expect(mockedPrisma.membership.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { workspaceId: "ws_real", userId: "u1" } })
+    );
+    expect(mockedPrisma.session.deleteMany).toHaveBeenCalledWith({ where: { id: "s1" } });
+  });
+
+  it("does not fall back to the shared workspace for a revoked member, even in development", async () => {
+    process.env.NODE_ENV = "development";
+    delete process.env.VERCEL_ENV;
+    delete process.env.LGA_SHARED_WORKSPACE;
+
+    mockedResolveSession.mockResolvedValue({
+      user: { id: "u1", email: "a@b.c", name: "A" },
+      workspaceId: "ws_real",
+      sessionId: "s1",
+    } as never);
+    mockedPrisma.membership.findFirst.mockResolvedValue(null);
+    mockedPrisma.session.deleteMany.mockResolvedValue({ count: 1 } as never);
+
+    const error = await getWorkspaceContext(makeRequest()).catch((e) => e);
+    expect(error.code).toBe("UNAUTHENTICATED");
+    expect(mockedPrisma.user.findUnique).not.toHaveBeenCalled();
   });
 });

@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
  * stays in one place and never drifts between call sites.
  *
  * Matches reference design:
- * - Height 34px (h-8.5), radius 6px (rounded-[6px])
+ * - Height 34px (h-8.5), radius 6px (rounded-sm)
  * - Primary: indigo background, white text, hover darker indigo
  * - Default: white background, border, hover sunken
  * - Ghost: transparent, hover sunken
@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
  */
 const buttonVariants = cva(
   // base
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[6px] text-label font-medium " +
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm text-label font-medium " +
     "transition-[color,background-color,border-color,box-shadow,opacity] duration-150 " +
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background " +
     "disabled:pointer-events-none disabled:opacity-45 " +
@@ -28,14 +28,14 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "bg-primary text-primary-foreground hover:bg-primary-hover shadow-[var(--shadow)] border border-primary",
+        primary: "bg-primary text-primary-foreground hover:bg-primary-hover shadow-subtle border border-primary",
         default:
-          "bg-card text-foreground hover:bg-sunken border border-border shadow-[var(--shadow)]",
+          "bg-card text-foreground hover:bg-sunken border border-border shadow-subtle",
         secondary:
-          "bg-card text-foreground hover:bg-sunken border border-border shadow-[var(--shadow)]",
+          "bg-card text-foreground hover:bg-sunken border border-border shadow-subtle",
         outline:
           "border border-border bg-transparent text-foreground hover:bg-sunken",
-        ghost: "bg-transparent text-[var(--text-2)] hover:bg-sunken border border-transparent shadow-none",
+        ghost: "bg-transparent text-text-2 hover:bg-sunken border border-transparent shadow-none",
         danger: "text-destructive bg-transparent hover:bg-sunken border border-transparent shadow-none",
         link: "bg-transparent text-primary underline-offset-4 hover:underline",
       },
@@ -62,6 +62,8 @@ export interface ButtonProps
   loading?: boolean;
   /** Accessible label announced while `loading` is true. */
   loadingText?: string;
+  /** React 19 passes `ref` as a regular prop; it is forwarded to the element. */
+  ref?: React.Ref<HTMLButtonElement>;
 }
 
 /**

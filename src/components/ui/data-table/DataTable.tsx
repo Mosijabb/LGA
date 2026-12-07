@@ -47,7 +47,7 @@ export function DataTable<T>({
   }, [data, onSelectionChange, rowKey]);
 
   return (
-    <div className={cn("rounded-[12px] border border-border bg-card shadow-[var(--shadow)] overflow-hidden", className)}>
+    <div className={cn("rounded-lg border border-border bg-card shadow-subtle overflow-hidden", className)}>
       {showColumnVisibility && (
         <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-muted">
           <div className="flex items-center gap-2">

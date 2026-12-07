@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 import { route, ok, fail } from "@/lib/api/handlers";
+import { parseQuery } from "@/lib/api/params";
+import { appErrors } from "@/lib/errors/app-error";
 import { toDbError } from "@/lib/db/errors";
 import {
   createJobSource,
@@ -16,16 +18,19 @@ const createSourceSchema = z.object({
   requestLimit: z.number().int().positive().max(1000).default(50),
 });
 
+const listQuerySchema = z.object({
+  enabled: z.enum(["true", "false"]).optional(),
+  kind: z.nativeEnum(JobSourceType).optional(),
+});
+
 export const runtime = "nodejs";
 
 export const GET = route(async ({ request, workspace }) => {
-  const { enabled, kind } = Object.fromEntries(
-    new URL(request.url).searchParams.entries()
-  );
+  const { enabled, kind } = parseQuery(request, listQuerySchema);
   const result = await listJobSources({
     workspaceId: workspace.workspaceId,
-    enabled: enabled === "true" ? true : enabled === "false" ? false : undefined,
-    kind: kind ?? undefined,
+    enabled: enabled === undefined ? undefined : enabled === "true",
+    kind,
   });
   if (!result.ok) return fail(toDbError(result.error), result.error.status);
   return ok({ sources: result.data });
@@ -36,12 +41,12 @@ export const POST = route(async ({ request, workspace }) => {
   try {
     body = await request.json();
   } catch {
-    return fail({ message: "Invalid JSON body." } as never, 400);
+    return fail(appErrors.validation("Invalid JSON body."), 400);
   }
 
   const parsed = createSourceSchema.safeParse(body);
   if (!parsed.success) {
-    return fail({ message: "Invalid source configuration." } as never, 400);
+    return fail(appErrors.validation("Invalid source configuration."), 400);
   }
 
   const result = await createJobSource({
