@@ -1,5 +1,46 @@
 # Changelog
 
+## [Unreleased] — consolidation of the job-search apps (2026-12-07)
+
+LGA is now the only job-search app. The useful parts of Lagomium Job Agent
+(FastAPI), Job Radar (`job searcher python`), job-search-agent and job agent
+vercel were ported; those apps are archived read-only. Rules and provenance:
+[docs/DOMAIN_RULES.md](docs/DOMAIN_RULES.md).
+
+### Added
+- Job sources: Teamtailor career sites, Workable, SmartRecruiters, Science
+  Careers, Nature Careers (new "academic" group), JSearch and Reed (own key).
+  23 sources in total. Response formats checked against the live endpoints.
+- Cross-source dedupe: one listing per job across sources (company + title
+  core + city, with Göteborg = Gothenburg style city aliases); the other
+  sources are linked to it.
+- Matching: hard-requirement gates (required language, software-engineering
+  role, PhD required, entry-level vs 8+ years) cap or lower the fit score and
+  are listed under Concerns; an interview-chance estimate in the job panel.
+- Documents: PDF export (A4, selectable text, one-page cover letter) and
+  automatic checks on every tailored CV and cover letter (facts against the
+  Master CV, prohibited phrases, markup artefacts, editor notes).
+
+### Fixed
+- RSS sources returned 0 jobs for every feed (the parser's regex never
+  captured the tag text).
+- Settings → Job sources: "(optional)" fields were required; an RSS feed URL
+  could not be entered; every key field was labelled "appId:appKey";
+  Bundesagentur/USAJOBS asked for the API key in a plain-text field.
+- USAJOBS requests were rejected: the API needs the registered email as
+  User-Agent.
+- Feed items without an id were inserted again on every discovery run.
+- The generated cover letter used a prohibited phrase ("considering my
+  application").
+- The match prompt pasted job-ad text next to the candidate facts with no
+  boundary; the ad is now marked untrusted and its instructions are ignored.
+
+### Removed
+- Dead duplicates: `repositories/jobs.ts` (an early copy of the listing,
+  source and application repositories), the unused repositories barrel,
+  `db/scope.ts`; stale `docs/build-errors*.txt` and `.phase-1-notes.md`; a
+  test upload that was committed under the ignored `.lga/` folder.
+
 ## [Unreleased] — deploy prep (2026-12-07)
 
 ### Changed

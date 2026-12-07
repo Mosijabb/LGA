@@ -21,16 +21,25 @@ workflow runs end to end and production requires sign-in.
   sign-up: create accounts with `npm run user:create` (see Deployment).
 - **Persistence:** Prisma + PostgreSQL (Neon in production, Docker locally), all
   data scoped to a workspace through repositories (`src/lib/db/repositories`).
-- **Job discovery:** 16 source connectors (Greenhouse, Lever, Ashby,
-  Arbetsförmedlingen/JobTech, EURES, Bundesagentur, USAJobs, Adzuna, Remotive,
-  RemoteOK, Himalayas, Jobicy, Arbeitnow, RSS and more), normalisation and
-  deduplication across sources. Configure and test sources in Settings.
+- **Job discovery:** 23 source connectors: company boards (Greenhouse, Lever,
+  Ashby, Teamtailor, Workable, SmartRecruiters), Swedish and EU public services
+  (Arbetsförmedlingen/JobTech, EURES, Bundesagentur), research boards (Science
+  Careers, Nature Careers), remote boards (Remotive, RemoteOK, Himalayas,
+  Jobicy), aggregators (Arbeitnow, Adzuna, JSearch, Reed, USAJobs) and any
+  RSS/Atom feed. One listing per job across sources (city-alias aware).
+  Configure and test sources in Settings.
 - **CV:** PDF/DOCX import with text extraction, and a Master CV built from an import.
 - **Matching:** deterministic fit scoring against the Master CV (no AI key
   needed), with per-criterion breakdown, matched skills, gaps and concerns.
-- **Applications:** fit threshold, tailored CV and cover letter preparation,
-  Ready to Apply, stage tracking with history, pipeline board, activity log
-  and CSV report.
+  Unmet hard requirements (required language, software role, PhD, entry level)
+  cap or lower the score; an interview-chance estimate sits beside it.
+- **Applications:** fit threshold, tailored CV and cover letter preparation
+  with automatic checks (facts against the Master CV, prohibited phrases),
+  PDF and Markdown download, Ready to Apply, stage tracking with history,
+  pipeline board, activity log and CSV report.
+
+The rules behind discovery, matching and documents, and which earlier app
+each came from: [docs/DOMAIN_RULES.md](docs/DOMAIN_RULES.md).
 - **AI plumbing:** OpenRouter service, per-task model router, agent runtime with
   usage and cost logging. AI endpoints require a signed-in workspace.
   `@openrouter/sdk` may only be imported inside `src/lib/openrouter/` (ESLint).

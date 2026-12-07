@@ -52,6 +52,17 @@ _Last updated: 2026-12-07. Exact commands are in [SHIP_CHECKLIST.md](SHIP_CHECKL
 - **E2E** includes axe accessibility checks (light and dark).
 - `CLAUDE.md` says "commit after each task". That was intentionally not followed during the review-first remediation.
 
-## Overlap with other projects
+## Consolidation (done 2026-12-07)
 
-LGA is the most complete of the four job-search apps in `~/projects`. Recommended as the **one to keep and consolidate into**; see `~/projects/PORTFOLIO_OVERLAP.md`.
+LGA is the only job-search app. The other apps' useful features were ported (see
+[docs/DOMAIN_RULES.md](docs/DOMAIN_RULES.md) → Provenance) and the apps were moved,
+unchanged, to `~/projects/job-search/_archive/`. Not imported: Job Radar's
+`job_radar.db` (615 discovered listings, all status "New", no application history)
+and job-search-agent's two tracked applications (Mat4green, Råda Coating). Add those
+two by hand if they are still relevant; re-running discovery finds current listings.
+
+- [ ] After deploying, add a Teamtailor or SmartRecruiters source for a target
+      employer and a Science/Nature Careers source with your keywords, run Discover,
+      and check that a job seen on two sources shows once.
+- [ ] Re-assess saved jobs (Jobs → Assess) so stored scores include the new
+      hard-requirement gates and the interview-chance estimate.

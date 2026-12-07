@@ -17,6 +17,10 @@ Next.js 16, Prisma, Neon Postgres, Tailwind v4, shadcn/ui. Single-user job searc
 - Inter font, 14px base, indigo primary #4f46e5, cards 12px radius.
 - Sidebar links must be next/link without preventDefault.
 
+## Domain rules
+- docs/DOMAIN_RULES.md lists every discovery/matching/document rule and its module. Change both together.
+- LGA is the only job-search app; the older ones are read-only in ~/projects/job-search/_archive/. Do not develop them.
+
 ## Known open items
 - Settings has two tabs: /settings/preferences (one form, incl. exclusions and salary, applied by discovery and matching) and /settings/sources. /settings, /matches and /job-sources redirect.
 - `package.json#prisma` is deprecated (Prisma 7 wants prisma.config.ts); moving it changes how the Prisma CLI loads .env, so it waits for the Prisma 7 upgrade.
