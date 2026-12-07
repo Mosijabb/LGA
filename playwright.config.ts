@@ -7,8 +7,7 @@ import { defineConfig, devices } from "@playwright/test";
  * it starts `next dev` on `E2E_PORT` (default 3100). Set `E2E_BASE_URL` to run
  * the suite against an already-running instance.
  *
- * The suite only covers pages reachable without an AI key; the AI Playground
- * has its own disabled-state check (see tests/e2e/ai-playground.spec.ts).
+ * The suite only covers pages reachable without an AI key.
  */
 const PORT = Number(process.env.E2E_PORT ?? 3000);
 const BASE_URL = process.env.E2E_BASE_URL ?? `http://localhost:${PORT}`;

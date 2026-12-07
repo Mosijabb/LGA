@@ -94,7 +94,7 @@ export async function GET() {
         title: r.jobKind.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
         description: r.status === "SUCCEEDED" ? "Completed successfully" : r.status === "FAILED" ? `Failed: ${r.errorSummary ?? "Unknown error"}` : "In progress",
         timestamp: r.startedAt?.toISOString() ?? new Date().toISOString(),
-        href: `/agent?run=${r.id}`,
+        href: "/activity",
         metadata: { kind: r.jobKind, status: r.status },
       })),
     ]

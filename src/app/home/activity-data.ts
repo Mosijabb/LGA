@@ -99,7 +99,7 @@ export async function loadActivityData(workspaceId: string): Promise<ActivityIte
             ? `Failed: ${r.errorSummary ?? "Unknown error"}`
             : "In progress",
       timestamp: r.startedAt?.toISOString() ?? new Date().toISOString(),
-      href: `/agent?run=${r.id}`,
+      href: "/activity",
       metadata: { kind: r.jobKind, status: r.status },
     })),
   ]

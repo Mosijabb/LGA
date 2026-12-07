@@ -100,7 +100,7 @@ export async function loadAttentionData(workspaceId: string, now: Date): Promise
       type: "failed-run" as const,
       title: `Automation failed: ${r.jobKind}`,
       description: r.errorSummary ?? "Unknown error",
-      action: { label: "View details", href: `/agent?run=${r.id}` },
+      action: { label: "View details", href: "/activity" },
       priority: "high" as const,
       createdAt: r.startedAt?.toISOString() ?? new Date().toISOString(),
     })),

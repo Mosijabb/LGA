@@ -60,7 +60,7 @@ export function AutomationStatusSection({ status, automationEnabled, currentStep
         </Link>
       </Button>
       <Button variant="default" asChild>
-        <Link href="/agent">
+        <Link href="/discover">
           <RefreshCw className="size-4" aria-hidden /> Run now
         </Link>
       </Button>
