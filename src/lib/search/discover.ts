@@ -11,9 +11,12 @@
  *  7. Records per-item progress in the search run.
  *
  # Deduplication
- * Jobs are keyed by `(sourceId, externalId)` at the DB level. For sources
- * without a stable external id we derive a content hash from the normalized
- * title + company + URL so re-ingesting the same posting is a no-op.
+ * Jobs are keyed by `(sourceId, externalId)` at the DB level. Every posting
+ * also gets a cross-source fingerprint (`contentHash`, see `fingerprint.ts`:
+ * company + title core + city, with Swedish/European city aliases). A posting
+ * without an external id, or one first seen on another source, is matched on
+ * that fingerprint, so re-ingesting it is a no-op and the new source is linked
+ * to the existing listing (JobSourceRef) instead of creating a duplicate.
  *
  # Honesty
  * If a connector fails, the run records that source as failed and continues with
@@ -22,11 +25,10 @@
  */
 import "server-only";
 
-import { createHash } from "node:crypto";
-
 import { upsertJobSourceRef } from "@/lib/db/repositories/job-source-ref";
 import { upsertJobListing } from "@/lib/db/repositories/job-listing";
 import { getConnector } from "./connectors";
+import { jobFingerprint } from "./fingerprint";
 import { canonicalJobKey } from "./pure";
 import { estimateCost } from "@/lib/db/money";
 import { findExclusion, type SearchPreferences } from "@/lib/matching/preferences";
@@ -132,7 +134,7 @@ export async function runDiscovery(input: {
 
       for (const job of outcome.jobs) {
         const key = canonicalJobKey(job);
-        const contentHash = createHash("sha256").update(`${key}|${job.title}|${job.company}`).digest("hex");
+        const contentHash = jobFingerprint(job);
         fetched += 1;
         discovered += 1;
 
@@ -181,7 +183,8 @@ export async function runDiscovery(input: {
           jobId: listing.id,
           sourceId: source.jobSourceId,
           externalId: job.externalId ?? null,
-          url: listing.sourceUrl,
+          // This source's own link (after a cross-source match the listing keeps the first source's URL).
+          url: job.sourceUrl || listing.sourceUrl,
           rawPayload: (job.raw ?? {}) as Record<string, unknown>,
         });
 

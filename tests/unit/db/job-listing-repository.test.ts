@@ -141,6 +141,68 @@ describe("JobListing repository", () => {
     expect(jl.create).not.toHaveBeenCalled();
   });
 
+  it("links a posting first seen on another source instead of duplicating it", async () => {
+    const other = { id: listingId, workspaceId, sourceId: "src_other", title: "Adhesive Chemist" };
+    jl.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce(other);
+    jl.update.mockResolvedValue(other);
+
+    const result = await upsertJobListing(workspaceId, sourceId, {
+      sourceId,
+      sourceUrl: "https://b.example/1",
+      title: "Adhesive Chemist",
+      company: "Sylvan Bond",
+      externalId: "ext_b",
+      contentHash: "fingerprint",
+    });
+
+    expect(result.ok && result.data.created).toBe(false);
+    expect(jl.findFirst).toHaveBeenLastCalledWith({
+      where: { workspaceId, contentHash: "fingerprint", sourceId: { not: sourceId } },
+      orderBy: { firstSeenAt: "asc" },
+    });
+    // The first source's data is kept; only lastSeenAt moves.
+    expect(jl.update).toHaveBeenCalledWith({ where: { id: listingId }, data: { lastSeenAt: expect.any(Date) } });
+    expect(jl.create).not.toHaveBeenCalled();
+  });
+
+  it("re-ingesting a posting without an external id is a no-op, not a new row", async () => {
+    const existing = { id: listingId, workspaceId, sourceId, title: "Postdoc" };
+    jl.findFirst.mockResolvedValue(existing);
+    jl.update.mockResolvedValue(existing);
+
+    const result = await upsertJobListing(workspaceId, sourceId, {
+      sourceId,
+      sourceUrl: "https://feed.example/1",
+      title: "Postdoc",
+      company: "Lab",
+      externalId: null,
+      contentHash: "fingerprint",
+    });
+
+    expect(result.ok && result.data.created).toBe(false);
+    expect(jl.findFirst).toHaveBeenCalledTimes(1);
+    expect(jl.findFirst).toHaveBeenCalledWith({ where: { workspaceId, contentHash: "fingerprint" }, orderBy: { firstSeenAt: "asc" } });
+    expect(jl.create).not.toHaveBeenCalled();
+  });
+
+  it("refreshes the stored fingerprint when it updates a listing by external id", async () => {
+    jl.findFirst.mockResolvedValue({ id: listingId, workspaceId, sourceId });
+    jl.update.mockResolvedValue({ id: listingId });
+
+    await upsertJobListing(workspaceId, sourceId, {
+      sourceId,
+      sourceUrl: "https://example.com/jobs/1",
+      title: "Engineer",
+      company: "Acme",
+      externalId: "ext_1",
+      contentHash: "new-fingerprint",
+    });
+
+    expect(jl.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ contentHash: "new-fingerprint" }) })
+    );
+  });
+
   it("updates a job listing and refreshes lastSeenAt", async () => {
     jl.update.mockResolvedValue({ id: listingId });
 

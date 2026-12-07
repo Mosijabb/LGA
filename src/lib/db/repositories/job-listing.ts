@@ -194,7 +194,7 @@ export async function upsertJobListing(
 ): Promise<DbResult<{ listing: JobListing; created: boolean }>> {
   return dbCall(
     async () => {
-      const existing = input.externalId
+      const bySourceId = input.externalId
         ? await prisma.jobListing.findFirst({
             where: {
               ...workspaceFilter(workspaceId),
@@ -204,6 +204,31 @@ export async function upsertJobListing(
           })
         : null;
 
+      // Fingerprint match (company + title core + city, see search/fingerprint.ts).
+      // A posting with an external id only merges with a listing from ANOTHER
+      // source: two ids from the same source are two real postings.
+      const byFingerprint = bySourceId
+        ? null
+        : await prisma.jobListing.findFirst({
+            where: {
+              ...workspaceFilter(workspaceId),
+              contentHash: input.contentHash,
+              ...(input.externalId ? { sourceId: { not: input.sourceId } } : {}),
+            },
+            orderBy: { firstSeenAt: "asc" },
+          });
+
+      if (byFingerprint && byFingerprint.sourceId !== input.sourceId) {
+        // Seen again on a different source: keep the first source's data and
+        // only mark it as still listed. The caller links this source via JobSourceRef.
+        const touched = await prisma.jobListing.update({
+          where: { id: byFingerprint.id },
+          data: { lastSeenAt: new Date() },
+        });
+        return { listing: touched, created: false };
+      }
+
+      const existing = bySourceId ?? byFingerprint;
       if (existing) {
         const updated = await prisma.jobListing.update({
           where: { id: existing.id },
@@ -228,6 +253,8 @@ export async function upsertJobListing(
                   rawPayload: input.rawPayload as unknown as Prisma.InputJsonValue,
                 }
               : {}),
+            // Rows stored before the fingerprint existed get it on their next sighting.
+            contentHash: input.contentHash,
             lastSeenAt: new Date(),
           },
         });

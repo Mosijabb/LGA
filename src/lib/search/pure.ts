@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import type { NormalizedJob } from "./connectors";
 
-export function canonicalJobKey(job: NormalizedJob): string {
+export function canonicalJobKey(job: Pick<NormalizedJob, "sourceUrl" | "title" | "company" | "location">): string {
   const url = job.sourceUrl?.trim();
   if (url) return normalizeUrl(url);
   const basis = `${job.title.toLowerCase()}|${job.company.toLowerCase()}|${job.location ?? ""}`;
