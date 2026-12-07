@@ -3,6 +3,8 @@
 // ---------------------------------------------------------------------------
 // Applications move through a lifecycle; every transition is appended to
 // `ApplicationEvent` so the CRM can show a full, ordered history.
+import "server-only";
+
 import { prisma } from "@/lib/db/prisma";
 import { toDbError } from "@/lib/db/errors";
 import { Decimal } from "@prisma/client/runtime/library";

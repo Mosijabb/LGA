@@ -18,7 +18,6 @@
  */
 import "server-only";
 
-import { OpenRouter } from "@openrouter/sdk";
 import { Decimal } from "@prisma/client/runtime/library";
 import { z } from "zod";
 
@@ -29,6 +28,7 @@ import { resolveModelForTask, type TaskName } from "@/lib/model-router/resolve";
 import { AppError, appErrors } from "@/lib/errors/app-error";
 import { ERROR_CODES } from "@/lib/errors/error-codes";
 import { logger } from "@/lib/logger";
+import { createOpenRouterClient, type OpenRouterClient } from "@/lib/openrouter/client";
 
 export interface ExecuteOptions {
   workspaceId: string;
@@ -57,12 +57,8 @@ export interface ExecutionOutcome<T> {
   requestId?: string;
 }
 
-function getClient(apiKey: string, baseUrl?: string, timeoutMs = 30_000): OpenRouter {
-  return new OpenRouter({
-    apiKey,
-    ...(baseUrl ? { baseURL: baseUrl } : {}),
-    timeoutMs,
-  });
+function getClient(apiKey: string, baseUrl?: string, timeoutMs = 30_000): OpenRouterClient {
+  return createOpenRouterClient({ apiKey, baseUrl, timeoutMs });
 }
 
 /**
@@ -90,7 +86,7 @@ export async function executeStructured<T>(options: ExecuteOptions): Promise<Exe
   const apiKey = decryptSecret(account.secretCiphertext);
   const client = getClient(apiKey, account.baseUrl ?? undefined, options.timeoutMs ?? account.timeoutMs ?? 60_000);
 
-  let result: Awaited<ReturnType<OpenRouter["chat"]["send"]>>;
+  let result: Awaited<ReturnType<OpenRouterClient["chat"]["send"]>>;
   try {
     result = await client.chat.send(
       {

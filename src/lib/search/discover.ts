@@ -19,6 +19,8 @@
  * the others; the run is not silently marked successful. Only when every
  * enabled source succeeds does the run report success (partial is surfaced).
  */
+import "server-only";
+
 import { createHash } from "node:crypto";
 
 import { upsertJobSourceRef } from "@/lib/db/repositories/job-source-ref";

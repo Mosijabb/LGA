@@ -12,6 +12,8 @@
 //     returned as-is.
 // Extracted text is stored on the Upload row only; the Master CV is never read
 // or written here. Logs carry ids, codes and counts - never document content.
+import "server-only";
+
 import { randomUUID } from "node:crypto";
 
 import { appErrors } from "@/lib/errors/app-error";

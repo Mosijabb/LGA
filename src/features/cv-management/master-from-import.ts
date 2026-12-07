@@ -6,6 +6,8 @@
 // the canonical schema, and saved through the existing transactional repository
 // so every change is captured as a revision. Nothing is invented: content that
 // cannot be structured is preserved under `unparsed`.
+import "server-only";
+
 import { getCvImportText } from "@/lib/db/repositories/cv-import";
 import { getMasterCv, createMasterCv, updateMasterCv } from "@/lib/db/repositories/profile";
 import { appErrors } from "@/lib/errors/app-error";

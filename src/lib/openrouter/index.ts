@@ -12,9 +12,13 @@
  * The SDK's `OpenRouter` client is constructed in `client.ts`, lazily and on
  * the server only. There is no browser-reachable path to a key.
  */
+import "server-only";
+
 export {
+  createOpenRouterClient,
   getOpenRouterClient,
   resetOpenRouterClient,
+  type OpenRouterClient,
 } from "./client";
 export {
   resolveModel,

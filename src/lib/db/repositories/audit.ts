@@ -5,6 +5,8 @@
 // update/delete exposed here so history is not silently altered. `workspaceId`
 // and `actorUserId` are nullable to allow system-level events, but domain events
 // should always carry the workspace.
+import "server-only";
+
 import { prisma } from "@/lib/db/prisma";
 import { toDbError } from "@/lib/db/errors";
 import type { AuditEventType } from "@prisma/client";

@@ -1,6 +1,8 @@
 // ---------------------------------------------------------------------------
 // Agent runs, usage ledger & CV versions
 // ---------------------------------------------------------------------------
+import "server-only";
+
 import { prisma } from "@/lib/db/prisma";
 import { toDbError } from "@/lib/db/errors";
 import { Decimal } from "@prisma/client/runtime/library";

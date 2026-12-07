@@ -2,6 +2,8 @@
  * MatchAnalysis repository — workspace-scoped CRUD for job-profile match scores.
  */
 
+import "server-only";
+
 import { prisma } from "@/lib/db/prisma";
 import { Prisma } from "@prisma/client";
 import { dbCall, workspaceFilter } from "./base";

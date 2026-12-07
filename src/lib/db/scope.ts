@@ -5,6 +5,8 @@
 // explicit `scope` (the workspace the caller operates within) so a query cannot
 // accidentally cross tenant boundaries. This is the structural guard that keeps
 // data isolation enforceable even before real authentication is introduced.
+import "server-only";
+
 import { prisma } from "@/lib/db/prisma";
 
 export interface WorkspaceScope {

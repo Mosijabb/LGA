@@ -20,7 +20,29 @@ import { ERROR_CODES } from "@/lib/errors/error-codes";
  * for non-AI routes; instead it fails only when an AI call is attempted.
  */
 
+/** The SDK client type, re-exported so callers never import `@openrouter/sdk`. */
+export type OpenRouterClient = OpenRouter;
+
 let cachedClient: OpenRouter | undefined;
+
+/**
+ * Build a client for an explicit provider account (key, optional base URL).
+ *
+ * Used by the per-workspace model router, which stores its own encrypted
+ * credentials instead of the process-wide `OPENROUTER_API_KEY`. Not cached:
+ * each provider account gets its own short-lived instance.
+ */
+export function createOpenRouterClient(options: {
+  apiKey: string;
+  baseUrl?: string;
+  timeoutMs: number;
+}): OpenRouter {
+  return new OpenRouter({
+    apiKey: options.apiKey,
+    ...(options.baseUrl ? { baseURL: options.baseUrl } : {}),
+    timeoutMs: options.timeoutMs,
+  });
+}
 
 /**
  * Return the process-wide OpenRouter client.

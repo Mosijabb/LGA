@@ -2,6 +2,8 @@
  * JobListing repository — workspace-scoped CRUD for canonical job listings.
  */
 
+import "server-only";
+
 import { prisma } from "@/lib/db/prisma";
 import { Prisma } from "@prisma/client";
 import { dbCall, workspaceFilter } from "./base";

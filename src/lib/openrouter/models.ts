@@ -14,6 +14,8 @@
  */
 
 /** A model ID in the `vendor/model` form OpenRouter uses. */
+import "server-only";
+
 export type OpenRouterModelId = string & { readonly __brand: "OpenRouterModelId" };
 
 /**

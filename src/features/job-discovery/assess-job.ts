@@ -8,6 +8,8 @@
 //
 // If there is no Master CV, no score is produced: the function refuses rather than
 // guessing a number.
+import "server-only";
+
 import { prisma } from "@/lib/db/prisma";
 import { appErrors } from "@/lib/errors/app-error";
 import { masterCvToProfile, jobListingToInput } from "@/lib/matching/mappers";

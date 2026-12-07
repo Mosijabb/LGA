@@ -1,3 +1,5 @@
+import "server-only";
+
 import { prisma } from "@/lib/db/prisma";
 import { appErrors } from "@/lib/errors/app-error";
 import { getMasterCvContent, saveMatchAnalysis } from "@/lib/db/repositories/profile";

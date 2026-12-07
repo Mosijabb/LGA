@@ -1,3 +1,5 @@
+import "server-only";
+
 import { AppError, appErrors } from "@/lib/errors/app-error";
 import { ERROR_CODES } from "@/lib/errors/error-codes";
 

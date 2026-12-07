@@ -7,6 +7,8 @@
 // in one transaction: a failure leaves no partial application behind.
 //
 // Nothing is submitted. Submission is a later, user-controlled step.
+import "server-only";
+
 import { prisma } from "@/lib/db/prisma";
 import { appErrors } from "@/lib/errors/app-error";
 import { logger } from "@/lib/logger";

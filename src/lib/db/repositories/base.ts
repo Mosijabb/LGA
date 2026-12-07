@@ -7,6 +7,8 @@
  * as `DbResult` — route handlers decide whether to return a 4xx or 5xx.
  */
 
+import "server-only";
+
 import { toDbError, type DbResult } from "@/lib/db/errors";
 
 /**

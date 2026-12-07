@@ -5,6 +5,8 @@
 // explicit `decrypt` performed by a caller that has already authorised the
 // operation. List functions return only non-secret fields (including masked
 // hints).
+import "server-only";
+
 import { prisma } from "@/lib/db/prisma";
 import { toDbError } from "@/lib/db/errors";
 

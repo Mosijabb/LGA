@@ -5,6 +5,8 @@
 // are numbered and each carries its own model, tokens, cost and basis, so the
 // full sequence (including fallbacks) is reconstructable. Monetary values are
 // written as `Prisma.Decimal` (never JS floats) with an explicit basis.
+import "server-only";
+
 import { Decimal } from "@prisma/client/runtime/library";
 import { Prisma } from "@prisma/client";
 import type { AttemptStatus, CostBasis, ExecutionStatus } from "@prisma/client";

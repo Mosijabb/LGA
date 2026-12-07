@@ -5,6 +5,8 @@
 // matching algorithms. `contentHash` is the dedupe/idempotency key that M4
 // ingestion will compute and use with the unique (sourceId, externalId) and the
 // workspace-scoped lookups below.
+import "server-only";
+
 import { Decimal } from "@prisma/client/runtime/library";
 import type { ApplicationStatus, JobListing } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";

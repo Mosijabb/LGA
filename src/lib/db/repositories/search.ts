@@ -3,6 +3,8 @@
 // ---------------------------------------------------------------------------
 // Workspaces own search profiles and the runs that execute them. Runs are
 // durable so the UI can poll progress and the agent dashboard can show history.
+import "server-only";
+
 import { prisma } from "@/lib/db/prisma";
 import { toDbError } from "@/lib/db/errors";
 import type { JobRunStatus, JobRunFailureKind, SearchRunItemStatus } from "@prisma/client";

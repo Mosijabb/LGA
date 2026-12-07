@@ -4,6 +4,8 @@
 // Repositories translate low-level Prisma/driver errors into explicit results or
 // AppError instances. Raw Prisma errors and connection strings must never reach
 // a client response; log them server-side only.
+import "server-only";
+
 import { Prisma } from "@prisma/client";
 
 import { AppError, appErrors } from "@/lib/errors/app-error";

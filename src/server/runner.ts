@@ -9,6 +9,8 @@
  * Matching is deterministic (no AI required), so a discovery run works without an
  * API key. An optional semantic pass can be added later.
  */
+import "server-only";
+
 import { prisma } from "@/lib/db/prisma";
 import { runDiscovery } from "@/lib/search/discover";
 import { decryptSecret } from "@/lib/security/crypto";

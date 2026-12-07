@@ -5,6 +5,8 @@
 // user configures an `IntegrationConnection` (holding credentials). This module
 // bridges the two idempotently: the same connection always resolves to the same
 // `JobSource`, identified by the unique (workspaceId, kind, name) key.
+import "server-only";
+
 import { prisma } from "@/lib/db/prisma";
 import { kindForProvider } from "./source-registry";
 

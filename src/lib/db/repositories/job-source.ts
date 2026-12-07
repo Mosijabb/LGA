@@ -2,6 +2,8 @@
  * JobSource repository — workspace-scoped CRUD for job source connectors.
  */
 
+import "server-only";
+
 import { prisma } from "@/lib/db/prisma";
 import { Prisma } from "@prisma/client";
 import { dbCall, workspaceFilter } from "./base";

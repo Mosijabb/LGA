@@ -4,6 +4,8 @@
  * recomputed against different snapshots).
  */
 
+import "server-only";
+
 import { prisma } from "@/lib/db/prisma";
 import { Prisma } from "@prisma/client";
 import { dbCall, workspaceFilter } from "./base";

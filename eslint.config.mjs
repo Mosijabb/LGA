@@ -19,6 +19,31 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  {
+    // The OpenRouter SDK is wrapped by src/lib/openrouter (auth, model allowlist,
+    // limits, error normalisation). Everything else goes through that module.
+    files: ["**/*.{ts,tsx,js,jsx,mjs,cjs}"],
+    ignores: ["src/lib/openrouter/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@openrouter/sdk",
+              message: "Import from @/lib/openrouter instead; only src/lib/openrouter/ may use the SDK directly.",
+            },
+          ],
+          patterns: [
+            {
+              group: ["@openrouter/sdk/*"],
+              message: "Import from @/lib/openrouter instead; only src/lib/openrouter/ may use the SDK directly.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   globalIgnores([
     ".next/**",
     "out/**",

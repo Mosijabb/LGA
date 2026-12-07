@@ -20,6 +20,8 @@
 // `masterCvContentSchema` names the same concepts `employment` and `research`.
 // Both spellings are accepted on input and both are retained on read so no
 // existing information is dropped or transformed out from under readers.
+import "server-only";
+
 import { prisma } from "@/lib/db/prisma";
 import { toDbError } from "@/lib/db/errors";
 import { dbCall } from "@/lib/db/repositories/base";

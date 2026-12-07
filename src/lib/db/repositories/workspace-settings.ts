@@ -4,6 +4,8 @@
  * workspace works without any setup step. Workspace-scoped by construction.
  */
 
+import "server-only";
+
 import { prisma } from "@/lib/db/prisma";
 import { dbCall } from "./base";
 import type { DbResult } from "@/lib/db/errors";

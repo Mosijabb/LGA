@@ -5,6 +5,8 @@
 // user lookups by id/email, which are identity-level (a user may belong to many
 // workspaces). `createWorkspaceForUser` establishes the OWNER membership used by
 // the seed and by future account bootstrap.
+import "server-only";
+
 import { prisma } from "@/lib/db/prisma";
 import { toDbError, type DbResult, ok, fail } from "@/lib/db/errors";
 import type { MembershipRole } from "@prisma/client";

@@ -5,6 +5,8 @@
 // layers (platform + agent); the runtime layer is captured per execution attempt
 // by the execution repository in M2/M3. This module does NOT resolve precedence
 // — it only stores/reads rows. Resolution is M2.
+import "server-only";
+
 import { prisma } from "@/lib/db/prisma";
 import { toDbError } from "@/lib/db/errors";
 

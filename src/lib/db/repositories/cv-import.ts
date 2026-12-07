@@ -11,6 +11,8 @@
 // concurrent requests:
 //   PENDING -> PROCESSING            (claim; also FAILED-retryable, stale PROCESSING)
 //   PROCESSING -> EXTRACTED | OCR_REQUIRED | FAILED   (only from PROCESSING)
+import "server-only";
+
 import { Prisma, UploadStatus } from "@prisma/client";
 
 import { prisma } from "@/lib/db/prisma";
