@@ -19,8 +19,9 @@ describe("Button", () => {
   it("applies the requested variant and size", () => {
     render(<Button variant="danger" size="lg">Delete</Button>);
     const button = screen.getByRole("button", { name: "Delete" });
-    expect(button.className).toContain("bg-danger");
-    expect(button.className).toContain("text-danger-foreground");
+    // Reference `.btn.danger`: destructive text on a transparent button.
+    expect(button.className).toContain("text-destructive");
+    expect(button.className).toContain("bg-transparent");
     expect(button.className).toContain("h-11");
     expect(button.className).toContain("px-6");
   });

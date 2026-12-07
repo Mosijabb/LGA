@@ -1,5 +1,20 @@
 import { type ClassValue, clsx } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
+
+/**
+ * tailwind-merge does not know the project's custom type utilities
+ * (globals.css), so it treated e.g. `text-label` as a text colour and dropped
+ * `text-primary-foreground` next to it. Register them as font sizes.
+ */
+const twMerge = extendTailwindMerge({
+  extend: {
+    classGroups: {
+      "font-size": [
+        { text: ["page-title", "section-heading", "body", "body-small", "caption", "label"] },
+      ],
+    },
+  },
+});
 
 /**
  * Merge arbitrary class names with Tailwind deduplication.
