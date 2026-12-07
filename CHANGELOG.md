@@ -1,5 +1,23 @@
 # Changelog
 
+## [Unreleased] — deploy prep (2026-12-07)
+
+### Changed
+- Migration 0008 applied to Neon production (tested on a throwaway branch first).
+- Vercel runs Node 24 (`engines.node: "24.x"`, the version CI tests with;
+  Vercel ignores `.nvmrc` and would otherwise use its newest default).
+- Vercel functions run in `fra1` (`vercel.json`), next to the Neon database in
+  `eu-central-1`, instead of the US-East default.
+- `npm audit`: 8 high → 0. Overrides put the transitive `zod` (under
+  `@vercel/blob`) on the app's own 4.6.x, and Prisma's config loader on
+  patched `effect` 3.22.6 and `deepmerge-ts` 8.0.2. None of these code paths
+  saw user input.
+
+### Fixed
+- Build warning "Custom Cache-Control headers detected": removed the redundant
+  `/_next/static` rule. Next already serves those assets as immutable in
+  production; the rule also made `next dev` cache unhashed assets.
+
 ## [Unreleased] — ship pass (2026-12-07)
 
 ### Fixed

@@ -5,12 +5,16 @@ _Last updated: 2026-12-07. Exact commands are in [SHIP_CHECKLIST.md](SHIP_CHECKL
 ## To-do (in order)
 
 - [x] **Review and merge** branch `remediation/2026-12-07` into `main`, then push (done 2026-12-07; `main` is on GitHub).
-- [ ] **Vercel env vars, for Production and Preview:**
-  - `DATABASE_URL`, `DIRECT_URL`
+- [ ] **Import the repo in Vercel.** Vercel is not connected to `Mosijabb/LGA` yet. Region (`fra1`) and Node (24.x) are already set in the repo.
+- [ ] **Vercel env vars, for Production and Preview** (which local values to copy and which not: SHIP_CHECKLIST.md §1):
+  - `DATABASE_URL`, and `DIRECT_URL` = the Neon unpooled string (not the local `localhost:5433` one)
   - `LGA_SESSION_SECRET` (`openssl rand -hex 32`, at least 32 characters)
   - `LGA_ENCRYPTION_KEY` (`openssl rand -base64 32`, at least 32 characters, and different from the session secret)
 
-  Production now **refuses to boot** if these are missing or invalid.
+  Production now **refuses to boot** if these are missing or invalid. Do not copy `LGA_STORAGE_DRIVER=fs`. Use the same `LGA_ENCRYPTION_KEY` as `.env` (dev and production share the database).
+- [ ] **Blob store:** connect a Vercel Blob store (sets `BLOB_READ_WRITE_TOKEN`), or CV import is unavailable.
+- [ ] **Create your sign-in account** with `npm run user:create … --shared` (command in SHIP_CHECKLIST.md §2.5). No production user has a password yet, so sign-in is impossible until you do.
+- [ ] Decide on the **leftover test data** in Neon (315 users, 532 workspaces, none with a password; SHIP_CHECKLIST.md §2.6). Nothing was deleted.
 - [x] **Migration 0008** (`application_document_workspace_index`, one additive `CREATE INDEX`): done 2026-12-07. Tested on a throwaway Neon branch copied from production, then applied to production; `migrate status` is up to date and `migrate diff` shows no drift. The build does *not* run migrations, so future ones still need `npm run db:deploy`.
 - [ ] **Before `AI_API_ENABLED=true`:** create an Upstash Redis database and set `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`. Without them, production AI routes return 503 (fails closed).
 - [ ] Set a **credit limit** on the OpenRouter key.
@@ -28,6 +32,8 @@ _Last updated: 2026-12-07. Exact commands are in [SHIP_CHECKLIST.md](SHIP_CHECKL
 - Fixed 2026-12-07: the Pipeline inset-bar bug, and the hard-coded "MJ" initials (the shell now shows the signed-in user).
 - `package.json#prisma` deprecation warning: left for the Prisma 7 upgrade (a `prisma.config.ts` stops the CLI loading `.env` itself).
 - Integration and e2e tests need a Postgres and are skipped in the default `vitest run`. Run them against a local Docker DB (see README).
+- `package.json#overrides` pins patched transitive deps (`zod` under `@vercel/blob`; `effect` and `deepmerge-ts` under `@prisma/config`). Drop them when Prisma or `@vercel/blob` ship the fixes themselves. Check with `npm audit`.
+- Local dev and production use the **same Neon database**. Consider a separate Neon branch for local dev.
 
 ## Good to know
 

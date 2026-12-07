@@ -32,6 +32,41 @@ Must **not** be set in production: `OPENROUTER_MOCK` (startup error),
 `LGA_SHARED_WORKSPACE` (ignored, warning), `LGA_SEED_DEV`, any
 `NEXT_PUBLIC_*KEY/SECRET/TOKEN/PASSWORD` (startup error).
 
+### Copying values from the local `.env` (checked 2026-12-07)
+
+The local `.env` points at the same Neon database as production, but two of its
+values are wrong for Vercel:
+
+- `DIRECT_URL`: locally it is `localhost:5433` (the Docker DB). On Vercel use
+  the Neon **direct** string, i.e. the value of `DATABASE_URL_UNPOOLED`.
+- `LGA_STORAGE_DRIVER=fs`: do **not** copy it. Production refuses to boot with
+  it on Vercel. Connect a Blob store instead (it sets `BLOB_READ_WRITE_TOKEN`).
+
+Use the **same** `LGA_ENCRYPTION_KEY` as the local `.env`: local dev and
+production share one database, so a key saved from either place must decrypt in
+the other. (Production currently holds 0 encrypted secrets, so nothing breaks
+either way today.) `LGA_SESSION_SECRET` may differ.
+
+A dry run of the startup validation with exactly `DATABASE_URL`, `DIRECT_URL`
+(= unpooled), `LGA_SESSION_SECRET` and `LGA_ENCRYPTION_KEY` from `.env` under
+`VERCEL=1 NODE_ENV=production` passes, with two expected warnings (no Blob
+store yet; no Upstash). Copying the whole `.env` fails on `LGA_STORAGE_DRIVER`.
+
+### Deploy settings already in the repo
+
+- `vercel.json` → `"regions": ["fra1"]`: functions run in Frankfurt, next to
+  the Neon database (`aws-eu-central-1`). The default (US East) would add a
+  transatlantic round trip to every query.
+- `package.json` → `"engines": { "node": "24.x" }`: Vercel ignores `.nvmrc`; this
+  keeps production on the Node version CI tests with.
+- The GitHub repo is **public**. Its full history was scanned: no Neon
+  password, session secret or encryption key was ever committed (only the
+  local Docker password in `.env.example` / `docker-compose.yml`, which is
+  intended).
+- Vercel is not connected to the GitHub repo yet (no deployments on GitHub).
+  Import `Mosijabb/LGA` in the Vercel dashboard; set the env vars **before** the
+  first deploy.
+
 ## 2. External setup steps — BLOCKED (owner only)
 
 1. **BLOCKED — Vercel env vars.** Add/verify every "Yes" variable above for
@@ -47,8 +82,19 @@ Must **not** be set in production: `OPENROUTER_MOCK` (startup error),
 3. **DONE 2026-12-07 — Neon migration 0008** (see section 3).
 4. **BLOCKED — Deploy.** Merge/push and let Vercel deploy (env changes need a
    new deployment).
-5. **BLOCKED — First account** (only if not created yet):
-   `DATABASE_URL="<neon direct url>" npm run user:create -- --email you@example.com --name "Your Name"`.
+5. **BLOCKED — First account (required).** Checked 2026-12-07: no user in the
+   production database has a password, so nobody can sign in until one is set.
+   Run in your own terminal (it prompts for the password without echo and asks
+   you to confirm the database host):
+   `DATABASE_URL="<neon direct url>" DIRECT_URL="<neon direct url>" npm run user:create -- --email you@example.com --name "Your Name" --shared`.
+   `--shared` joins the "Shared Workspace" that local open-access mode uses, so
+   the data collected locally is visible after signing in; leave it out to start
+   in a fresh workspace.
+6. **Owner decision — leftover test data.** The production database holds 315
+   users and 532 workspaces, none with a password. That looks like earlier
+   integration-test runs that reached Neon before tests were pinned to a
+   throwaway URL. Nothing was deleted. If you want it gone, take a Neon
+   snapshot or branch first.
 
 ## 3. Migration steps
 
@@ -91,8 +137,10 @@ existing migration, then deploy 0008.
 
 ## 4. Pre-deploy verification (all green locally on 2026-12-07)
 
-Results of the last run (ship pass): tsc clean, eslint clean, vitest 613 passed / 50
-skipped (DB suites skip without a database), build OK, integration 49 passed /
+Results of the last run (ship pass, re-run after the deploy-prep changes):
+tsc clean, eslint clean, `npm audit` 0 vulnerabilities, vitest 613 passed / 50
+skipped (DB suites skip without a database), build OK with no Cache-Control warning,
+GitHub Actions CI green on `004aa85` (all three jobs), integration 49 passed /
 1 skipped (live-API opt-in) on PostgreSQL 16, Playwright 40 passed / 24
 skipped (project-specific skips) including the axe pass, against
 `next start` on a migrated throwaway database with a seeded user.
