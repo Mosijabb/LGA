@@ -5,7 +5,6 @@ import { ArrowDownWideNarrow, ArrowUpNarrowWide, FilterX, Search, SlidersHorizon
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -18,17 +17,6 @@ export const JOB_STATUS_OPTIONS = [
   { value: "ARCHIVED", label: "Archived" },
 ] as const;
 
-export interface DiscoveryRunStatus {
-  status: string;
-  sources: Array<{
-    sourceId: string;
-    status: string;
-    providerType: string;
-    fetched: number;
-    new: number;
-    duplicates: number;
-  }>;
-}
 
 interface JobsFiltersProps {
   query: string;
@@ -63,8 +51,6 @@ interface JobsFiltersProps {
   locations: string[];
   hasActiveFilters: boolean;
   onClearFilters: () => void;
-  runStatus: DiscoveryRunStatus | null;
-  activeRunId: string | null;
   /** Total matching jobs, shown on the right of the bar. */
   resultCount: number | null;
 }
@@ -144,8 +130,6 @@ export function JobsFilters({
   locations,
   hasActiveFilters,
   onClearFilters,
-  runStatus,
-  activeRunId,
   resultCount,
 }: JobsFiltersProps) {
   const secondaryActive = [
@@ -165,30 +149,6 @@ export function JobsFilters({
 
   return (
     <>
-      {runStatus ? (
-        <Card className="mb-3 px-4 py-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[13px] font-semibold text-foreground">
-              Discovery{runStatus.status ? ` · ${runStatus.status.toLowerCase()}` : ""}
-            </span>
-            {activeRunId ? <span className="animate-pulse text-[12.5px] text-muted-foreground">live…</span> : null}
-          </div>
-          <ul className="mt-2 space-y-1">
-            {runStatus.sources.map((s) => (
-              <li key={s.sourceId} className="flex items-center gap-2 text-[12.5px]">
-                <Badge variant={s.status === "ok" ? "success" : s.status === "error" ? "danger" : "neutral"}>
-                  {s.status}
-                </Badge>
-                <span className="min-w-0 flex-1 truncate text-muted-foreground">{s.providerType}</span>
-                <span className="tabular-nums text-muted-foreground">
-                  {s.fetched} fetched · {s.new} new · {s.duplicates} dup
-                  {s.status === "error" ? " · error" : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
 
       {/* Primary filter row (reference .filters) */}
       <div className="mb-3 flex flex-wrap items-center gap-2" role="toolbar" aria-label="Filter jobs">

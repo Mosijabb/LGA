@@ -64,41 +64,44 @@ export const GET = route(async ({ request, workspace }) => {
     where.applications = { none: {} };
   }
 
-  const orderBy: Record<string, "asc" | "desc"> = {};
-  if (query.sortBy === "score") {
-    // MatchAnalysis is a list relation (matches MatchAnalysis[]) despite the unique constraint
-    // on (workspaceId, jobId). Prisma does not support orderBy on to-many relation fields.
-    // We fall back to a deterministic secondary sort and do score sorting in memory.
-    orderBy.firstSeenAt = query.sortDir || "desc";
-  } else {
-    orderBy[query.sortBy || "firstSeenAt"] = query.sortDir || "desc";
-  }
+  const include = {
+    matches: { orderBy: { computedAt: "desc" as const }, take: 1, select: { score: true, band: true } },
+    applications: { select: { id: true, status: true }, take: 1 },
+    source: { select: { id: true, kind: true, name: true } },
+    sourceRefs: { select: { source: { select: { id: true, kind: true, name: true } } }, take: 5 },
+  };
+  const dir = query.sortDir === "asc" ? "asc" : "desc";
 
-  const [jobs, total] = await Promise.all([
-    prisma.jobListing.findMany({
+  let sortedJobs;
+  let total: number;
+  if (query.sortBy === "score") {
+    // MatchAnalysis is a list relation, which Prisma cannot order by. Rank every
+    // matching job id by score first (a light query), then load only the page,
+    // so the order holds across pages. Unscored jobs go last either way.
+    const ranked = await prisma.jobListing.findMany({
       where,
-      include: {
-        matches: { orderBy: { computedAt: "desc" }, take: 1, select: { score: true, band: true } },
-        applications: { select: { id: true, status: true }, take: 1 },
-        source: { select: { id: true, kind: true, name: true } },
-        sourceRefs: { select: { source: { select: { id: true, kind: true, name: true } } }, take: 5 },
-      },
-      orderBy: orderBy,
-      skip: query.offset,
-      take: query.limit,
-    }),
-    prisma.jobListing.count({ where }),
-  ]);
-
-  // For score sorting, we need to do it in memory since it's a list relation
-  // (Prisma does not support orderBy on to-many relation fields)
-  let sortedJobs = jobs;
-  if (query.sortBy === "score") {
-    sortedJobs = [...jobs].sort((a, b) => {
-      const scoreA = a.matches[0]?.score ?? -1;
-      const scoreB = b.matches[0]?.score ?? -1;
-      return query.sortDir === "asc" ? scoreA - scoreB : scoreB - scoreA;
+      select: { id: true, firstSeenAt: true, matches: { orderBy: { computedAt: "desc" }, take: 1, select: { score: true } } },
     });
+    ranked.sort((a, b) => {
+      const sa = a.matches[0]?.score;
+      const sb = b.matches[0]?.score;
+      if (sa === undefined && sb === undefined) return b.firstSeenAt.getTime() - a.firstSeenAt.getTime();
+      if (sa === undefined) return 1;
+      if (sb === undefined) return -1;
+      if (sa !== sb) return dir === "asc" ? sa - sb : sb - sa;
+      return b.firstSeenAt.getTime() - a.firstSeenAt.getTime();
+    });
+    total = ranked.length;
+    const pageIds = ranked.slice(query.offset, query.offset + query.limit).map((j) => j.id);
+    const rows = await prisma.jobListing.findMany({ where: { id: { in: pageIds } }, include });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    sortedJobs = pageIds.map((id) => byId.get(id)).filter((r): r is (typeof rows)[number] => r !== undefined);
+  } else {
+    const orderBy = { [query.sortBy || "firstSeenAt"]: dir };
+    [sortedJobs, total] = await Promise.all([
+      prisma.jobListing.findMany({ where, include, orderBy, skip: query.offset, take: query.limit }),
+      prisma.jobListing.count({ where }),
+    ]);
   }
 
   return ok({

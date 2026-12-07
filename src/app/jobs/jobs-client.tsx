@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useMemo, useEffect, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { ExternalLink, RefreshCw, Zap } from "lucide-react";
 
 import { Header } from "@/components/layout/header";
@@ -13,7 +14,7 @@ import { FitMeter } from "@/components/ui/fit-meter";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { DataTable } from "@/components/ui/data-table";
 import { CompanyLogo } from "@/features/applications/company-logo";
-import { JobsFilters, type DiscoveryRunStatus } from "./_components/JobsFilters";
+import { JobsFilters } from "./_components/JobsFilters";
 
 // Code-split: the panel only loads once a job is selected.
 const JobDetailPanel = dynamic(() => import("./_components/JobDetailPanel").then((m) => m.JobDetailPanel), {
@@ -88,9 +89,6 @@ export function JobsClient({ minFitScore, initialQuery = "", sources, employment
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(50);
   const [totalCount, setTotalCount] = useState(0);
-  const [starting, setStarting] = useState(false);
-  const [runStatus, setRunStatus] = useState<DiscoveryRunStatus | null>(null);
-  const [activeRunId, setActiveRunId] = useState<string | null>(null);
 
   // `undefined` means "nothing picked in this session yet": fall back to ?job=.
   const urlJob = useSyncExternalStore(subscribeToUrl, jobFromUrl, () => null);
@@ -216,20 +214,6 @@ export function JobsClient({ minFitScore, initialQuery = "", sources, employment
     sortDir: "desc",
   });
 
-  const onStartDiscoveryClick = async () => {
-    setStarting(true);
-    try {
-      const res = await fetch("/api/discovery/run", { method: "POST" });
-      const body = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(body?.error?.message || "Failed to start discovery");
-      setRunStatus(body.data);
-      setActiveRunId(body.data?.runId ?? null);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setStarting(false);
-    }
-  };
 
   const sortBy = useMemo(() => ({ key: filters.sortBy, direction: filters.sortDir as "asc" | "desc" }), [filters.sortBy, filters.sortDir]);
 
@@ -349,8 +333,10 @@ export function JobsClient({ minFitScore, initialQuery = "", sources, employment
             <Button variant="default" onClick={() => fetchJobs()} disabled={loading}>
               <RefreshCw className={loading ? "size-4 animate-spin" : "size-4"} aria-hidden /> Refresh
             </Button>
-            <Button onClick={onStartDiscoveryClick} loading={starting} disabled={starting}>
-              <Zap className="size-4" aria-hidden /> Run discovery
+            <Button asChild>
+              <Link href="/discover">
+                <Zap className="size-4" aria-hidden /> Run discovery
+              </Link>
             </Button>
           </>
         }
@@ -388,8 +374,6 @@ export function JobsClient({ minFitScore, initialQuery = "", sources, employment
         locations={locations}
         hasActiveFilters={hasActiveFilters}
         onClearFilters={onClearFilters}
-        runStatus={runStatus}
-        activeRunId={activeRunId}
         resultCount={loading ? null : totalCount}
       />
 
