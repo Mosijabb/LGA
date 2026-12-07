@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { ExternalLink, RefreshCw, Zap } from "lucide-react";
 
 import { Header } from "@/components/layout/header";
-import { DetailAside, DetailPlaceholder, detailGridClass } from "@/components/layout/detail-aside";
+import { DetailAside, detailGridClass } from "@/components/layout/detail-aside";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -392,7 +392,8 @@ export function JobsClient({ minFitScore, sources, employmentTypes, locations }:
         resultCount={loading ? null : totalCount}
       />
 
-      <div className={detailGridClass()}>
+      {/* The detail column only appears once a job is selected, so the table keeps the full width. */}
+      <div className={detailGridClass(selectedId !== null)}>
         <div className="min-w-0">
           {!loading && jobs.length === 0 ? (
             <Card>
@@ -431,9 +432,7 @@ export function JobsClient({ minFitScore, sources, employmentTypes, locations }:
           open={selectedId !== null}
           onClose={closePanel}
           label="Job details"
-          placeholder={
-            <DetailPlaceholder title="No job selected">Pick a role to see its fit assessment.</DetailPlaceholder>
-          }
+          hideColumnWhenClosed
         >
           {selectedId ? (
             <JobDetailPanel
