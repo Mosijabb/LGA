@@ -218,7 +218,9 @@ export function generateCoverLetter(input: GenerateInput): GeneratedDocument {
     used.push(...matchedSkills);
   }
 
-  paragraphs.push(`Thank you for considering my application. I would welcome the opportunity to discuss it further.`);
+  // A brief closing without phrases the document validator prohibits
+  // (see validate-document.ts, e.g. "considering my application").
+  paragraphs.push(`I would welcome the opportunity to discuss how my experience could contribute to your team.`);
   // Only sign with a real name; never print a placeholder in its place.
   paragraphs.push(candidateName ? `Sincerely,\n\n${candidateName}` : `Sincerely,`);
 
