@@ -15,8 +15,8 @@ import type { NavGroup } from "@/types/layout";
 /**
  * Navigation tree for the LGA application area, grouped by the job-search flow:
  * find roles, track applications, review progress, manage the account.
- * Job sources live inside Settings; /matches and /job-sources are reachable
- * from there and from Jobs, so they are not listed here.
+ * Job preferences and job sources are the two Settings tabs. The old /matches
+ * and /job-sources URLs redirect to Jobs and Settings → Job sources.
  */
 export const appNavGroups: NavGroup[] = [
   {

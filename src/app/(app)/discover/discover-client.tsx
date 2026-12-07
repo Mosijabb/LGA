@@ -414,7 +414,7 @@ export function DiscoverClient({
             description="Configure and test a job source in Settings, then start discovery."
             action={
               <Button asChild variant="outline">
-                <Link href="/settings">Open Settings</Link>
+                <Link href="/settings/sources">Set up job sources</Link>
               </Button>
             }
           />
@@ -608,7 +608,7 @@ function summarizeRun(run: RunRecord): string {
   const excluded = sources.reduce((n, s) => n + s.excluded, 0);
   const skipped = excluded > 0 ? ` ${excluded} skipped by your exclusions.` : "";
   const text = `Found ${run.discovered ?? 0} jobs, ${fresh} new, ${run.matched ?? 0} assessed.${skipped}`;
-  return failed > 0 ? `${text} ${failed} source(s) did not respond successfully; see Settings.` : text;
+  return failed > 0 ? `${text} ${failed} source(s) did not respond successfully; see Settings → Job sources.` : text;
 }
 
 function toView(j: Record<string, unknown>): DiscoverJobView {

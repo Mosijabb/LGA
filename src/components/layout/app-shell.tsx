@@ -59,9 +59,8 @@ export function AppShell({
       "/cv": "CV and Profile",
       "/activity": "Activity",
       "/reports": "Reports",
-      "/matches": "Fit assessments",
-      "/job-sources": "Job sources",
       "/settings/preferences": "Job preferences",
+      "/settings/sources": "Job sources",
       "/settings": "Settings",
     };
     // Exact match first

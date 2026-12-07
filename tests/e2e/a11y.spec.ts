@@ -21,8 +21,8 @@ const APP_PAGES = [
   "/activity",
   "/reports",
   "/cv",
-  "/settings",
   "/settings/preferences",
+  "/settings/sources",
 ];
 
 const THEMES = ["light", "dark"] as const;
