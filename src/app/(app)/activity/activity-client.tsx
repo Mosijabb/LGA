@@ -186,7 +186,7 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
       accessorKey: "title",
       header: "What happened",
       cell: (_: unknown, row: ActivityItem) => (
-        <div className="max-w-[300px]">
+        <div className="max-w-[420px]">
           <p className="truncate font-[580] text-foreground">{row.title}</p>
           <p className="truncate text-[12.5px] text-muted-foreground">{row.description}</p>
         </div>
@@ -205,8 +205,9 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
       ),
       enableSorting: true,
       minWidth: "180px",
-      className: "hidden lg:table-cell",
-      headerClassName: "hidden lg:table-cell",
+      // "What happened" already names the role; the extra column only fits on wide screens.
+      className: "hidden 2xl:table-cell",
+      headerClassName: "hidden 2xl:table-cell",
     },
     {
       accessorKey: "status",
@@ -270,7 +271,7 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
     <div>
       <Header
         title="Activity"
-        description="Full AI activity log. Filter by type, job, status, date."
+        description="Every assessment, stage change, document and automation run. Filter by type, job, status or date."
         actions={
           <Button variant="default" onClick={exportCSV}>
             <Download className="size-4" aria-hidden /> Export CSV

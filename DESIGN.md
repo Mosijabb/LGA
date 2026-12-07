@@ -124,12 +124,11 @@ Measured on 2026-12-07 (`grep` over `src/**/*.tsx`):
   conflicts the same way. The one exception that mattered was Card `muted`
   (base shadow + `shadow-none`, decided by CSS source order); Card now applies
   either the base or the muted classes, never both, which renders the same.
-  Known bug kept as is (non-blocking, visible fix needs a design call): the
-  active Pipeline card combines the base shadow with
-  `shadow-[inset_3px_0_0_var(--primary)]`. Both set `--tw-shadow`; the base
-  shadow sorts later in the compiled CSS (before and after the swap), so the
-  active inset bar does not show. The active card is still marked by its
-  `border-primary-line` border.
+  Fixed 2026-12-07: the active Pipeline card combined the base shadow with
+  `shadow-[inset_3px_0_0_var(--primary)]`; both set `--tw-shadow` and the base
+  shadow won, so the inset accent bar never showed. The active card now uses one
+  value, `shadow-[inset_3px_0_0_var(--primary),var(--shadow)]`, and inactive
+  cards keep `shadow-subtle`.
 - Radii without a token: `rounded-[4px]` ×11, `rounded-[7px]` ×2, `rounded-[5px]` ×1.
 - Dark `--primary` is `#918bf3` (reference: `#7c74f0`) and `--primary-hover`
   `#a29cf5` (reference `#8b84f2`), changed 2026-12-07: the reference value on

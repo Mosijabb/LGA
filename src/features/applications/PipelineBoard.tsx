@@ -73,8 +73,12 @@ export function PipelineBoard<T extends PipelineRow>({
                   <li
                     key={row.id}
                     className={cn(
-                      "rounded border bg-card p-3 shadow-subtle transition-colors",
-                      active ? "border-primary-line shadow-[inset_3px_0_0_var(--primary)]" : "border-border"
+                      "rounded border bg-card p-3 transition-colors",
+                      // One shadow value per state: the base shadow and the active
+                      // card's inset accent bar must not compete for --tw-shadow.
+                      active
+                        ? "border-primary-line shadow-[inset_3px_0_0_var(--primary),var(--shadow)]"
+                        : "border-border shadow-subtle"
                     )}
                   >
                     <button

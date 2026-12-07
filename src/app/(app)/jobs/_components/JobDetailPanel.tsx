@@ -138,7 +138,7 @@ export function JobDetailPanel({
             {job.location || "Location not listed"}
             {job.isRemote ? " (remote)" : ""}
           </Meta>
-          <Meta icon={<Briefcase className="size-4" />}>{job.employmentType || "Type not listed"}</Meta>
+          <Meta icon={<Briefcase className="size-4" />}>{job.employmentType ? humanize(job.employmentType) : "Type not listed"}</Meta>
           <Meta icon={<CalendarDays className="size-4" />}>
             Found {found.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
           </Meta>

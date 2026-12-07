@@ -15,6 +15,8 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { useDebounce } from "@/hooks/useDebounce";
 import { DataTable } from "@/components/ui/data-table";
 import { CompanyLogo } from "@/features/applications/company-logo";
+import { STATUS_TONE } from "@/features/applications/pipeline";
+import { statusLabel } from "@/app/(app)/applications/status";
 import { JobsFilters } from "./_components/JobsFilters";
 
 // Code-split: the panel only loads once a job is selected.
@@ -288,7 +290,7 @@ export function JobsClient({ minFitScore, initialQuery = "", sources, employment
       accessorKey: "employmentType",
       header: "Type",
       cell: (_value: unknown, row: JobListingItem) => (
-        <span className="whitespace-nowrap text-[13px] text-text-2">{row.employmentType || "—"}</span>
+        <span className="whitespace-nowrap text-[13px] text-text-2">{row.employmentType ? humanize(row.employmentType) : "—"}</span>
       ),
       minWidth: "110px",
       className: "hidden 2xl:table-cell",
@@ -296,20 +298,17 @@ export function JobsClient({ minFitScore, initialQuery = "", sources, employment
     },
     {
       accessorKey: "status",
-      header: "Status",
-      cell: (_value: unknown, row: JobListingItem) => (
-        <div className="flex flex-col items-start gap-1">
+      header: "Stage",
+      // One badge: the application's stage once the job is tracked, else the listing status.
+      cell: (_value: unknown, row: JobListingItem) =>
+        row.applicationStatus ? (
+          <Badge variant={STATUS_TONE[row.applicationStatus] ?? "neutral"}>{statusLabel(row.applicationStatus)}</Badge>
+        ) : (
           <Badge variant={getStatusVariant(row.status)}>
             <i aria-hidden className="size-1.5 rounded-full bg-current" />
             {humanize(row.status)}
           </Badge>
-          {row.applicationStatus ? (
-            <span className="whitespace-nowrap text-[12px] text-muted-foreground">
-              Application: {humanize(row.applicationStatus)}
-            </span>
-          ) : null}
-        </div>
-      ),
+        ),
       minWidth: "130px",
       className: "hidden sm:table-cell",
       headerClassName: "hidden sm:table-cell",
