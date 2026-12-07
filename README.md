@@ -10,11 +10,15 @@ See [Status](#status) for what works today and what is still open.
 
 ## Status
 
-_Last updated: 2026-12-07._ Single-user job search app. The core workflow runs
-end to end; authentication is the main open gap.
+_Last updated: 2026-12-07._ Single-user job search app, ready to deploy. The core
+workflow runs end to end and production requires sign-in.
 
 **Working**
 
+- **Sign-in:** email and password, server-side sessions (httpOnly cookie, hashed
+  tokens, 7-day expiry), throttled against brute force (per account and per IP,
+  stored in the database so it holds across serverless instances). No public
+  sign-up: create accounts with `npm run user:create` (see Deployment).
 - **Persistence:** Prisma + PostgreSQL (Neon in production, Docker locally), all
   data scoped to a workspace through repositories (`src/lib/db/repositories`).
 - **Job discovery:** 16 source connectors (Greenhouse, Lever, Ashby,
@@ -25,29 +29,22 @@ end to end; authentication is the main open gap.
 - **Matching:** deterministic fit scoring against the Master CV (no AI key
   needed), with per-criterion breakdown, matched skills, gaps and concerns.
 - **Applications:** fit threshold, tailored CV and cover letter preparation,
-  Ready to Apply, stage tracking with history, pipeline board, CSV activity report.
+  Ready to Apply, stage tracking with history, pipeline board, activity log
+  and CSV report.
 - **AI plumbing:** OpenRouter service, per-task model router, agent runtime with
-  usage and cost logging. `@openrouter/sdk` may only be imported inside
-  `src/lib/openrouter/` (enforced by ESLint).
-- **UI:** Home, Jobs, Applications, Pipeline, Discover, CV, Activity and Settings
-  follow `design/reference.html` (Inter, 14px base, indigo primary, 12px cards,
-  table + detail panel pattern). The demo pages `/agent`, `/workflow` and
-  `/playground` were removed.
+  usage and cost logging. AI endpoints require a signed-in workspace.
+  `@openrouter/sdk` may only be imported inside `src/lib/openrouter/` (ESLint).
+- **UI:** every page follows `design/reference.html` (Inter, 14px base, indigo
+  primary, 12px cards, table + detail panel), works on phones, light and dark.
 
-**Open**
+**Known limits**
 
-- **Authentication:** the login page and route were removed. Outside production
-  every request uses one shared workspace (`LGA_SHARED_WORKSPACE`, default on).
-  In production that fallback is disabled and a session is required, but nothing
-  issues sessions any more, so a production deployment cannot be signed into.
-- Jobs: sorting by score only sorts the current page (`MatchAnalysis` is a list
-  relation). "Run discovery" on `/jobs` posts to `/api/discovery/run`, which does
-  not exist; start runs from `/discover`.
-- Job Preferences page: exclusions and salary are saved but not loaded, so saving
-  that page resets them.
-- `salaryMin` of 0 serialises to `null` in workspace settings.
-- Lint: a few `react-hooks/set-state-in-effect` errors in data-fetching effects
-  (Jobs, Activity, DataTable, SplitPane) and a stray `test_git.js`.
+- Excluded companies/keywords and the salary range are saved in Job Preferences
+  but not yet applied by discovery or matching (the page says so).
+- Score sorting on Jobs ranks all matching jobs in memory per request; fine for
+  thousands of jobs, revisit for much larger workspaces.
+- `/matches` (fit assessments) and `/job-sources` still exist but are not in the
+  navigation; Jobs, Discover and Settings cover them.
 
 ## Technology stack
 
@@ -156,24 +153,36 @@ explicitly configured fallback policy permits another model. This is the initial
 environment-based policy; it is designed to be extended by an administrative
 configuration layer later without changing the selection logic.
 
-## Vercel deployment
+## Deployment (Vercel)
 
-1. Connect your GitHub repository to [Vercel](https://vercel.com).
-2. Configure the environment variables listed above in the Vercel project settings.
-3. Add `OPENROUTER_API_KEY` (and any other secrets) as server-side variables.
-4. Deploy.
+1. **Database.** Create a Neon PostgreSQL database. Set `DATABASE_URL` (pooled)
+   and `DIRECT_URL` (direct) and apply migrations from your machine:
+   `npx prisma migrate deploy` (with `DATABASE_URL`/`DIRECT_URL` pointing at Neon).
+2. **Secrets** (Vercel project, Production environment, server-side):
+   - `LGA_SESSION_SECRET` (`openssl rand -hex 32`) — required for sign-in.
+   - `LGA_ENCRYPTION_KEY` (`openssl rand -base64 32`) — encrypts job-source keys.
+   - `BLOB_READ_WRITE_TOKEN` — connect a Vercel Blob store for CV uploads.
+   - `OPENROUTER_API_KEY` and the `OPENROUTER_*` model settings, only if you use AI features.
+3. **Account.** There is no sign-up page. Create your account against the
+   production database:
 
-Changes to environment variables require a new deployment to take effect.
+   ```bash
+   DATABASE_URL="<neon url>" npm run user:create -- --email you@example.com --name "Your Name"
+   ```
 
-Optional: pull environment variables locally with the Vercel CLI:
+   The script shows the target database and asks before writing; the password
+   is prompted without echo (min. 12 characters). Add `--shared` to also join the
+   "Shared Workspace" that local open-access mode uses, so data collected there
+   is visible after you sign in. Running it again resets the password and signs
+   out existing sessions.
+4. **Deploy.** Connect the repository in Vercel and deploy. Changes to
+   environment variables need a new deployment.
+5. **Check.** Open the site: you should land on `/login`, sign in, and get back
+   to the page you asked for.
 
-```bash
-vercel env pull .env.local
-```
-
-> **Planned, not yet implemented:** production persistence will use Prisma with
-> Neon PostgreSQL (pooled `DATABASE_URL` for the app, direct `DIRECT_URL` for
-> migrations), with a local PostgreSQL 16 via Docker Compose. See `ARCHITECTURE.md`.
+Locally, requests without a session use a shared workspace (open-access mode,
+`LGA_SHARED_WORKSPACE`, default on outside production). Set
+`LGA_SHARED_WORKSPACE=false` to try the sign-in flow locally.
 
 ## Testing
 
@@ -197,6 +206,11 @@ DATABASE_URL="postgresql://skip@127.0.0.1:1/none" npm run test
 
 Tests that call live third-party APIs (the Greenhouse discovery step of the MVP
 workflow test) are opt-in: set `RUN_LIVE_TESTS=1`.
+
+E2E tests run against `E2E_BASE_URL` or a server Playwright starts. When sign-in
+is required (production builds, as in CI) the app-shell tests sign in with
+`E2E_EMAIL` / `E2E_PASSWORD` and are skipped without them; the smoke test then
+checks the sign-in page.
 
 ## Architecture
 
@@ -228,8 +242,7 @@ service. Provider accounts with their own keys get a client from
 
 ## Roadmap
 
-The original milestone plan. M1–M5 are implemented (see [Status](#status));
-authentication is the next open item.
+The original milestone plan. M1–M5 are implemented (see [Status](#status)).
 
 - **M1 — Persistence:** Prisma + PostgreSQL (Neon production, Docker PG16
   local), workspace-scoped data model, repository layer, seeded dev user
