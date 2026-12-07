@@ -37,6 +37,8 @@ export interface NavGroup {
 }
 
 export interface SidebarProps {
+  /** Show the brand block at the top (off inside the mobile drawer, which has its own). */
+  showBrand?: boolean;
   /** Root of the navigation tree. */
   groups: NavGroup[];
   /** Current path, used to resolve the active item. */
@@ -96,6 +98,8 @@ export interface AppShellProps {
   /** Brand block shown at the top of the sidebar and the mobile drawer. */
   brand?: React.ReactNode;
   header?: React.ReactNode;
+  /** Extra controls in the top bar, before the avatar (e.g. theme toggle). */
+  actions?: React.ReactNode;
   /** Pins the sidebar to the viewport and scrolls only the content. */
   sidebarFixed?: boolean;
   className?: string;

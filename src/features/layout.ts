@@ -1,32 +1,51 @@
 import {
+  Activity,
   Briefcase,
+  ChartColumn,
+  Compass,
   FileText,
   LayoutDashboard,
   Search,
   Settings,
-  Activity,
+  SquareKanban,
 } from "lucide-react";
 
 import type { NavGroup } from "@/types/layout";
 
 /**
- * Navigation tree for the LGA application area.
- * Home (Control Center), Jobs, Applications, CV and Profile, Activity, Settings.
- * Reports is a tab inside Applications. Sources is a section inside Settings.
+ * Navigation tree for the LGA application area, grouped by the job-search flow:
+ * find roles, track applications, review progress, manage the account.
+ * Job sources live inside Settings; /matches and /job-sources are reachable
+ * from there and from Jobs, so they are not listed here.
  */
 export const appNavGroups: NavGroup[] = [
   {
     label: "Workspace",
     items: [
       { label: "Home", href: "/", icon: LayoutDashboard },
+      { label: "Discover", href: "/discover", icon: Compass },
       { label: "Jobs", href: "/jobs", icon: Search },
+    ],
+  },
+  {
+    label: "Applications",
+    items: [
       { label: "Applications", href: "/applications", icon: Briefcase },
-      { label: "CV and Profile", href: "/cv", icon: FileText },
+      { label: "Pipeline", href: "/pipeline", icon: SquareKanban },
+    ],
+  },
+  {
+    label: "Insights",
+    items: [
       { label: "Activity", href: "/activity", icon: Activity },
+      { label: "Reports", href: "/reports", icon: ChartColumn },
     ],
   },
   {
     label: "Account",
-    items: [{ label: "Settings", href: "/settings", icon: Settings }],
+    items: [
+      { label: "CV and Profile", href: "/cv", icon: FileText },
+      { label: "Settings", href: "/settings", icon: Settings },
+    ],
   },
 ];

@@ -2,8 +2,8 @@
 
 import { Menu, X, Search } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,9 +25,12 @@ export function AppShell({
   groups,
   header,
   brand,
+  actions,
   className,
 }: AppShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const searchRef = useRef<HTMLInputElement>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -42,6 +45,10 @@ export function AppShell({
       "/discover": "Discover",
       "/cv": "CV and Profile",
       "/activity": "Activity",
+      "/reports": "Reports",
+      "/matches": "Fit assessments",
+      "/job-sources": "Job sources",
+      "/settings/preferences": "Job preferences",
       "/settings": "Settings",
     };
     // Exact match first
@@ -50,7 +57,7 @@ export function AppShell({
     for (const [key, label] of Object.entries(pathMap)) {
       if (key !== "/" && path.startsWith(`${key}/`)) return label;
     }
-    return "Overview";
+    return "LGA";
   };
 
   const pageLabel = getPageLabel(pathname);
@@ -64,6 +71,19 @@ export function AppShell({
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [drawerOpen]);
+
+  // Cmd/Ctrl+K focuses the global search, as the hint in the field promises.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   // Lock body scroll while the drawer is open.
   useEffect(() => {
@@ -82,8 +102,8 @@ export function AppShell({
   return (
     <div className={cn("min-h-dvh bg-background", className)}>
       {/* Sidebar - fixed on desktop, drawer on mobile */}
-      <div className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-sidebar lg:flex lg:flex-col">
-        <div className="min-h-0 flex-1 overflow-y-auto">{navContent}</div>
+      <div className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-sidebar lg:flex lg:w-60 lg:flex-col">
+        <div className="min-h-0 flex-1">{navContent}</div>
       </div>
 
       {/* Mobile drawer */}
@@ -112,7 +132,7 @@ export function AppShell({
               </Button>
             </div>
             <div className="h-[calc(100%-3.5rem)] overflow-y-auto">
-              <Sidebar groups={groups} currentPath={pathname} onNavigate={closeDrawer} />
+              <Sidebar groups={groups} currentPath={pathname} onNavigate={closeDrawer} showBrand={false} className="w-full border-r-0" />
             </div>
           </div>
         </>
@@ -121,7 +141,7 @@ export function AppShell({
       {/* Main content area */}
       <div className="lg:pl-60 flex min-w-0 flex-1 flex-col">
         {/* Sticky top bar - 56px, translucent with blur, 1px bottom border */}
-        <header className="sticky top-0 z-20 flex h-[56px] items-center gap-3 px-7 border-b border-border bg-background/86 backdrop-blur-[10px] backdrop-saturate-[1.4]">
+        <header className="sticky top-0 z-20 flex h-[56px] items-center gap-3 border-b border-border bg-background/85 px-4 backdrop-blur-[10px] backdrop-saturate-[1.4] sm:px-7">
           {/* Mobile menu button */}
           <Button
             variant="ghost"
@@ -135,37 +155,53 @@ export function AppShell({
 
           {/* Breadcrumb left */}
           <nav className="flex min-w-0 items-center gap-2 text-[13.5px] text-muted-foreground" aria-label="Breadcrumb">
-            <Link href="/" className="hover:text-foreground transition-colors font-medium text-foreground">
+            <Link href="/" className="hidden transition-colors hover:text-foreground sm:inline">
               LGA
             </Link>
-            <span aria-hidden="true">/</span>
-            <span className="truncate font-medium text-foreground">{header ?? pageLabel}</span>
+            <span aria-hidden="true" className="hidden sm:inline">/</span>
+            <span className="truncate font-semibold text-foreground" aria-current="page">{header ?? pageLabel}</span>
           </nav>
 
-          {/* Search input with Ctrl K hint */}
-          <div className="relative flex-1 max-w-[360px] ml-auto lg:max-w-[46vw]">
-            <Search className="ic absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          {/* Global search: Enter opens Jobs filtered by the query. */}
+          <form
+            role="search"
+            className="relative ml-auto w-full max-w-[360px] flex-1"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const q = searchQuery.trim();
+              router.push(q ? `/jobs?q=${encodeURIComponent(q)}` : "/jobs");
+            }}
+          >
+            <Search className="ic absolute left-[11px] top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input
+              ref={searchRef}
               type="search"
               placeholder="Search roles, employers, skills"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-9 pl-10 pr-20 bg-card border-border shadow-[var(--shadow)]"
-              aria-label="Search roles"
+              className="h-9 bg-card pl-[34px] pr-14 shadow-[var(--shadow)]"
+              aria-label="Search jobs"
             />
-            <kbd className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 items-center gap-1 px-1.5 py-0.5 text-[11.5px] font-medium text-muted-foreground border border-border rounded-[5px] bg-muted">
-              <span>⌘</span>K
+            <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 items-center rounded-[5px] border border-border bg-background px-1.5 py-px text-[11.5px] font-medium text-muted-foreground sm:flex">
+              Ctrl K
             </kbd>
-          </div>
+          </form>
+
+          {actions ? <div className="flex shrink-0 items-center gap-1">{actions}</div> : null}
 
           {/* Avatar right */}
-          <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary font-semibold text-[12px]" title="Profile" aria-label="Profile">
+          <Link
+            href="/cv"
+            className="flex size-[30px] shrink-0 items-center justify-center rounded-full bg-primary-soft text-[12px] font-[650] text-primary transition-colors hover:bg-primary-line"
+            title="CV and Profile"
+            aria-label="CV and Profile"
+          >
             MJ
-          </div>
+          </Link>
         </header>
 
         {/* Page container: padding 28px, max-width 1480px */}
-        <main className="flex-1 w-full max-w-[1480px] mx-auto px-7 py-7">
+        <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 py-5 sm:px-7 sm:py-7">
           {children}
         </main>
       </div>
