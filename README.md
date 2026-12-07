@@ -6,16 +6,48 @@ high-quality job-search agent; the underlying design is intended to support a
 configurable agent platform (agents, tools, workflows, per-task model selection,
 execution history and cost tracking) in future milestones.
 
-This repository is mid-transition from a reusable Next.js SaaS starter to LGA. See
-[Current state](#current-state) and [Roadmap](#roadmap) for what exists today
-versus what is planned.
+See [Status](#status) for what works today and what is still open.
 
 ## Status
 
-**M0 (Hygiene & project identity) is complete.** The application builds, lints,
-typechecks and its test suite passes. The product itself (persistence, the model
-router, agent runtime, job connectors, matching) is **planned** and not yet
-implemented. Do not read this README as describing those features as live.
+_Last updated: 2026-12-07._ Single-user job search app. The core workflow runs
+end to end; authentication is the main open gap.
+
+**Working**
+
+- **Persistence:** Prisma + PostgreSQL (Neon in production, Docker locally), all
+  data scoped to a workspace through repositories (`src/lib/db/repositories`).
+- **Job discovery:** 16 source connectors (Greenhouse, Lever, Ashby,
+  Arbetsförmedlingen/JobTech, EURES, Bundesagentur, USAJobs, Adzuna, Remotive,
+  RemoteOK, Himalayas, Jobicy, Arbeitnow, RSS and more), normalisation and
+  deduplication across sources. Configure and test sources in Settings.
+- **CV:** PDF/DOCX import with text extraction, and a Master CV built from an import.
+- **Matching:** deterministic fit scoring against the Master CV (no AI key
+  needed), with per-criterion breakdown, matched skills, gaps and concerns.
+- **Applications:** fit threshold, tailored CV and cover letter preparation,
+  Ready to Apply, stage tracking with history, pipeline board, CSV activity report.
+- **AI plumbing:** OpenRouter service, per-task model router, agent runtime with
+  usage and cost logging. `@openrouter/sdk` may only be imported inside
+  `src/lib/openrouter/` (enforced by ESLint).
+- **UI:** Home, Jobs, Applications, Pipeline, Discover, CV, Activity and Settings
+  follow `design/reference.html` (Inter, 14px base, indigo primary, 12px cards,
+  table + detail panel pattern). The demo pages `/agent`, `/workflow` and
+  `/playground` were removed.
+
+**Open**
+
+- **Authentication:** the login page and route were removed. Outside production
+  every request uses one shared workspace (`LGA_SHARED_WORKSPACE`, default on).
+  In production that fallback is disabled and a session is required, but nothing
+  issues sessions any more, so a production deployment cannot be signed into.
+- Jobs: sorting by score only sorts the current page (`MatchAnalysis` is a list
+  relation). "Run discovery" on `/jobs` posts to `/api/discovery/run`, which does
+  not exist; start runs from `/discover`.
+- Job Preferences page: exclusions and salary are saved but not loaded, so saving
+  that page resets them.
+- `salaryMin` of 0 serialises to `null` in workspace settings.
+- Lint: a few `react-hooks/set-state-in-effect` errors in data-fetching effects
+  (Jobs, Activity, DataTable, SplitPane) and a stray `test_git.js`.
 
 ## Technology stack
 
@@ -153,9 +185,18 @@ npm run test:e2e    # E2E tests (Playwright)
 The test suite never makes paid AI calls — the OpenRouter client is mocked in
 all tests.
 
-The test suite never makes paid AI calls — the OpenRouter client is mocked in
-all tests. (CI will additionally run against a PostgreSQL service container
-once persistence lands; that is future work, not present in this M0 baseline.)
+Integration suites in `tests/integration` run against `DATABASE_URL` and are
+skipped when it is not reachable (CI uses a PostgreSQL 16 service container).
+They create and delete their own rows. Prisma loads `.env` on import, so to skip
+them locally point `DATABASE_URL` at an unreachable address rather than
+unsetting it:
+
+```bash
+DATABASE_URL="postgresql://skip@127.0.0.1:1/none" npm run test
+```
+
+Tests that call live third-party APIs (the Greenhouse discovery step of the MVP
+workflow test) are opt-in: set `RUN_LIVE_TESTS=1`.
 
 ## Architecture
 
@@ -166,7 +207,7 @@ The application follows a strict separation of concerns:
 - `src/components/layout/` — AppShell, Sidebar, Header, PageHeader, Section
 - `src/components/forms/` — React Hook Form + Zod integrated field components
 - `src/components/feedback/` — toast, empty state, error state
-- `src/features/` — application-specific functionality (dashboard, settings, ai-playground, structured)
+- `src/features/` — application-specific functionality (applications, job discovery, CV management, matching, reports, settings)
 - `src/hooks/` — reusable client hooks
 - `src/lib/` — shared infrastructure (utils, validation, errors, env, openrouter)
 - `src/lib/openrouter/` — the **only** module allowed to import `@openrouter/sdk`
@@ -179,15 +220,16 @@ flows through the shared, server-side OpenRouter service in `src/lib/openrouter/
 which owns authentication, model validation, generation limits, streaming,
 error normalization, and usage metadata.
 
-> **Planned, not yet implemented:** `src/lib/model-router/` will add per-task model
-> selection with precedence runtime-override > agent-override > platform default,
-> explicit (opt-in) fallbacks, capability validation where reliable, and
-> actual/estimated/unknown cost logging — built on top of, not around, this
-> service.
+`src/lib/model-router/` adds per-task model selection with precedence
+runtime-override > agent-override > platform default, explicit (opt-in)
+fallbacks, and actual/estimated/unknown cost logging, built on top of this
+service. Provider accounts with their own keys get a client from
+`createOpenRouterClient()` in `src/lib/openrouter/client.ts`.
 
 ## Roadmap
 
-The following are **planned** and not implemented in M0:
+The original milestone plan. M1–M5 are implemented (see [Status](#status));
+authentication is the next open item.
 
 - **M1 — Persistence:** Prisma + PostgreSQL (Neon production, Docker PG16
   local), workspace-scoped data model, repository layer, seeded dev user
