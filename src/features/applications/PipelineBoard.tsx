@@ -1,0 +1,132 @@
+"use client";
+
+// Reference-styled pipeline board (`.board`, `.col`, `.pc`). Shared by
+// /applications (board view) and /pipeline. Cards select a row; when
+// `onStatusChange` is given each card also gets a stage select.
+import { ListChecks } from "lucide-react";
+
+import { FitMeter } from "@/components/ui/fit-meter";
+import { cn } from "@/lib/utils";
+import { APPLICATION_STATUSES, statusLabel } from "@/app/applications/status";
+
+import { CompanyLogo } from "./company-logo";
+import { PIPELINE_STAGES, STATUS_TONE, nextActionFor, type PipelineRow } from "./pipeline";
+
+const DOT: Record<string, string> = {
+  neutral: "bg-muted-foreground",
+  primary: "bg-primary",
+  success: "bg-success",
+  warning: "bg-warning",
+  danger: "bg-destructive",
+};
+
+export function PipelineBoard<T extends PipelineRow>({
+  rows,
+  selectedId,
+  onSelect,
+  counts,
+  minFitScore,
+  onStatusChange,
+  busyId = null,
+}: {
+  rows: T[];
+  selectedId: string | null;
+  onSelect: (row: T) => void;
+  /** Per-stage totals for the column headers; defaults to the visible rows. */
+  counts?: Record<string, number>;
+  /** When given, cards show the next action line. */
+  minFitScore?: number;
+  /** When given, cards get a stage select. */
+  onStatusChange?: (row: T, status: string) => void;
+  busyId?: string | null;
+}) {
+  return (
+    <div className="flex items-start gap-3 overflow-x-auto pb-2" aria-label="Pipeline stages">
+      {PIPELINE_STAGES.map((stage) => {
+        const stageRows = rows.filter((r) => r.status === stage);
+        const count = counts?.[stage] ?? stageRows.length;
+        return (
+          <section
+            key={stage}
+            aria-label={`${statusLabel(stage)}, ${count}`}
+            className="flex min-h-60 w-[228px] shrink-0 flex-col rounded-[12px] bg-sunken p-2"
+          >
+            <h3 className="flex items-center gap-2 px-1.5 pb-2.5 pt-1.5 text-[13px] font-[620] text-foreground">
+              <i aria-hidden className={cn("size-1.5 rounded-full", DOT[STATUS_TONE[stage] ?? "neutral"])} />
+              {statusLabel(stage)}
+              <span className="font-medium tabular-nums text-muted-foreground">{count}</span>
+            </h3>
+            <ul className="flex flex-col gap-2">
+              {stageRows.map((row) => {
+                const active = row.id === selectedId;
+                return (
+                  <li
+                    key={row.id}
+                    className={cn(
+                      "rounded-[8px] border bg-card p-3 shadow-[var(--shadow)] transition-colors",
+                      active ? "border-primary-line shadow-[inset_3px_0_0_var(--primary)]" : "border-border"
+                    )}
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onSelect(row)}
+                      className="block w-full rounded-[4px] text-left"
+                    >
+                      <span className="flex items-start gap-2.5">
+                        <CompanyLogo name={row.jobCompany} size="sm" />
+                        <span className="min-w-0">
+                          <span className="block text-[13.5px] font-[580] leading-[1.35] text-foreground">
+                            {row.jobTitle}
+                          </span>
+                          <span className="block truncate text-[12.5px] text-muted-foreground">{row.jobCompany}</span>
+                        </span>
+                      </span>
+                      {minFitScore !== undefined ? (
+                        <span className="mt-2 flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+                          <ListChecks className="size-3.5 flex-none" aria-hidden />
+                          <span className="line-clamp-2">{nextActionFor(row, minFitScore)}</span>
+                        </span>
+                      ) : null}
+                      <span className="mt-2.5 flex items-center justify-between gap-2">
+                        <FitMeter score={row.fitScore} />
+                        <span className="text-[12px] text-muted-foreground">
+                          {new Date(row.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                        </span>
+                      </span>
+                    </button>
+                    {onStatusChange ? (
+                      <>
+                        <label htmlFor={`board-stage-${row.id}`} className="sr-only">
+                          Move {row.jobTitle} to stage
+                        </label>
+                        <select
+                          id={`board-stage-${row.id}`}
+                          value={row.status}
+                          disabled={busyId === row.id}
+                          onChange={(e) => onStatusChange(row, e.target.value)}
+                          className="mt-2.5 h-[30px] w-full rounded-[6px] border border-border bg-background px-1.5 text-[12.5px] text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {APPLICATION_STATUSES.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.label}
+                            </option>
+                          ))}
+                        </select>
+                      </>
+                    ) : null}
+                  </li>
+                );
+              })}
+              {stageRows.length === 0 ? (
+                <li className="px-2 py-[18px] text-center text-[12.5px] text-muted-foreground">
+                  No applications in this stage.
+                </li>
+              ) : null}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
