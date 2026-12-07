@@ -12,21 +12,28 @@ interface BestMatch {
   job: { id: string; title: string; company: string; location: string | null };
 }
 
-/** Highest-scoring jobs that have no application yet (reference "Best matches to review"). */
-export function BestMatchesSection({ matches }: { matches: BestMatch[] }) {
+/**
+ * Highest-scoring jobs that have no application yet (reference "Best matches to
+ * review"), limited to those at or above the workspace's minimum fit score so a
+ * poor fit is never presented as a "best match".
+ */
+export function BestMatchesSection({ matches, minFitScore }: { matches: BestMatch[]; minFitScore: number }) {
+  const qualifying = matches.filter((m) => m.score >= minFitScore);
+  const below = matches.length - qualifying.length;
   return (
-    <HomeCard title="Best matches to review" hint="Sorted by fit score">
-      {matches.length === 0 ? (
+    <HomeCard title="Best matches to review" hint={`Fit ${minFitScore}+`}>
+      {qualifying.length === 0 ? (
         <p className="border-t border-line-soft px-4 py-8 text-center text-muted-foreground">
-          No unreviewed matches. Assess jobs in{" "}
+          No new jobs at or above your fit threshold ({minFitScore}).{" "}
+          {below > 0 ? `${below} lower-scoring ${below === 1 ? "job is" : "jobs are"} in ` : "Assess jobs in "}
           <Link href="/jobs" className="font-medium text-primary hover:underline">
             Jobs
-          </Link>{" "}
-          to see them here.
+          </Link>
+          .
         </p>
       ) : (
         <div>
-          {matches.map((m) => (
+          {qualifying.map((m) => (
             <Link key={m.id} href={`/jobs?job=${m.job.id}`} className={listRow}>
               <CompanyLogo name={m.job.company} />
               <div className="min-w-0 flex-1">

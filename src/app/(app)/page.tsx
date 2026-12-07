@@ -78,7 +78,7 @@ export default async function HomePage() {
           {
             label: "Ready to apply",
             value: overview.readyCount,
-            detail: `${awaitingReview} documents to review`,
+            detail: `${awaitingReview} awaiting your approval`,
             href: "/applications?stage=READY_TO_APPLY",
           },
           {
@@ -96,7 +96,7 @@ export default async function HomePage() {
       />
 
       <div className="mb-3 grid gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-        <BestMatchesSection matches={overview.bestMatches} />
+        <BestMatchesSection matches={overview.bestMatches} minFitScore={overview.minFitScore} />
         <DeadlinesSection deadlines={overview.deadlines} now={now} windowDays={DEADLINE_WINDOW_DAYS} />
       </div>
 

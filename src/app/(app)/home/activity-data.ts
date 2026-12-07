@@ -1,6 +1,10 @@
 import "server-only";
 
 import { prisma } from "@/lib/db/prisma";
+import { statusLabel } from "@/app/(app)/applications/status";
+import { humanize } from "@/lib/utils";
+
+const DOCUMENT_LABEL: Record<string, string> = { TAILORED_CV: "Tailored CV", COVER_LETTER: "Cover letter" };
 
 export interface ActivityItem {
   id: string;
@@ -72,7 +76,9 @@ export async function loadActivityData(workspaceId: string): Promise<ActivityIte
       id: `app-${e.id}`,
       type: "application" as const,
       title: `${e.application.job.title} at ${e.application.job.company}`,
-      description: `Status changed${e.fromStatus ? ` from ${e.fromStatus}` : ""} to ${e.toStatus}`,
+      description: e.fromStatus
+        ? `Moved from ${statusLabel(e.fromStatus)} to ${statusLabel(e.toStatus)}`
+        : `Added as ${statusLabel(e.toStatus)}`,
       timestamp: e.createdAt.toISOString(),
       href: `/applications/${e.application.id}`,
       metadata: { status: e.toStatus },
@@ -80,8 +86,8 @@ export async function loadActivityData(workspaceId: string): Promise<ActivityIte
     ...docEvents.map((d) => ({
       id: `doc-${d.id}`,
       type: "document" as const,
-      title: `${d.kind} v${d.version} for ${d.application.job.title}`,
-      description: "AI-generated document",
+      title: `${DOCUMENT_LABEL[d.kind] ?? humanize(d.kind)} v${d.version} for ${d.application.job.title}`,
+      description: `Generated for ${d.application.job.company}`,
       timestamp: d.createdAt.toISOString(),
       href: `/applications/${d.application.id}?doc=${d.id}`,
       metadata: { kind: d.kind, version: d.version },
@@ -90,7 +96,7 @@ export async function loadActivityData(workspaceId: string): Promise<ActivityIte
       id: `match-${m.id}`,
       type: "match" as const,
       title: `${m.job.title} at ${m.job.company}`,
-      description: `Fit score: ${m.score}`,
+      description: `Fit assessed: ${m.score}`,
       timestamp: m.computedAt.toISOString(),
       href: `/jobs?job=${m.job.id}`,
       metadata: { score: m.score },

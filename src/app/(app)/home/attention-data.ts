@@ -1,6 +1,20 @@
 import "server-only";
 
 import { prisma } from "@/lib/db/prisma";
+import { humanize } from "@/lib/utils";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** "today", "tomorrow", "Dec 8", or "overdue since Dec 6" for a follow-up due date. */
+export function dueLabel(dueAt: Date, now: Date): string {
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((startOfDay(dueAt) - startOfDay(now)) / DAY_MS);
+  const short = dueAt.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  if (days < 0) return `Overdue since ${short}`;
+  if (days === 0) return "Due today";
+  if (days === 1) return "Due tomorrow";
+  return `Due ${short}`;
+}
 
 export interface AttentionItem {
   id: string;
@@ -26,11 +40,14 @@ export async function loadAttentionData(workspaceId: string, now: Date): Promise
         updatedAt: true,
       },
     }),
-    // Generated documents awaiting review (draft status - filter by CvStatus.DRAFT)
+    // Tailored documents waiting for the user's approval: the newest tailored CV
+    // of each application at AWAITING_APPROVAL (READY_TO_APPLY ones are listed as
+    // "Apply to ..." above). Generated CVs are stored as kind TAILORED_CV.
     prisma.applicationDocument.findMany({
       // Own workspaceId: served by the (workspaceId, createdAt) index; the relation
       // filter still requires the parent application to be in this workspace.
-      where: { workspaceId, application: { workspaceId }, kind: "CV" },
+      where: { workspaceId, application: { workspaceId, status: "AWAITING_APPROVAL" }, kind: "TAILORED_CV" },
+      distinct: ["applicationId"],
       orderBy: { createdAt: "desc" },
       take: 10,
       // Metadata only: never load the document `content` just to list it.
@@ -47,7 +64,7 @@ export async function loadAttentionData(workspaceId: string, now: Date): Promise
       where: {
         workspaceId,
         completedAt: null,
-        dueAt: { lte: new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000) },
+        dueAt: { lte: new Date(now.getTime() + 3 * DAY_MS) },
       },
       orderBy: { dueAt: "asc" },
       take: 10,
@@ -63,7 +80,7 @@ export async function loadAttentionData(workspaceId: string, now: Date): Promise
       where: {
         workspaceId,
         status: "FAILED",
-        startedAt: { gte: new Date(now.getTime() - 24 * 60 * 60 * 1000) },
+        startedAt: { gte: new Date(now.getTime() - DAY_MS) },
       },
       orderBy: { startedAt: "desc" },
       take: 5,
@@ -86,8 +103,8 @@ export async function loadAttentionData(workspaceId: string, now: Date): Promise
       return {
         id: `doc-${d.id}`,
         type: "review-document" as const,
-        title: `Review ${d.kind} v${d.version} for ${app.job.title}`,
-        description: "AI-generated document needs your review",
+        title: `Approve documents for ${app.job.title}`,
+        description: `Tailored CV v${d.version} and cover letter for ${app.job.company}`,
         action: { label: "Review", href: `/applications/${app.id}?doc=${d.id}` },
         priority: "high" as const,
         createdAt: d.createdAt.toISOString(),
@@ -96,16 +113,16 @@ export async function loadAttentionData(workspaceId: string, now: Date): Promise
     ...expiringSoon.map((f) => ({
       id: `followup-${f.id}`,
       type: "followup" as const,
-      title: `${f.kind} for ${f.application.job.title}`,
-      description: `Due ${new Date(f.dueAt).toLocaleDateString()}`,
-      action: { label: "Complete", href: `/applications/${f.application.id}` },
-      priority: f.dueAt < new Date(now.getTime() + 24 * 60 * 60 * 1000) ? ("high" as const) : ("medium" as const),
+      title: `${humanize(f.kind)}: ${f.application.job.title}`,
+      description: `${dueLabel(f.dueAt, now)} · ${f.application.job.company}`,
+      action: { label: "Open", href: `/applications/${f.application.id}` },
+      priority: f.dueAt < new Date(now.getTime() + DAY_MS) ? ("high" as const) : ("medium" as const),
       createdAt: f.dueAt.toISOString(),
     })),
     ...failedRuns.map((r) => ({
       id: `run-${r.id}`,
       type: "failed-run" as const,
-      title: `Automation failed: ${r.jobKind}`,
+      title: `Automation failed: ${humanize(r.jobKind)}`,
       description: r.errorSummary ?? "Unknown error",
       action: { label: "View details", href: "/activity" },
       priority: "high" as const,

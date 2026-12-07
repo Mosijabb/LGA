@@ -31,7 +31,7 @@ export function PipelineOverviewSection({ countByStatus, activeApplications }: P
             <Link
               key={stage.id}
               href={`/applications?stage=${stage.id}`}
-              className="-mx-2 grid grid-cols-[132px_1fr_28px] items-center gap-2.5 rounded-sm px-2 py-1 text-[13px] transition-colors hover:bg-background"
+              className="-mx-2 grid grid-cols-[156px_1fr_28px] items-center gap-2.5 rounded-sm px-2 py-1 text-[13px] transition-colors hover:bg-background"
             >
               <span className="truncate text-text-2">{stage.label}</span>
               <span className="h-2 overflow-hidden rounded-[4px] bg-sunken" aria-hidden>
