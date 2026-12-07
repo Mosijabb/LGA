@@ -18,6 +18,11 @@ export default async function PreferencesSettingsRoute() {
           locations: settings.data.locations,
           remotePreference: settings.data.remotePreference as "REMOTE" | "HYBRID" | "ON_SITE" | "ANY",
           employmentTypes: settings.data.employmentTypes,
+          excludedCompanies: settings.data.excludedCompanies,
+          excludedKeywords: settings.data.excludedKeywords,
+          salaryMin: settings.data.salaryMin != null ? Number(settings.data.salaryMin) : null,
+          salaryMax: settings.data.salaryMax != null ? Number(settings.data.salaryMax) : null,
+          currency: settings.data.currency,
         } : null}
       />
     </AppLayout>

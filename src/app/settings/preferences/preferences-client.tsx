@@ -16,6 +16,11 @@ interface PreferencesClientProps {
     locations: string[];
     remotePreference: "REMOTE" | "HYBRID" | "ON_SITE" | "ANY";
     employmentTypes: string[];
+    excludedCompanies: string[];
+    excludedKeywords: string[];
+    salaryMin: number | null;
+    salaryMax: number | null;
+    currency: string | null;
   } | null;
 }
 
@@ -53,6 +58,17 @@ const EXCLUDED_KEYWORDS_OPTIONS = [
   { value: "cto", label: "CTO" },
 ] as const;
 
+/** Preset chips plus any saved custom values, so every saved exclusion is visible and removable. */
+function withCustom(
+  presets: ReadonlyArray<{ value: string; label: string }>,
+  selected: string[]
+): Array<{ value: string; label: string }> {
+  const custom = selected
+    .filter((v) => !presets.some((p) => p.value === v))
+    .map((v) => ({ value: v, label: v }));
+  return [...presets, ...custom];
+}
+
 export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
   const [saving, setSaving] = useState(false);
   const [minFitScore, setMinFitScore] = useState(initialSettings?.minFitScore ?? 60);
@@ -62,11 +78,12 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
     initialSettings?.remotePreference ?? "ANY"
   );
   const [employmentTypes, setEmploymentTypes] = useState<string[]>(initialSettings?.employmentTypes ?? []);
-  const [excludedCompanies, setExcludedCompanies] = useState<string[]>([]);
-  const [excludedKeywords, setExcludedKeywords] = useState<string[]>([]);
-  const [salaryMin, setSalaryMin] = useState(0);
-  const [salaryMax, setSalaryMax] = useState(0);
-  const [currency, setCurrency] = useState("USD");
+  const [excludedCompanies, setExcludedCompanies] = useState<string[]>(initialSettings?.excludedCompanies ?? []);
+  const [excludedKeywords, setExcludedKeywords] = useState<string[]>(initialSettings?.excludedKeywords ?? []);
+  // Empty input = no bound (saved as null), so an unset salary is never saved as 0.
+  const [salaryMin, setSalaryMin] = useState(initialSettings?.salaryMin != null ? String(initialSettings.salaryMin) : "");
+  const [salaryMax, setSalaryMax] = useState(initialSettings?.salaryMax != null ? String(initialSettings.salaryMax) : "");
+  const [currency, setCurrency] = useState(initialSettings?.currency ?? "");
 
   const splitList = (value: string): string[] => {
     return value
@@ -89,9 +106,9 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
           employmentTypes,
           excludedCompanies,
           excludedKeywords,
-          salaryMin,
-          salaryMax,
-          currency,
+          salaryMin: salaryMin === "" ? null : Number(salaryMin),
+          salaryMax: salaryMax === "" ? null : Number(salaryMax),
+          currency: currency.trim() === "" ? null : currency.trim().toUpperCase(),
         }),
       });
       if (!res.ok) throw new Error("Failed to save preferences");
@@ -286,7 +303,7 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                 <CardTitle>Salary Expectations</CardTitle>
                 <div className="ml-auto flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
                   <DollarSign className="size-3.5" aria-hidden />
-                  <span>Optional. Used to filter jobs by salary range.</span>
+                  <span>Optional. Saved for your reference; discovery does not filter on it yet.</span>
                 </div>
               </div>
               </CardHeader>
@@ -300,8 +317,8 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                       min={0}
                       step={1000}
                       value={salaryMin}
-                      onChange={(e) => setSalaryMin(Number(e.target.value) || 0)}
-                      placeholder="0"
+                      onChange={(e) => setSalaryMin(e.target.value)}
+                      placeholder="Not set"
                       />
                   </div>
                   <div className="space-y-2">
@@ -312,7 +329,7 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                       min={0}
                       step={1000}
                       value={salaryMax}
-                      onChange={(e) => setSalaryMax(Number(e.target.value) || 0)}
+                      onChange={(e) => setSalaryMax(e.target.value)}
                       placeholder="No limit"
                       />
                   </div>
@@ -326,6 +343,7 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                     onChange={(e) => setCurrency(e.target.value.toUpperCase())}
                     className="w-32"
                     maxLength={3}
+                    placeholder="e.g. SEK"
                   />
                 </div>
               </CardBody>
@@ -337,14 +355,14 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                 <CardTitle>Excluded Companies</CardTitle>
                 <div className="ml-auto flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
                   <Shield className="size-3.5" aria-hidden />
-                  <span>Companies you never want to see in results</span>
+                  <span>Saved with your preferences; not yet applied to discovery</span>
                 </div>
               </div>
               </CardHeader>
               <CardBody>
                 <div className="space-y-3">
                   <div className="flex flex-wrap gap-1.5">
-                    {EXCLUDED_COMPANIES_OPTIONS.map((o) => {
+                    {withCustom(EXCLUDED_COMPANIES_OPTIONS, excludedCompanies).map((o) => {
                       const selected = excludedCompanies.includes(o.value);
                       return (
                         <button
@@ -396,14 +414,14 @@ export function PreferencesClient({ initialSettings }: PreferencesClientProps) {
                 <CardTitle>Excluded Keywords</CardTitle>
                 <div className="ml-auto flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
                   <Shield className="size-3.5" aria-hidden />
-                  <span>Keywords that will exclude a job from results</span>
+                  <span>Saved with your preferences; not yet applied to discovery</span>
                 </div>
               </div>
               </CardHeader>
               <CardBody>
                 <div className="space-y-3">
                   <div className="flex flex-wrap gap-1.5">
-                    {EXCLUDED_KEYWORDS_OPTIONS.map((o) => {
+                    {withCustom(EXCLUDED_KEYWORDS_OPTIONS, excludedKeywords).map((o) => {
                       const selected = excludedKeywords.includes(o.value);
                       return (
                         <button

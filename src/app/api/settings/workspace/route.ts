@@ -45,8 +45,8 @@ function serialize(settings: WorkspaceSettings) {
     employmentTypes: settings.employmentTypes,
     excludedCompanies: settings.excludedCompanies,
     excludedKeywords: settings.excludedKeywords,
-    salaryMin: settings.salaryMin ? Number(settings.salaryMin) : null,
-    salaryMax: settings.salaryMax ? Number(settings.salaryMax) : null,
+    salaryMin: settings.salaryMin != null ? Number(settings.salaryMin) : null,
+    salaryMax: settings.salaryMax != null ? Number(settings.salaryMax) : null,
     currency: settings.currency,
   };
 }
