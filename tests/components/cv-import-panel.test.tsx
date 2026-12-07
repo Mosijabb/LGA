@@ -7,6 +7,8 @@ import "@testing-library/jest-dom/vitest";
 import type { CvImportDto } from "@/features/cv-management/import/serialize";
 
 vi.mock("@/lib/feedback/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+// The panel refreshes the page after building the Master CV; no app router here.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }) }));
 
 const api = vi.hoisted(() => ({
   uploadCvWithProgress: vi.fn(),

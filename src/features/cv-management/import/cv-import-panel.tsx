@@ -11,6 +11,7 @@
 // Usage:
 //   <CvImportPanel initialImports={imports} maxUploadBytes={10 * 1024 * 1024} />
 import { useRef, useState, type DragEvent, type ChangeEvent } from "react";
+import { useRouter } from "next/navigation";
 import { Upload as UploadIcon } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -34,6 +35,7 @@ const ACCEPT = ".pdf,.docx,application/pdf,application/vnd.openxmlformats-office
 
 export function CvImportPanel({ initialImports, maxUploadBytes }: CvImportPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const router = useRouter();
   const [imports, setImports] = useState(initialImports);
   const [progress, setProgress] = useState<number | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
@@ -127,6 +129,8 @@ export function CvImportPanel({ initialImports, maxUploadBytes }: CvImportPanelP
       const body = await res.json().catch(() => null);
       if (!res.ok) throw new Error(body?.error?.message ?? "Failed to build Master CV.");
       toast.success("Master CV built from this import.");
+      // Re-render the server page so the Master CV card shows the new profile.
+      router.refresh();
     } catch (error) {
       setError(error instanceof Error ? error.message : "Failed to build Master CV.");
     } finally {
@@ -187,7 +191,7 @@ export function CvImportPanel({ initialImports, maxUploadBytes }: CvImportPanelP
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Your Master CV is not changed by importing. Review the extracted text, then link it when you are ready.
+        Your Master CV is not changed by importing. Review the extracted text, then choose Build Master CV when you are ready.
       </p>
 
       {error ? (
