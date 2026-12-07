@@ -37,6 +37,9 @@
   "license": "MIT",
   "type": "module",
   "private": "true",
+  "engines": {
+    "node": "24.x"
+  },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.65.1",
@@ -91,6 +94,13 @@
     "tailwind-merge": "^3.7.2",
     "tailwindcss": "^4.3.5",
     "zod": "^4.6.7"
+  },
+  "overrides": {
+    "zod": "$zod",
+    "@prisma/config": {
+      "effect": "3.22.6",
+      "deepmerge-ts": "8.0.2"
+    }
   },
   "allowScripts": {
     "mammoth@1.13.0": true,
