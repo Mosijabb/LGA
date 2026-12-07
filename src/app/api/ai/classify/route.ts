@@ -1,3 +1,4 @@
+import { getWorkspaceContext } from "@/lib/workspace/context";
 import { completeChatStructured } from "@/lib/openrouter/service";
 import {
   getOpenRouterClient,
@@ -32,6 +33,13 @@ function clientIp(req: Request): string {
 
 export async function POST(req: Request): Promise<Response> {
   const requestId = crypto.randomUUID();
+
+  // Only signed-in workspaces (or the local shared workspace) may spend the AI key.
+  try {
+    await getWorkspaceContext(req);
+  } catch (error) {
+    return fail(error);
+  }
 
   try {
     const body = (await req.json().catch(() => null)) as { text?: unknown } | null;

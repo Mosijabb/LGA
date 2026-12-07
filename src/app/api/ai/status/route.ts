@@ -1,6 +1,7 @@
 import { resolveOpenRouterConfig } from "@/lib/openrouter/config";
 import { resolveRateLimitConfig } from "@/lib/ai/rate-limit/config";
-import { ok } from "@/lib/api/response";
+import { fail, ok } from "@/lib/api/response";
+import { getWorkspaceContext } from "@/lib/workspace/context";
 
 export const runtime = "nodejs";
 
@@ -8,9 +9,14 @@ export const runtime = "nodejs";
  * GET /api/ai/status
  *
  * Returns whether the AI service is configured, without exposing any secrets.
- * Used by the AI Playground to show a setup message when credentials are missing.
+ * Signed-in workspaces only (it reveals the configured models).
  */
-export async function GET(): Promise<Response> {
+export async function GET(req: Request): Promise<Response> {
+  try {
+    await getWorkspaceContext(req);
+  } catch (error) {
+    return fail(error);
+  }
   const config = resolveOpenRouterConfig();
   const rateLimit = resolveRateLimitConfig();
 

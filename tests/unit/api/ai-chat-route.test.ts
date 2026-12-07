@@ -13,6 +13,10 @@ type MockSend = {
 const sendMock = vi.fn<MockSend["send"]>();
 const modelsGetMock = vi.fn();
 
+// The AI routes require a workspace; default to a signed-in one.
+const getWorkspaceContextMock = vi.fn(async () => ({ workspaceId: "w1" }));
+vi.mock("@/lib/workspace/context", () => ({ getWorkspaceContext: () => getWorkspaceContextMock() }));
+
 vi.mock("@/lib/openrouter/client", () => ({
   getOpenRouterClient: () => ({
     chat: { send: sendMock },

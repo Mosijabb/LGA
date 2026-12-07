@@ -1,3 +1,4 @@
+import { getWorkspaceContext } from "@/lib/workspace/context";
 import {
   getOpenRouterClient,
 } from "@/lib/openrouter/client";
@@ -45,6 +46,13 @@ const MAX_MESSAGES = 200;
 
 export async function POST(req: Request): Promise<Response> {
   const requestId = crypto.randomUUID();
+
+  // Only signed-in workspaces (or the local shared workspace) may spend the AI key.
+  try {
+    await getWorkspaceContext(req);
+  } catch (error) {
+    return fail(error);
+  }
 
   try {
     if (req.method !== "POST") {

@@ -3,6 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // Mock the OpenRouter client boundary so tests never call a provider.
 const sendMock = vi.fn();
 
+// The AI routes require a workspace; default to a signed-in one.
+const getWorkspaceContextMock = vi.fn(async () => ({ workspaceId: "w1" }));
+vi.mock("@/lib/workspace/context", () => ({ getWorkspaceContext: () => getWorkspaceContextMock() }));
+
 vi.mock("@/lib/openrouter/client", () => ({
   getOpenRouterClient: () => ({ chat: { send: sendMock }, models: { get: vi.fn() } }),
   resetOpenRouterClient: () => {},
@@ -100,5 +104,15 @@ describe("POST /api/ai/classify", () => {
     const raw = JSON.stringify(await res.json());
     expect(raw).not.toContain("sk-live-SECRET");
     expect(raw).not.toContain("upstream exploded");
+  });
+});
+
+describe("POST /api/ai/classify without a session", () => {
+  it("answers 401 and never calls the provider", async () => {
+    const { appErrors } = await import("@/lib/errors/app-error");
+    getWorkspaceContextMock.mockRejectedValueOnce(appErrors.unauthenticated("Please sign in to continue."));
+    const res = await POST(request({ text: "hello" }));
+    expect(res.status).toBe(401);
+    expect(sendMock).not.toHaveBeenCalled();
   });
 });
