@@ -62,13 +62,9 @@ const STATUS_OPTIONS = [
 ] as const;
 
 export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProps) {
-  const [activities, setActivities] = useState<ActivityItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [_error, setError] = useState<string | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(50);
-  const [totalCount, setTotalCount] = useState(0);
-  const [filters, setFilters] = useState({
+  const [pageSize, setPageSizeRaw] = useState(50);
+  const [filters, setFiltersRaw] = useState({
     search: "",
     type: "",
     status: "",
@@ -77,44 +73,74 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
     jobTitle: "",
     company: "",
   });
-  const [sortBy, setSortBy] = useState<{ key: string; direction: "asc" | "desc" } | null>({ key: "timestamp", direction: "desc" });
+  const [sortBy, setSortByRaw] = useState<{ key: string; direction: "asc" | "desc" } | null>({ key: "timestamp", direction: "desc" });
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const router = useRouter();
 
-  const fetchActivities = useCallback(async (resetPage = false) => {
-    setLoading(true);
-    setError(null);
-    if (resetPage) setPageIndex(0);
-    try {
-      const params = new URLSearchParams();
-      if (filters.search) params.set("q", filters.search);
-      if (filters.type) params.set("type", filters.type);
-      if (filters.status) params.set("status", filters.status);
-      if (filters.dateFrom) params.set("dateFrom", filters.dateFrom);
-      if (filters.dateTo) params.set("dateTo", filters.dateTo);
-      if (filters.jobTitle) params.set("jobTitle", filters.jobTitle);
-      if (filters.company) params.set("company", filters.company);
-      params.set("limit", String(pageSize));
-      params.set("offset", String(pageIndex * pageSize));
-      params.set("sortBy", sortBy?.key || "timestamp");
-      params.set("sortDir", sortBy?.direction || "desc");
+  // Filter, sort or page-size changes start again from the first page.
+  const setFilters = useCallback((update: React.SetStateAction<typeof filters>) => {
+    setFiltersRaw(update);
+    setPageIndex(0);
+  }, []);
+  const setSortBy = useCallback((next: { key: string; direction: "asc" | "desc" } | null) => {
+    setSortByRaw(next);
+    setPageIndex(0);
+  }, []);
+  const setPageSize = useCallback((size: number) => {
+    setPageSizeRaw(size);
+    setPageIndex(0);
+  }, []);
 
-      const res = await fetch(`/api/activity?${params.toString()}`);
-      const body = await res.json().catch(() => null);
-      if (!res.ok || !body?.data) throw new Error(body?.error?.message || "Failed to fetch activity");
-      setActivities(body.data.activities);
-      setTotalCount(body.data.total);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to fetch activity");
-      setActivities([]);
-    } finally {
-      setLoading(false);
-    }
+  const requestUrl = useMemo(() => {
+    const params = new URLSearchParams();
+    if (filters.search) params.set("q", filters.search);
+    if (filters.type) params.set("type", String(filters.type));
+    if (filters.status) params.set("status", String(filters.status));
+    if (filters.dateFrom) params.set("dateFrom", filters.dateFrom);
+    if (filters.dateTo) params.set("dateTo", filters.dateTo);
+    if (filters.jobTitle) params.set("jobTitle", filters.jobTitle);
+    if (filters.company) params.set("company", filters.company);
+    params.set("limit", String(pageSize));
+    params.set("offset", String(pageIndex * pageSize));
+    params.set("sortBy", sortBy?.key || "timestamp");
+    params.set("sortDir", sortBy?.direction || "desc");
+    return `/api/activity?${params.toString()}`;
   }, [filters, pageIndex, pageSize, sortBy]);
 
+  const [reloadKey, setReloadKey] = useState(0);
+  const [result, setResult] = useState<{
+    url: string;
+    reload: number;
+    activities: ActivityItem[];
+    total: number;
+    error: string | null;
+  } | null>(null);
+
   useEffect(() => {
-    fetchActivities(true);
-  }, [fetchActivities]);
+    const controller = new AbortController();
+    fetch(requestUrl, { signal: controller.signal })
+      .then(async (res) => {
+        const body = await res.json().catch(() => null);
+        if (!res.ok || !body?.data) throw new Error(body?.error?.message || "Could not load activity.");
+        setResult({ url: requestUrl, reload: reloadKey, activities: body.data.activities, total: body.data.total ?? 0, error: null });
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        setResult({
+          url: requestUrl,
+          reload: reloadKey,
+          activities: [],
+          total: 0,
+          error: err instanceof Error ? err.message : "Could not load activity.",
+        });
+      });
+    return () => controller.abort();
+  }, [requestUrl, reloadKey]);
+
+  const loading = !result || result.url !== requestUrl || result.reload !== reloadKey;
+  const activities = useMemo(() => result?.activities ?? [], [result]);
+  const totalCount = result?.total ?? 0;
+  const loadError = loading ? null : (result?.error ?? null);
 
   const columns = useMemo(() => [
     {
@@ -311,7 +337,19 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
         ) : null}
       </FilterBar>
 
-      {!loading && activities.length === 0 ? (
+      {loadError ? (
+        <Card>
+          <EmptyState
+            title="Activity could not be loaded"
+            description={loadError}
+            action={
+              <Button variant="default" onClick={() => setReloadKey((k) => k + 1)}>
+                Try again
+              </Button>
+            }
+          />
+        </Card>
+      ) : !loading && activities.length === 0 ? (
         <Card>
           <EmptyState
             title="No activity found"

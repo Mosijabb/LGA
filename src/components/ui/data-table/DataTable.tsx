@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useCallback } from "react";
 import { Columns } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -32,15 +32,8 @@ export function DataTable<T>({
   showColumnVisibility = false,
   className,
 }: DataTableProps<T>) {
+  // Columns are visible unless explicitly hidden (false), so no initialisation is needed.
   const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>({});
-
-  useEffect(() => {
-    const initial: Record<string, boolean> = {};
-    columns.forEach((col) => {
-      initial[String(col.accessorKey)] = true;
-    });
-    setColumnVisibility(initial);
-  }, [columns]);
 
   const visibleColumns = columns.filter((col) => columnVisibility[String(col.accessorKey)] !== false);
 

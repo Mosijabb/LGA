@@ -83,21 +83,17 @@ const subscribeToUrl = (onChange: () => void) => {
 };
 
 export function JobsClient({ minFitScore, initialQuery = "", sources, employmentTypes, locations }: JobsClientProps) {
-  const [jobs, setJobs] = useState<JobListingItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [_error, setError] = useState<string | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(50);
-  const [totalCount, setTotalCount] = useState(0);
+  const [pageSize, setPageSizeRaw] = useState(50);
+  const [reloadKey, setReloadKey] = useState(0);
 
   // `undefined` means "nothing picked in this session yet": fall back to ?job=.
   const urlJob = useSyncExternalStore(subscribeToUrl, jobFromUrl, () => null);
   const [picked, setPicked] = useState<string | null | undefined>(undefined);
   const selectedId = picked === undefined ? urlJob : picked;
-  const selectedRow = useMemo(() => jobs.find((j) => j.id === selectedId) ?? null, [jobs, selectedId]);
   const closePanel = useCallback(() => setPicked(null), []);
 
-  const [filters, setFilters] = useState<{
+  const [filters, setFiltersRaw] = useState<{
     query: string;
     minScore: number;
     maxScore: number;
@@ -128,45 +124,74 @@ export function JobsClient({ minFitScore, initialQuery = "", sources, employment
     sortDir: "desc",
   });
 
-  const fetchJobs = useCallback(async (resetPage = false) => {
-    setLoading(true);
-    setError(null);
-    if (resetPage) setPageIndex(0);
-    try {
-      const params = new URLSearchParams();
-      if (filters.query) params.set("q", filters.query);
-      // A score bound also excludes unscored jobs, so only send bounds that narrow.
-      if (filters.minScore > 0) params.set("minScore", String(filters.minScore));
-      if (filters.maxScore < 100) params.set("maxScore", String(filters.maxScore));
-      if (filters.status.length > 0) params.set("status", String(filters.status));
-      if (filters.location) params.set("location", filters.location);
-      if (filters.remote) params.set("remote", filters.remote);
-      if (filters.employmentType) params.set("employmentType", filters.employmentType);
-      if (filters.sourceId) params.set("sourceId", filters.sourceId);
-      if (filters.dateFoundFrom) params.set("dateFoundFrom", filters.dateFoundFrom);
-      if (filters.dateFoundTo) params.set("dateFoundTo", filters.dateFoundTo);
-      if (filters.hasApplication) params.set("hasApplication", filters.hasApplication);
-      params.set("sortBy", filters.sortBy);
-      params.set("sortDir", filters.sortDir);
-      params.set("limit", String(pageSize));
-      params.set("offset", String(pageIndex * pageSize));
+  // Any filter, sort or page-size change starts again from the first page.
+  const setFilters = useCallback((update: React.SetStateAction<typeof filters>) => {
+    setFiltersRaw(update);
+    setPageIndex(0);
+  }, []);
+  const setPageSize = useCallback((size: number) => {
+    setPageSizeRaw(size);
+    setPageIndex(0);
+  }, []);
 
-      const res = await fetch(`/api/jobs?${params.toString()}`);
-      const body = await res.json().catch(() => null);
-      if (!res.ok || !body?.data) throw new Error(body?.error?.message || "Failed to fetch jobs");
-      setJobs(body.data.jobs);
-      setTotalCount(body.data.total);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to fetch jobs");
-      setJobs([]);
-    } finally {
-      setLoading(false);
-    }
+  const requestUrl = useMemo(() => {
+    const params = new URLSearchParams();
+    if (filters.query) params.set("q", filters.query);
+    // A score bound also excludes unscored jobs, so only send bounds that narrow.
+    if (filters.minScore > 0) params.set("minScore", String(filters.minScore));
+    if (filters.maxScore < 100) params.set("maxScore", String(filters.maxScore));
+    if (filters.status.length > 0) params.set("status", String(filters.status));
+    if (filters.location) params.set("location", filters.location);
+    if (filters.remote) params.set("remote", filters.remote);
+    if (filters.employmentType) params.set("employmentType", filters.employmentType);
+    if (filters.sourceId) params.set("sourceId", filters.sourceId);
+    if (filters.dateFoundFrom) params.set("dateFoundFrom", filters.dateFoundFrom);
+    if (filters.dateFoundTo) params.set("dateFoundTo", filters.dateFoundTo);
+    if (filters.hasApplication) params.set("hasApplication", filters.hasApplication);
+    params.set("sortBy", filters.sortBy);
+    params.set("sortDir", filters.sortDir);
+    params.set("limit", String(pageSize));
+    params.set("offset", String(pageIndex * pageSize));
+    return `/api/jobs?${params.toString()}`;
   }, [filters, pageIndex, pageSize]);
 
+  // The response is stored with the request it answers; `loading` is derived, so
+  // state is only set once a response arrives and stale responses are aborted.
+  const [result, setResult] = useState<{
+    url: string;
+    reload: number;
+    jobs: JobListingItem[];
+    total: number;
+    error: string | null;
+  } | null>(null);
+
   useEffect(() => {
-    fetchJobs(true);
-  }, [fetchJobs]);
+    const controller = new AbortController();
+    fetch(requestUrl, { signal: controller.signal })
+      .then(async (res) => {
+        const body = await res.json().catch(() => null);
+        if (!res.ok || !body?.data) throw new Error(body?.error?.message || "Could not load jobs.");
+        setResult({ url: requestUrl, reload: reloadKey, jobs: body.data.jobs, total: body.data.total, error: null });
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        setResult({
+          url: requestUrl,
+          reload: reloadKey,
+          jobs: [],
+          total: 0,
+          error: err instanceof Error ? err.message : "Could not load jobs.",
+        });
+      });
+    return () => controller.abort();
+  }, [requestUrl, reloadKey]);
+
+  const loading = !result || result.url !== requestUrl || result.reload !== reloadKey;
+  const jobs = useMemo(() => result?.jobs ?? [], [result]);
+  const totalCount = result?.total ?? 0;
+  const loadError = loading ? null : (result?.error ?? null);
+  const refresh = useCallback(() => setReloadKey((k) => k + 1), []);
+  const selectedRow = useMemo(() => jobs.find((j) => j.id === selectedId) ?? null, [jobs, selectedId]);
 
   const onQueryChange = (q: string) => setFilters(f => ({ ...f, query: q }));
   const onMinScoreChange = (v: number) => setFilters(f => ({ ...f, minScore: v }));
@@ -330,7 +355,7 @@ export function JobsClient({ minFitScore, initialQuery = "", sources, employment
         description="Roles found by discovery, scored against your profile."
         actions={
           <>
-            <Button variant="default" onClick={() => fetchJobs()} disabled={loading}>
+            <Button variant="default" onClick={refresh} disabled={loading}>
               <RefreshCw className={loading ? "size-4 animate-spin" : "size-4"} aria-hidden /> Refresh
             </Button>
             <Button asChild>
@@ -380,7 +405,19 @@ export function JobsClient({ minFitScore, initialQuery = "", sources, employment
       {/* The detail column only appears once a job is selected, so the table keeps the full width. */}
       <div className={detailGridClass(selectedId !== null)}>
         <div className="min-w-0">
-          {!loading && jobs.length === 0 ? (
+          {loadError ? (
+            <Card>
+              <EmptyState
+                title="Jobs could not be loaded"
+                description={loadError}
+                action={
+                  <Button variant="default" onClick={refresh}>
+                    <RefreshCw className="size-4" aria-hidden /> Try again
+                  </Button>
+                }
+              />
+            </Card>
+          ) : !loading && jobs.length === 0 ? (
             <Card>
               <EmptyState
                 title="No jobs found"

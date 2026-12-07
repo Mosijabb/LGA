@@ -55,10 +55,7 @@ export function ReportsClient({ initialReport, defaultFrom, defaultTo }: Reports
     }
   }
 
-  function downloadCsv() {
-    const url = `/api/reports/export?from=${from}&to=${to}&format=csv`;
-    window.location.href = url;
-  }
+  const csvUrl = `/api/reports/export?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&format=csv`;
 
   return (
     <div className="space-y-6">
@@ -73,10 +70,12 @@ export function ReportsClient({ initialReport, defaultFrom, defaultTo }: Reports
         actions={
           <div className="flex items-center gap-2">
             <Button variant="outline" onClick={loadReport} loading={loading} loadingText="Loading…">
-              <RefreshCw className="size-4 mr-2" aria-hidden /> Apply
+              <RefreshCw className="size-4" aria-hidden /> Apply
             </Button>
-            <Button onClick={downloadCsv}>
-              <Download className="size-4 mr-2" aria-hidden /> Export CSV
+            <Button asChild>
+              <a href={csvUrl} download>
+                <Download className="size-4" aria-hidden /> Export CSV
+              </a>
             </Button>
           </div>
         }
