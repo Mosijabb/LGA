@@ -3,6 +3,7 @@
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { FilterX, Download, ChevronDown, ChevronUp, FileText, Bot, Briefcase, TrendingUp } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { DataTable } from "@/components/ui/data-table";
 import { Button } from "@/components/ui/button";
@@ -78,6 +79,7 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
   });
   const [sortBy, setSortBy] = useState<{ key: string; direction: "asc" | "desc" } | null>({ key: "timestamp", direction: "desc" });
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const router = useRouter();
 
   const fetchActivities = useCallback(async (resetPage = false) => {
     setLoading(true);
@@ -144,8 +146,6 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
           </div>
         );
       },
-      enableFiltering: true,
-      filterOptions: ACTIVITY_TYPES.map(t => ({ value: t.value, label: t.label })),
       minWidth: "120px",
     },
     {
@@ -170,7 +170,6 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
         </div>
       ),
       enableSorting: true,
-      enableFiltering: true,
       minWidth: "180px",
     },
     {
@@ -187,8 +186,6 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
         )
       ),
       enableSorting: true,
-      enableFiltering: true,
-      filterOptions: STATUS_OPTIONS.map(s => ({ value: s.value, label: s.label })),
       minWidth: "140px",
     },
     {
@@ -201,16 +198,6 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
       ),
       enableSorting: true,
       minWidth: "80px",
-    },
-    {
-      accessorKey: "nextAction",
-      header: "Next action",
-      cell: (_: unknown, row: ActivityItem) => (
-        <span className="block max-w-[200px] truncate text-[12.5px] text-muted-foreground">
-          {row.nextAction || "No action needed"}
-        </span>
-      ),
-      minWidth: "200px",
     },
     {
       accessorKey: "actions",
@@ -260,6 +247,7 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
           placeholder="Search activity"
           value={filters.search}
           onChange={(v) => setFilters((f) => ({ ...f, search: v }))}
+          className="sm:w-52"
         />
         <FilterSelect
           id="activity-type"
@@ -347,7 +335,7 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
           onPageSizeChange={setPageSize}
           onSortChange={setSortBy}
           onFilterChange={(newFilters) => setFilters((prev) => ({ ...prev, ...newFilters } as typeof prev))}
-          onRowClick={(row) => window.location.href = row.href}
+          onRowClick={(row) => router.push(row.href)}
           selectable={false}
         />
       )}
