@@ -1,6 +1,5 @@
-import { headers } from "next/headers";
 import { prisma } from "@/lib/db/prisma";
-import { getWorkspaceContext } from "@/lib/workspace/context";
+import { getPageWorkspaceContext } from "@/lib/workspace/page-context";
 import { getOrCreateWorkspaceSettings } from "@/lib/db/repositories/workspace-settings";
 import { AppLayout } from "@/components/layout";
 import { ApplicationsClient, type ApplicationRowView } from "./applications-client";
@@ -9,7 +8,7 @@ export const metadata = { title: "Applications" };
 export const dynamic = "force-dynamic";
 
 async function getApplicationsData(): Promise<{ applications: ApplicationRowView[]; minFitScore: number }> {
-  const ctx = await getWorkspaceContext(new Request("http://localhost", { headers: await headers() }));
+  const ctx = await getPageWorkspaceContext("/applications");
   const workspaceId = ctx.workspaceId;
 
   // Settings and applications load together. The fit score is read through the job

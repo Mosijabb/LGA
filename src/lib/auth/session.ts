@@ -14,7 +14,7 @@
 //    avoid disclosing whether an account exists.
 import "server-only";
 
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 import { prisma } from "@/lib/db/prisma";
 import { AppError, appErrors } from "@/lib/errors/app-error";
@@ -25,42 +25,9 @@ const SESSION_COOKIE = "lga_session";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
 /** Minimum gap between `lastUsedAt` writes, so reads do not each cost a write. */
 const LAST_USED_WRITE_INTERVAL_MS = 60 * 1000;
-const SCRYPT_N = 16384;
-const SCRYPT_R = 8;
-const SCRYPT_P = 1;
-const SCRYPT_KEYLEN = 64;
 
-// --- Password hashing (scrypt, per-password salt) ---------------------------
-
-export interface HashPasswordOptions {
-  salt?: string;
-}
-
-/** Hash a password with scrypt. Returns `salt:hash` in a single string. */
-export function hashPassword(password: string, options: HashPasswordOptions = {}): string {
-  const salt = options.salt ?? randomBytes(16).toString("hex");
-  const derived = scryptSync(password, salt, SCRYPT_KEYLEN, {
-    N: SCRYPT_N,
-    r: SCRYPT_R,
-    p: SCRYPT_P,
-  });
-  return `${salt}:${derived.toString("hex")}`;
-}
-
-/** Constant-time password verification against a stored `salt:hash`. */
-export function verifyPassword(password: string, stored: string): boolean {
-  const [salt, hex] = stored.split(":");
-  if (!salt || !hex) {
-    return false;
-  }
-  const expected = Buffer.from(hex, "hex");
-  const actual = scryptSync(password, salt, SCRYPT_KEYLEN, {
-    N: SCRYPT_N,
-    r: SCRYPT_R,
-    p: SCRYPT_P,
-  });
-  return expected.length === actual.length && timingSafeEqual(expected, actual);
-}
+// --- Password hashing lives in ./password (shared with the account CLI) -------
+export { hashPassword, verifyPassword, type HashPasswordOptions } from "./password";
 
 // --- Session tokens ---------------------------------------------------------
 

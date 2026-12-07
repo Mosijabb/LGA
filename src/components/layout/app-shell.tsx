@@ -1,12 +1,19 @@
 "use client";
 
-import { Menu, X, Search } from "lucide-react";
+import { LogOut, Menu, Search, Settings, User, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Sidebar } from "@/components/layout/sidebar";
 import { cn } from "@/lib/utils";
 import type { AppShellProps } from "@/types/layout";
@@ -190,14 +197,39 @@ export function AppShell({
           {actions ? <div className="flex shrink-0 items-center gap-1">{actions}</div> : null}
 
           {/* Avatar right */}
-          <Link
-            href="/cv"
-            className="flex size-[30px] shrink-0 items-center justify-center rounded-full bg-primary-soft text-[12px] font-[650] text-primary transition-colors hover:bg-primary-line"
-            title="CV and Profile"
-            aria-label="CV and Profile"
-          >
-            MJ
-          </Link>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="flex size-[30px] shrink-0 items-center justify-center rounded-full bg-primary-soft text-[12px] font-[650] text-primary transition-colors hover:bg-primary-line"
+                aria-label="Account menu"
+              >
+                MJ
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuItem asChild>
+                <Link href="/cv">
+                  <User className="size-4" aria-hidden /> CV and Profile
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/settings">
+                  <Settings className="size-4" aria-hidden /> Settings
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={async () => {
+                  await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+                  router.replace("/login");
+                  router.refresh();
+                }}
+              >
+                <LogOut className="size-4" aria-hidden /> Sign out
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </header>
 
         {/* Page container: padding 28px, max-width 1480px */}

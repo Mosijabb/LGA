@@ -1,5 +1,4 @@
-import { headers } from "next/headers";
-import { getWorkspaceContext } from "@/lib/workspace/context";
+import { getPageWorkspaceContext } from "@/lib/workspace/page-context";
 import { getOrCreateWorkspaceSettings } from "@/lib/db/repositories/workspace-settings";
 import { listIntegrationConnections } from "@/lib/db/repositories/providers";
 import { AppLayout } from "@/components/layout";
@@ -10,7 +9,7 @@ export const metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
 
 async function getSettingsData() {
-  const ctx = await getWorkspaceContext(new Request("http://localhost", { headers: await headers() }));
+  const ctx = await getPageWorkspaceContext("/settings");
   const workspaceId = ctx.workspaceId;
 
   const [settings, connections] = await Promise.all([

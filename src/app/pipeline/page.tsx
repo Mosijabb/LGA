@@ -1,6 +1,5 @@
-import { headers } from "next/headers";
 import { prisma } from "@/lib/db/prisma";
-import { getWorkspaceContext } from "@/lib/workspace/context";
+import { getPageWorkspaceContext } from "@/lib/workspace/page-context";
 import { getOrCreateWorkspaceSettings } from "@/lib/db/repositories/workspace-settings";
 import { AppLayout } from "@/components/layout";
 import { PipelineClient, type PipelineRowView } from "./pipeline-client";
@@ -9,7 +8,7 @@ export const metadata = { title: "Application Pipeline" };
 export const dynamic = "force-dynamic";
 
 async function getPipelineData(): Promise<{ applications: PipelineRowView[]; minFitScore: number }> {
-  const ctx = await getWorkspaceContext(new Request("http://localhost", { headers: await headers() }));
+  const ctx = await getPageWorkspaceContext("/pipeline");
   const workspaceId = ctx.workspaceId;
 
   const [settings, applications] = await Promise.all([

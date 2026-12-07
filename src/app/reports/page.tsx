@@ -1,5 +1,4 @@
-import { headers } from "next/headers";
-import { getWorkspaceContext } from "@/lib/workspace/context";
+import { getPageWorkspaceContext } from "@/lib/workspace/page-context";
 import { AppLayout } from "@/components/layout";
 import { buildActivityReport } from "@/features/reports/activity-report";
 import { prisma } from "@/lib/db/prisma";
@@ -9,7 +8,7 @@ export const metadata = { title: "Reports" };
 export const dynamic = "force-dynamic";
 
 async function getReportsData() {
-  const ctx = await getWorkspaceContext(new Request("http://localhost", { headers: await headers() }));
+  const ctx = await getPageWorkspaceContext("/reports");
   const now = new Date();
   const from = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
   const report = await buildActivityReport({

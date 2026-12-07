@@ -1,12 +1,11 @@
-import { headers } from "next/headers";
-import { getWorkspaceContext } from "@/lib/workspace/context";
+import { getPageWorkspaceContext } from "@/lib/workspace/page-context";
 import { AppLayout } from "@/components/layout";
 import { ActivityClient } from "./activity-client";
 
 export const dynamic = "force-dynamic";
 
 export default async function ActivityRoute() {
-  const ctx = await getWorkspaceContext(new Request("http://localhost", { headers: await headers() }));
+  const ctx = await getPageWorkspaceContext("/activity");
 
   return (
     <AppLayout currentLabel="Activity">

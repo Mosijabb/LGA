@@ -1,5 +1,4 @@
-import { headers } from "next/headers";
-import { getWorkspaceContext } from "@/lib/workspace/context";
+import { getPageWorkspaceContext } from "@/lib/workspace/page-context";
 import { prisma } from "@/lib/db/prisma";
 import { getOrCreateWorkspaceSettings } from "@/lib/db/repositories/workspace-settings";
 import { AppLayout } from "@/components/layout";
@@ -10,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function JobsRoute({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
   const initialQuery = typeof params.q === "string" ? params.q : "";
-  const ctx = await getWorkspaceContext(new Request("http://localhost", { headers: await headers() }));
+  const ctx = await getPageWorkspaceContext("/jobs");
   const settings = await getOrCreateWorkspaceSettings(ctx.workspaceId);
   const minFitScore = settings.ok ? settings.data.minFitScore : 60;
 

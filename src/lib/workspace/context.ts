@@ -12,6 +12,8 @@ import { resolveSession, tokenFromCookieHeader, type SessionContext } from "@/li
 import { appErrors } from "@/lib/errors/app-error";
 import type { MembershipRole } from "@prisma/client";
 
+import { sharedWorkspaceEnabled } from "./access-mode";
+
 export interface WorkspaceContext extends Omit<SessionContext, "workspaceId"> {
   workspaceId: string;
   membershipRole: MembershipRole | null;
@@ -20,23 +22,6 @@ export interface WorkspaceContext extends Omit<SessionContext, "workspaceId"> {
 
 const SHARED_WORKSPACE_EMAIL = "shared@lagomium.local";
 const SHARED_WORKSPACE_NAME = "Shared Workspace";
-
-/** Production running on Vercel also reports this even when NODE_ENV is not "production". */
-function isProduction(): boolean {
-  return process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production";
-}
-
-/**
- * Open-access mode (login removed). Requests without a valid session resolve to
- * one shared dev workspace instead of failing. Disable with LGA_SHARED_WORKSPACE=false.
- *
- * In production the shared fallback is always disabled: open-access mode is a
- * development affordance, and every visitor must authenticate.
- */
-function sharedWorkspaceEnabled(): boolean {
-  if (isProduction()) return false;
-  return process.env.LGA_SHARED_WORKSPACE !== "false";
-}
 
 /**
  * The shared identity is created once and then never changes, so it is cached per

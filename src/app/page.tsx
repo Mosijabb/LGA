@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { headers } from "next/headers";
 import { Compass } from "lucide-react";
 
-import { getWorkspaceContext } from "@/lib/workspace/context";
+import { getPageWorkspaceContext } from "@/lib/workspace/page-context";
 import { DEADLINE_WINDOW_DAYS, loadOverviewData } from "@/app/dashboard/overview-data";
 import { AppLayout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
@@ -23,7 +22,7 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const now = new Date();
-  const ctx = await getWorkspaceContext(new Request("http://localhost", { headers: await headers() }));
+  const ctx = await getPageWorkspaceContext("/");
 
   // Load overview data for metrics and pipeline
   const overview = await loadOverviewData(ctx.workspaceId, now);

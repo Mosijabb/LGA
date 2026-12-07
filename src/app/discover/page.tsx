@@ -1,6 +1,5 @@
-import { headers } from "next/headers";
 import { prisma } from "@/lib/db/prisma";
-import { getWorkspaceContext } from "@/lib/workspace/context";
+import { getPageWorkspaceContext } from "@/lib/workspace/page-context";
 import { getOrCreateWorkspaceSettings, DEFAULT_MIN_FIT_SCORE } from "@/lib/db/repositories/workspace-settings";
 import { AppLayout } from "@/components/layout";
 import { DiscoverClient, type DiscoverJobView } from "./discover-client";
@@ -18,7 +17,7 @@ async function getDiscoverData(): Promise<{
   defaultRemote: "ANY" | "REMOTE" | "HYBRID" | "ON_SITE";
   defaultEmploymentTypes: string[];
 }> {
-  const ctx = await getWorkspaceContext(new Request("http://localhost", { headers: await headers() }));
+  const ctx = await getPageWorkspaceContext("/discover");
   const workspaceId = ctx.workspaceId;
 
   // Rows, the total, the threshold, the saved search preferences and any

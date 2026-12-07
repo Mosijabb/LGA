@@ -1,6 +1,5 @@
-import { headers } from "next/headers";
 import { prisma } from "@/lib/db/prisma";
-import { getWorkspaceContext } from "@/lib/workspace/context";
+import { getPageWorkspaceContext } from "@/lib/workspace/page-context";
 import { getOrCreateWorkspaceSettings } from "@/lib/db/repositories/workspace-settings";
 import { AppLayout } from "@/components/layout";
 import { MatchesClient, type MatchRowView } from "./matches-client";
@@ -9,7 +8,7 @@ export const metadata = { title: "Fit Assessments" };
 export const dynamic = "force-dynamic";
 
 async function getMatchesData(): Promise<{ rows: MatchRowView[]; minFitScore: number }> {
-  const ctx = await getWorkspaceContext(new Request("http://localhost", { headers: await headers() }));
+  const ctx = await getPageWorkspaceContext("/matches");
   const workspaceId = ctx.workspaceId;
 
   const [matches, settings, applications] = await Promise.all([

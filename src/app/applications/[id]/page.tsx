@@ -1,8 +1,7 @@
-import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db/prisma";
-import { getWorkspaceContext } from "@/lib/workspace/context";
+import { getPageWorkspaceContext } from "@/lib/workspace/page-context";
 import { AppLayout } from "@/components/layout";
 import { Header } from "@/components/layout/header";
 import { ApplicationDetailClient, type ApplicationDetailView } from "./application-detail-client";
@@ -14,7 +13,7 @@ export async function generateMetadata() {
 }
 
 async function loadDetail(applicationId: string): Promise<ApplicationDetailView | null> {
-  const ctx = await getWorkspaceContext(new Request("http://localhost", { headers: await headers() }));
+  const ctx = await getPageWorkspaceContext();
   const workspaceId = ctx.workspaceId;
 
   const application = await prisma.application.findFirst({

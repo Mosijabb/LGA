@@ -1,6 +1,5 @@
-import { headers } from "next/headers";
 import { prisma } from "@/lib/db/prisma";
-import { getWorkspaceContext } from "@/lib/workspace/context";
+import { getPageWorkspaceContext } from "@/lib/workspace/page-context";
 import { AppLayout } from "@/components/layout";
 import { getAppEnv } from "@/lib/env/app";
 import { listCvImports } from "@/lib/db/repositories/cv-import";
@@ -11,9 +10,7 @@ export const metadata = { title: "CV & Profile" };
 export const dynamic = "force-dynamic";
 
 async function getCvData() {
-  // `headers()` is async in Next 16 and returns a Headers object, not a Request.
-  // (Previously the function itself was cast to a Request, which threw on every load.)
-  const ctx = await getWorkspaceContext(new Request("http://localhost", { headers: await headers() }));
+  const ctx = await getPageWorkspaceContext("/cv");
   const workspaceId = ctx.workspaceId;
 
   const [uploads, masterCv, imports] = await Promise.all([

@@ -1,5 +1,4 @@
-import { headers } from "next/headers";
-import { getWorkspaceContext } from "@/lib/workspace/context";
+import { getPageWorkspaceContext } from "@/lib/workspace/page-context";
 import { listIntegrationConnections } from "@/lib/db/repositories/providers";
 import { AppLayout } from "@/components/layout";
 import { Header } from "@/components/layout/header";
@@ -11,7 +10,7 @@ export const metadata = { title: "Job Sources" };
 export const dynamic = "force-dynamic";
 
 async function getSourcesData(): Promise<{ connections: ConnectionView[]; providers: ProviderView[] }> {
-  const ctx = await getWorkspaceContext(new Request("http://localhost", { headers: await headers() }));
+  const ctx = await getPageWorkspaceContext("/job-sources");
   const rows = await listIntegrationConnections(ctx.workspaceId);
 
   return {
