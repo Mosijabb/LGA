@@ -248,15 +248,15 @@ export function JobsClient({ minFitScore, initialQuery = "", sources, employment
       header: "Role",
       cell: (_value: unknown, row: JobListingItem) => (
         <div className="flex min-w-0 items-center gap-3">
-          <CompanyLogo name={row.company} />
+          <CompanyLogo name={row.company} className="hidden sm:grid" />
           <div className="min-w-0">
-            <p className="max-w-[22rem] truncate text-[14px] font-[580] text-foreground">{row.title}</p>
+            <p className="max-w-[46vw] truncate sm:max-w-[22rem] text-[14px] font-[580] text-foreground">{row.title}</p>
             <p className="truncate text-[12.5px] text-muted-foreground">{row.company}</p>
           </div>
         </div>
       ),
       enableSorting: true,
-      minWidth: "240px",
+      minWidth: "180px",
     },
     {
       accessorKey: "score",
@@ -306,6 +306,8 @@ export function JobsClient({ minFitScore, initialQuery = "", sources, employment
         </div>
       ),
       minWidth: "130px",
+      className: "hidden sm:table-cell",
+      headerClassName: "hidden sm:table-cell",
     },
     {
       accessorKey: "firstSeenAt",
@@ -317,6 +319,8 @@ export function JobsClient({ minFitScore, initialQuery = "", sources, employment
       ),
       enableSorting: true,
       minWidth: "110px",
+      className: "hidden md:table-cell",
+      headerClassName: "hidden md:table-cell",
     },
     {
       accessorKey: "source",
@@ -345,6 +349,8 @@ export function JobsClient({ minFitScore, initialQuery = "", sources, employment
         </a>
       ),
       minWidth: "70px",
+      className: "hidden sm:table-cell",
+      headerClassName: "hidden sm:table-cell",
     },
   ], []);
 

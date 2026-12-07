@@ -105,7 +105,7 @@ export function ReportsClient({ initialReport, defaultFrom, defaultTo }: Reports
       </dl>
 
       <Section title="Activity log" description={`${report.rows.length} entries, newest first.`}>
-        <div className="overflow-x-auto rounded-md border border-border bg-surface">
+        <div className="relative overflow-x-auto rounded-md border border-border bg-surface">
           <table className="w-full min-w-[44rem] text-sm">
             <caption className="sr-only">Activity log</caption>
             <thead>

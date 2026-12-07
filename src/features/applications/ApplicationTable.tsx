@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { FitMeter } from "@/components/ui/fit-meter";
 import { cn } from "@/lib/utils";
-import { APPLICATION_STATUSES } from "@/app/applications/status";
+import { APPLICATION_STATUSES, statusLabel } from "@/app/applications/status";
 
 import { CompanyLogo } from "./company-logo";
 import { STATUS_TONE, nextActionFor, type BadgeTone, type PipelineRow } from "./pipeline";
@@ -94,18 +94,18 @@ export function ApplicationTable<T extends PipelineRow>({
   const td = "h-[58px] border-b border-line-soft px-3.5 align-middle";
   return (
     <Card className="overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[40rem] border-collapse">
+      <div className="relative overflow-x-auto">
+        <table className="w-full border-collapse sm:min-w-[40rem]">
           <caption className="sr-only">Applications, {rows.length} shown</caption>
           <thead>
             <tr>
               <th scope="col" className={th}>Role</th>
               <th scope="col" className={th}>Fit</th>
               <th scope="col" className={cn(th, "hidden 2xl:table-cell")}>Location</th>
-              <th scope="col" className={th}>Documents</th>
-              <th scope="col" className={th}>Stage</th>
+              <th scope="col" className={cn(th, "hidden md:table-cell")}>Documents</th>
+              <th scope="col" className={cn(th, "hidden sm:table-cell")}>Stage</th>
               <th scope="col" className={cn(th, "hidden 2xl:table-cell")}>Next action</th>
-              <th scope="col" className={cn(th, "text-right")}>Updated</th>
+              <th scope="col" className={cn(th, "hidden text-right sm:table-cell")}>Updated</th>
             </tr>
           </thead>
           <tbody>
@@ -135,10 +135,13 @@ export function ApplicationTable<T extends PipelineRow>({
                 >
                   <td className={td}>
                     <div className="flex min-w-0 items-center gap-3">
-                      <CompanyLogo name={row.jobCompany} />
+                      <CompanyLogo name={row.jobCompany} className="hidden sm:grid" />
                       <div className="min-w-0">
-                        <div className="max-w-[36rem] truncate font-[580] text-foreground" title={row.jobTitle}>{row.jobTitle}</div>
-                        <div className="truncate text-[12.5px] text-muted-foreground">{row.jobCompany}</div>
+                        <div className="max-w-[58vw] truncate font-[580] text-foreground sm:max-w-[36rem]" title={row.jobTitle}>{row.jobTitle}</div>
+                        <div className="truncate text-[12.5px] text-muted-foreground">
+                          {row.jobCompany}
+                          <span className="sm:hidden"> · {statusLabel(row.status)}</span>
+                        </div>
                       </div>
                     </div>
                   </td>
@@ -148,7 +151,7 @@ export function ApplicationTable<T extends PipelineRow>({
                   <td className={cn(td, "hidden whitespace-nowrap text-[13px] text-text-2 2xl:table-cell")}>
                     {row.jobLocation ?? <span className="text-muted-foreground">Not listed</span>}
                   </td>
-                  <td className={td}>
+                  <td className={cn(td, "hidden md:table-cell")}>
                     {complete ? (
                       <Badge variant="success">CV + letter</Badge>
                     ) : row.documentKinds.length > 0 ? (
@@ -157,13 +160,13 @@ export function ApplicationTable<T extends PipelineRow>({
                       <span className="text-[12.5px] text-muted-foreground">None</span>
                     )}
                   </td>
-                  <td className={td}>
+                  <td className={cn(td, "hidden sm:table-cell")}>
                     <StagePillSelect row={row} busy={busyId === row.id} onChange={onStatusChange} />
                   </td>
                   <td className={cn(td, "hidden max-w-[16rem] text-[12.5px] text-muted-foreground 2xl:table-cell")}>
                     <span className="line-clamp-1">{nextActionFor(row, minFitScore)}</span>
                   </td>
-                  <td className={cn(td, "whitespace-nowrap text-right text-[13px] tabular-nums text-muted-foreground")}>
+                  <td className={cn(td, "hidden whitespace-nowrap text-right text-[13px] tabular-nums text-muted-foreground sm:table-cell")}>
                     {new Date(row.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
                   </td>
                 </tr>

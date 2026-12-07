@@ -173,6 +173,8 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
         );
       },
       minWidth: "120px",
+      className: "hidden sm:table-cell",
+      headerClassName: "hidden sm:table-cell",
     },
     {
       accessorKey: "title",
@@ -197,6 +199,8 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
       ),
       enableSorting: true,
       minWidth: "180px",
+      className: "hidden lg:table-cell",
+      headerClassName: "hidden lg:table-cell",
     },
     {
       accessorKey: "status",
@@ -213,6 +217,8 @@ export function ActivityClient({ workspaceId: _workspaceId }: ActivityClientProp
       ),
       enableSorting: true,
       minWidth: "140px",
+      className: "hidden md:table-cell",
+      headerClassName: "hidden md:table-cell",
     },
     {
       accessorKey: "fitScore",

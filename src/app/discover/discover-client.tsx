@@ -448,16 +448,16 @@ export function DiscoverClient({
           <div className={detailGridClass(selected !== null)}>
             <div className="min-w-0">
               <Card className="overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[40rem] border-collapse">
+                <div className="relative overflow-x-auto">
+                  <table className="w-full border-collapse sm:min-w-[40rem]">
                     <caption className="sr-only">Discovered jobs, {visible.length} shown</caption>
                     <thead>
                       <tr>
                         <th scope="col" className={th}>Role</th>
                         <th scope="col" className={th}>Fit</th>
                         <th scope="col" className={cn(th, "hidden 2xl:table-cell")}>Source</th>
-                        <th scope="col" className={th}>Application</th>
-                        <th scope="col" className={cn(th, "text-right")}>
+                        <th scope="col" className={cn(th, "hidden md:table-cell")}>Application</th>
+                        <th scope="col" className={cn(th, "hidden text-right sm:table-cell")}>
                           <span className="sr-only">Actions</span>
                         </th>
                       </tr>
@@ -486,9 +486,9 @@ export function DiscoverClient({
                           >
                             <td className={td}>
                               <div className="flex min-w-0 items-center gap-3">
-                                <CompanyLogo name={job.company} />
+                                <CompanyLogo name={job.company} className="hidden sm:grid" />
                                 <div className="min-w-0">
-                                  <div className="max-w-[22rem] truncate font-[580] text-foreground">{job.title}</div>
+                                  <div className="max-w-[58vw] truncate font-[580] text-foreground sm:max-w-[22rem]">{job.title}</div>
                                   <div className="max-w-[22rem] truncate text-[12.5px] text-muted-foreground">
                                     {job.company}
                                     {job.location ? ` · ${job.location}` : ""}
@@ -502,7 +502,7 @@ export function DiscoverClient({
                             <td className={cn(td, "hidden whitespace-nowrap text-[13px] text-muted-foreground 2xl:table-cell")}>
                               {job.sourceName ?? "—"}
                             </td>
-                            <td className={td}>
+                            <td className={cn(td, "hidden md:table-cell")}>
                               {job.applicationId ? (
                                 <Badge variant={job.applicationStatus === "READY_TO_APPLY" ? "success" : "primary"}>
                                   {statusLabel(job.applicationStatus ?? "")}
@@ -511,7 +511,7 @@ export function DiscoverClient({
                                 <span className="text-[12.5px] text-muted-foreground">Not tracked</span>
                               )}
                             </td>
-                            <td className={cn(td, "text-right")}>
+                            <td className={cn(td, "hidden text-right sm:table-cell")}>
                               <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
                                 <Button size="sm" variant="default" onClick={() => handleAssess(job)} disabled={busy} loading={busy}>
                                   {job.score === null ? "Assess" : "Re-assess"}

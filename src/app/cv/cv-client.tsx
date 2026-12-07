@@ -103,7 +103,7 @@ export function CvClient({ initialUploads, initialMasterCv, initialImports, maxU
       />
 
       <div className="grid gap-3 xl:grid-cols-5">
-        <div className="xl:col-span-3">
+        <div className="min-w-0 xl:col-span-3">
           <Card className="h-full">
             <CardHeader>
               <div className="space-y-0.5">
@@ -119,7 +119,7 @@ export function CvClient({ initialUploads, initialMasterCv, initialImports, maxU
           </Card>
         </div>
 
-        <div className="xl:col-span-2">
+        <div className="min-w-0 xl:col-span-2">
           <Card className="h-full">
             <CardHeader className="flex-row items-start justify-between gap-3">
               <div className="space-y-0.5">
@@ -209,7 +209,7 @@ export function CvClient({ initialUploads, initialMasterCv, initialImports, maxU
 
       {uploads.length > 0 ? (
       <Section card flush title="Uploaded documents" description="Earlier CV files uploaded before the import pipeline.">
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[36rem] border-collapse">
             <thead>
               <tr className="text-left">

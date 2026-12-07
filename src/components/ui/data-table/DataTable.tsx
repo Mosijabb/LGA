@@ -74,8 +74,8 @@ export function DataTable<T>({
         </div>
       )}
       <div className="relative">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px]" role="grid">
+        <div className="relative overflow-x-auto">
+          <table className="w-full sm:min-w-[640px]" role="grid">
             <thead>
               <tr>
                 {selectable && (

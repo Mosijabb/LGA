@@ -31,7 +31,7 @@ export function Section({
       >
         {title || description || actions ? (
           <div className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 pb-3 pt-3.5">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[min(100%,18rem)] flex-1">
               {title ? (
                 <h2 className="text-[14px] font-[620] tracking-[-0.005em] text-foreground">{title}</h2>
               ) : null}
