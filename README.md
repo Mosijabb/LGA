@@ -13,12 +13,12 @@ See [Status and next steps](#status-and-next-steps) for what works today and wha
 **Status (2026-12-08):** Ready to ship, not deployed yet — a single-user job
 search app whose core workflow runs end to end; production requires sign-in, and
 the unit suite passes (730 tests; the database suites skip without a database).
-Vercel is not connected to the GitHub repo yet, local `main` is 13 commits ahead
-of `origin/main` (the features ported from the archived job apps), and no
-production user has a password yet.
+Vercel is not connected to the GitHub repo yet, and no production user has a
+password yet. The features ported from the archived job apps were pushed to
+`main` on 2026-12-08.
 
 **Next steps**, in order:
-1. Review and push the 13 local commits on `main` (owner). CI runs on push.
+1. Check that CI passed on GitHub for the 2026-12-08 push to `main` (owner).
 2. Import `Mosijabb/LGA` in Vercel and set the Production and Preview env vars
    before the first deploy: `DATABASE_URL`, `DIRECT_URL` (Neon, not the local
    `localhost:5433` values), `LGA_SESSION_SECRET` and `LGA_ENCRYPTION_KEY` (the
