@@ -6,12 +6,39 @@ high-quality job-search agent; the underlying design is intended to support a
 configurable agent platform (agents, tools, workflows, per-task model selection,
 execution history and cost tracking) in future milestones.
 
-See [Status](#status) for what works today and what is still open.
+See [Status and next steps](#status-and-next-steps) for what works today and what is still open.
 
-## Status
+## Status and next steps
 
-_Last updated: 2026-12-07._ Single-user job search app, ready to deploy. The core
-workflow runs end to end and production requires sign-in.
+**Status (2026-12-08):** Ready to ship, not deployed yet — a single-user job
+search app whose core workflow runs end to end; production requires sign-in, and
+the unit suite passes (730 tests; the database suites skip without a database).
+Vercel is not connected to the GitHub repo yet, local `main` is 13 commits ahead
+of `origin/main` (the features ported from the archived job apps), and no
+production user has a password yet.
+
+**Next steps**, in order:
+1. Review and push the 13 local commits on `main` (owner). CI runs on push.
+2. Import `Mosijabb/LGA` in Vercel and set the Production and Preview env vars
+   before the first deploy: `DATABASE_URL`, `DIRECT_URL` (Neon, not the local
+   `localhost:5433` values), `LGA_SESSION_SECRET` and `LGA_ENCRYPTION_KEY` (the
+   same key as the local `.env`). Production refuses to boot without them
+   (owner; SHIP_CHECKLIST.md §1).
+3. Connect a Vercel Blob store (sets `BLOB_READ_WRITE_TOKEN`), or CV import is
+   unavailable (owner).
+4. Create your sign-in account in the Neon database with `npm run user:create`
+   (owner; exact command in SHIP_CHECKLIST.md §2.5). Nobody can sign in until then.
+5. Deploy and run the post-deploy checks in SHIP_CHECKLIST.md. Then add a
+   Teamtailor or SmartRecruiters source and a Science/Nature Careers source, run
+   Discover, and re-assess saved jobs so their scores include the new
+   hard-requirement gates (owner; TODO_AND_NOTES.md → Consolidation).
+6. Decide on the leftover test data in Neon (315 users, 532 workspaces; take a
+   snapshot first) and consider a separate Neon branch for local development,
+   which today shares the production database (owner).
+7. Before setting `AI_API_ENABLED=true`: Upstash Redis env vars and a credit
+   limit on the OpenRouter key (owner).
+
+Details: [SHIP_CHECKLIST.md](SHIP_CHECKLIST.md) · [TODO_AND_NOTES.md](TODO_AND_NOTES.md) · [AUDIT_REPORT.md](AUDIT_REPORT.md)
 
 **Working**
 
@@ -82,17 +109,41 @@ each came from: [docs/DOMAIN_RULES.md](docs/DOMAIN_RULES.md).
 
 ## Installation
 
+Full setup from a fresh clone, including services and deploy: [SETUP.md](SETUP.md)
+
+Prerequisites: Node 24.x (`package.json` `engines`; `.nvmrc` pins 24.18.0), npm,
+and Docker for the local PostgreSQL 16 database.
+
 ```bash
-# Clone or use this repository as a GitHub template
-git clone https://github.com/your-org/your-app.git
-cd your-app
+git clone git@github.com:Mosijabb/LGA.git
+cd LGA
 
 # Install dependencies
 npm install
 
-# Copy environment variables
+# Copy environment variables (the defaults point at the Docker database on port 5433)
 cp .env.example .env
+
+# Local database: start PostgreSQL 16, apply the migrations, generate the Prisma client
+docker compose up -d
+npm run db:deploy
+npm run db:generate
+
+npm run dev          # http://localhost:3000
 ```
+
+- No account or seed is needed locally: requests without a session use a shared
+  workspace that is created on the first request (`LGA_SHARED_WORKSPACE`, on by
+  default outside production). `SEED_DEV=true npm run db:seed` optionally adds a
+  marked dev user and workspace.
+- `LGA_ENCRYPTION_KEY` (`openssl rand -base64 32`) is only needed locally to save
+  job-source API keys. `OPENROUTER_API_KEY` is only needed for AI features, which
+  are off by default (`AI_API_ENABLED=false`).
+- **Check `DATABASE_URL` and `DIRECT_URL` before any database command or test
+  run.** If your `.env` points at Neon (the owner's does: local development
+  shares the production database), migrations, `user:create` and the integration
+  tests hit production. Export local values first. Use `db:deploy`, not
+  `db:migrate` (`prisma migrate dev`), against any database you care about.
 
 ## Local development
 
@@ -128,8 +179,8 @@ variable stops the server with a list of variable names (never values).
 | `NEXT_PUBLIC_APP_NAME` | No | Application name shown in the UI |
 | `NEXT_PUBLIC_APP_URL` | No | Application URL |
 | `OPENROUTER_API_KEY` | Yes* | OpenRouter API key (server-side only — never `NEXT_PUBLIC_`) |
-| `OPENROUTER_DEFAULT_MODEL` | No | Default model (falls back to `openrouter/auto`) |
-| `OPENROUTER_ALLOWED_MODELS` | No | Operator allowlist of model IDs (access policy; unset = provider catalog) |
+| `OPENROUTER_DEFAULT_MODEL` | When AI is on | Default model; must be in `OPENROUTER_ALLOWED_MODELS` (startup validation fails otherwise) |
+| `OPENROUTER_ALLOWED_MODELS` | When AI is on | Operator allowlist of model IDs, comma-separated (access policy) |
 | `OPENROUTER_SITE_URL` | No | OpenRouter referer metadata |
 | `OPENROUTER_APP_NAME` | No | OpenRouter app title metadata |
 | `AI_API_ENABLED` | No | Set to `true` to enable AI endpoints |
@@ -142,6 +193,12 @@ variable stops the server with a list of variable names (never values).
 | `RATE_LIMIT_PERSISTENT` | No | Production without Upstash: `true` accepts a per-instance in-memory AI limit (warning at startup) |
 
 \* Required only if you enable AI features (`AI_API_ENABLED=true`).
+
+`.env.example` also has: `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` /
+`POSTGRES_PORT` (the local Docker database), `SEED_DEV` and `LGA_DEV_USER_EMAIL`
+(dev seed), `LGA_UPLOAD_ROOT` and `LGA_CV_MAX_UPLOAD_BYTES` (CV storage),
+`RATE_LIMIT_PREFIX`, and the test-only `E2E_BASE_URL`, `E2E_PORT`,
+`RUN_LIVE_TESTS` and `OPENROUTER_MOCK`.
 
 **Never** expose `OPENROUTER_API_KEY` to the browser. It must never be prefixed with
 `NEXT_PUBLIC_`.
@@ -273,7 +330,7 @@ service. Provider accounts with their own keys get a client from
 
 ## Roadmap
 
-The original milestone plan. M1–M5 are implemented (see [Status](#status)).
+The original milestone plan. M1–M5 are implemented (see [Status and next steps](#status-and-next-steps)).
 
 - **M1 — Persistence:** Prisma + PostgreSQL (Neon production, Docker PG16
   local), workspace-scoped data model, repository layer, seeded dev user
