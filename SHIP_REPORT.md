@@ -2,7 +2,7 @@
 
 _Updated 2026-12-13._ Central report: `~/projects/PORTFOLIO_REPORT.md`.
 
-**Status:** Ready to deploy; not deployed (Vercel not connected, no account yet).
+**Status:** Code ready. A Vercel project **is** connected and builds `main` on every push (lgalagomiumjobagent.vercel.app), but production answers **HTTP 500** (checked 2026-12-13). This is by design: `src/instrumentation.ts` refuses to start when required env is missing (DATABASE_URL, LGA_ENCRYPTION_KEY, session secret). Set the env (SETUP.md) in the Vercel project and redeploy.
 
 ## Decisions and notes
 
@@ -22,5 +22,5 @@ _Updated 2026-12-13._ Central report: `~/projects/PORTFOLIO_REPORT.md`.
 
 ## Owner actions
 
-1. Connect Vercel + Neon, set env (see SETUP.md), create the first user with `npm run user:create`.
+1. Create a Neon database, set the env in the existing Vercel project (see SETUP.md), redeploy, then create the first user with `npm run user:create`.
 2. Add provider keys in Settings and press Test.
