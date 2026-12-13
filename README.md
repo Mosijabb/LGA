@@ -279,14 +279,16 @@ npm run test:e2e    # E2E tests (Playwright)
 The test suite never makes paid AI calls — the OpenRouter client is mocked in
 all tests.
 
-Integration suites in `tests/integration` run against `DATABASE_URL` and are
-skipped when it is not reachable (CI uses a PostgreSQL 16 service container).
-They create and delete their own rows. Prisma loads `.env` on import, so to skip
-them locally point `DATABASE_URL` at an unreachable address rather than
-unsetting it:
+Integration suites in `tests/integration` run only against a `DATABASE_URL` set
+**in the shell** and are skipped otherwise (CI uses a PostgreSQL 16 service
+container). `vitest.config.ts` blanks `DATABASE_URL`, `DIRECT_URL` and
+`DATABASE_URL_UNPOOLED` when they come only from `.env`. Without that, the
+suites would write to whatever database `.env` points at, because Prisma loads
+`.env` on import. They create and delete their own rows. To run them, name a
+throwaway database explicitly (see SETUP.md):
 
 ```bash
-DATABASE_URL="postgresql://skip@127.0.0.1:1/none" npm run test
+DATABASE_URL="postgresql://lga:lga@127.0.0.1:55439/lga" npx vitest run tests/integration
 ```
 
 Tests that call live third-party APIs (the Greenhouse discovery step of the MVP

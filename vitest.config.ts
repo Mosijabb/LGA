@@ -2,6 +2,17 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 
+// Database suites run only against a database named explicitly in the shell
+// (CI sets DATABASE_URL to its throwaway Postgres service). Without this,
+// importing @prisma/client loads `.env` and the integration tests would write
+// to whatever database `.env` points at, possibly a shared or production one.
+// An empty value wins, because dotenv never overrides an existing key.
+// To run them locally: DATABASE_URL=postgresql://... npm run test:integration
+const dbEnv: Record<string, string> = {};
+for (const key of ["DATABASE_URL", "DIRECT_URL", "DATABASE_URL_UNPOOLED"]) {
+  if (!process.env[key]) dbEnv[key] = "";
+}
+
 /**
  * Vitest configuration.
  *
@@ -28,5 +39,6 @@ export default defineConfig({
     setupFiles: ["tests/setup.ts"],
     globals: true,
     restoreMocks: true,
+    env: dbEnv,
   },
 });
